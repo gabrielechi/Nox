@@ -5,9 +5,9 @@
 
 | Tipo | File | OS | Version | Link |
 | :--- | :--- | :--- | :--- | :--- |
-| **Client** | `NOX-Setup-3.7.exe` | Windows | 3.7 | [Download](https://github.com/gabrielechi/Nox/releases/download/v.3.7/NOX-Setup-3.7.exe) |
-| **Server** | `LinuxServer.zip` | Linux | 3.0 | [Download](https://github.com/gabrielechi/Nox/releases/download/v.3.4/NOX-Server-linux-x64.zip) |
-| **Server** | `WinServer.zip` | Windows | 3.0 |  [Download](https://github.com/gabrielechi/Nox/releases/download/v.3.4/NOX-Server-win-x64.zip)|
+| **Client** | `NOX-Setup-4.0.exe` | Windows | 4.0 | [Download](https://github.com/gabrielechi/Nox/releases/download/v.4.0/NOX-Setup-4.0.exe) |
+| **Server** | `LinuxServer.zip` | Linux | 4.0 | [Download](https://github.com/gabrielechi/Nox/releases/download/v.4.0/NOX-Server-linux-x64.zip) |
+| **Server** | `WinServer.zip` | Windows | 4.0 |  [Download](https://github.com/gabrielechi/Nox/releases/download/v.4.0/NOX-Server-win-x64.zip)|
 
 ## ⚙️​More about Nox
 This project is a thesis prototype for asynchronous end-to-end encrypted file transfer.  
