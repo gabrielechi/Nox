@@ -1,0 +1,31 @@
+# Build output
+bin/
+obj/
+publish/
+artifacts/
+
+# IDEs and editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.rsuser
+
+# Test results
+TestResults/
+*.trx
+coverage*.xml
+
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Server runtime data, certificates and local settings (never commit them)
+data/
+*.db
+*.db-shm
+*.db-wal
+*.pfx
+*.p12
+appsettings.*.local.json
