@@ -5,6 +5,7 @@
     <Project Path="src/Server/Server.csproj" />
     <Project Path="src/Client.Core/Client.Core.csproj" />
     <Project Path="src/Client.Windows/Client.Windows.csproj" />
+    <Project Path="src/Client.MacOS/Client.MacOS.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CryptoEngine.Tests/CryptoEngine.Tests.csproj" />

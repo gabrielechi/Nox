@@ -1,0 +1,869 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Client.Core;
+using Client.Core.Chat;
+using Client.Core.Models;
+using Client.Core.Services;
+using Shared.DTO.X3DH;
+
+namespace Client.MacOS;
+
+/// <summary>
+/// The chat, same design and behaviour as the Windows client: conversation list in the sidebar, one conversation
+/// (bubbles, attachments, banners, composer), "New chat". Cryptography, storage and network are in Client.Core.
+/// </summary>
+public partial class MainWindow
+{
+    /// <summary>Folder of the chat archives (tests): null = the usual one, next to settings.json.</summary>
+    internal static string? ChatBaseDirectoryOverride { get; set; }
+
+    private VaultSession? _vaultSession;
+    private ChatSession? _chatSession;
+    private readonly ObservableCollection<ConversationItem> _conversationItems = [];
+    private readonly ObservableCollection<ConversationItem> _visibleConversations = [];
+    private readonly ObservableCollection<ChatBubble> _bubbles = [];
+    private readonly DispatcherTimer _chatProgressTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private string? _openConversation;
+    private bool _suppressConversationSelection;
+    private bool _chatUiReady;
+    private bool _conversationListRefreshQueued;
+    private bool _composerStatusIsLength;
+    private ChatUnavailableReason? _chatUnavailable;
+    private readonly HashSet<string> _outdatedRecipients = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly IBrush ErrorBrush = new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71));
+
+    private void InitializeChatUi()
+    {
+        if (_chatUiReady) return;
+        _chatUiReady = true;
+        ConversationListBox.ItemsSource = _visibleConversations;
+        ConversationListBox.SelectionChanged += ConversationListBox_SelectionChanged;
+        ChatSearchBox.TextChanged += (_, _) => ApplyConversationFilter();
+        ChatMessagesList.ItemsSource = _bubbles;
+        ChatMessagesList.AddHandler(Button.ClickEvent, ChatMessagesList_ButtonClick);
+        // Bubbles up to about 72% of the conversation column (at most 980 px wide, see ListBox.messages).
+        ChatMessagesList.SizeChanged += (_, e) => ChatMessagesList.Tag = Math.Clamp(Math.Min(e.NewSize.Width - 48, 980) * 0.72, 240, 640);
+        ChatMessagesList.Tag = 520.0;
+        ComposerTextBox.AddHandler(KeyDownEvent, ComposerTextBox_KeyDown, RoutingStrategies.Tunnel);
+        ComposerTextBox.TextChanged += (_, _) => UpdateSendButton();
+        ChatPage.AddHandler(DragDrop.DragEnterEvent, ChatPage_DragOver);
+        ChatPage.AddHandler(DragDrop.DragOverEvent, ChatPage_DragOver);
+        ChatPage.AddHandler(DragDrop.DragLeaveEvent, (_, _) => ChatDropOverlay.IsVisible = false);
+        ChatPage.AddHandler(DragDrop.DropEvent, ChatPage_Drop);
+        _chatProgressTimer.Tick += (_, _) => UpdateTransferProgress();
+        Activated += (_, _) => MarkOpenConversationRead();
+    }
+
+    // ------------------------------------------------------------------ session
+
+    private void StartChat(string password)
+    {
+        InitializeChatUi();
+        if (_vaultSession is null) return;
+        try
+        {
+            ChatThumbnails.Provider ??= Services.ChatThumbnailMaker.Create;
+            _chatSession = ChatSession.Start(_apiClient, _vaultSession, password, _preKeyBootstrapService, ChatBaseDirectoryOverride);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ChatStoreKeyException or ChatStoreFormatException)
+        {
+            _chatSession = null;
+            ChatSidebar.IsEnabled = false;
+            ConversationListEmpty.Text = Texts.T("ChatArchiveUnavailable", ex.Message);
+            return;
+        }
+
+        ChatSidebar.IsEnabled = true;
+        ConversationListEmpty.Bind(TextBlock.TextProperty, ConversationListEmpty.GetResourceObservable("NoxText.ChatNoConversations"));
+        ChatService service = _chatSession.Service;
+        service.MessageAdded += OnChatMessageAdded;
+        service.MessageUpdated += OnChatMessageUpdated;
+        service.MessagesReceived += NotifyIncoming;
+        service.IdentityChanged += conversation => { if (IsOpen(conversation.Username)) UpdateConversationHeader(); QueueConversationListRefresh(); };
+        service.DeliveryFailed += OnDeliveryFailed;
+        service.MessageRejected += sender => ComposerStatusFor(Texts.T("ChatMessageRejected", sender));
+        _chatSession.Store.Changed += QueueConversationListRefresh;
+        _chatSession.SignInExpired += error => OnSignInExpired();
+        _chatSession.ServerWithoutChat += () =>
+        {
+            _chatUnavailable = ChatUnavailableReason.ServerOutdated;
+            if (_openConversation is not null) UpdateConversationHeader();
+        };
+        // The server was updated while NOX was open: the chat works again without signing in.
+        _chatSession.ServerChatAvailable += () =>
+        {
+            if (_chatUnavailable == ChatUnavailableReason.ServerOutdated) _chatUnavailable = null;
+            if (_openConversation is not null) UpdateConversationHeader();
+        };
+        service.ExpireOldAttachments();
+        RefreshConversationList();
+        UpdateSettingsPage();
+    }
+
+    private async Task StopChatAsync()
+    {
+        ChatSession? session = _chatSession;
+        _chatSession = null;
+        _openConversation = null;
+        _chatUnavailable = null;
+        _outdatedRecipients.Clear();
+        _chatProgressTimer.Stop();
+        _bubbles.Clear();
+        _conversationItems.Clear();
+        _visibleConversations.Clear();
+        UpdateUnreadBadge();
+        if (session is not null)
+            await session.DisposeAsync();
+        _vaultSession?.Dispose();
+        _vaultSession = null;
+    }
+
+    private void OnSignInExpired()
+    {
+        if (_session is null) return;
+        ShowFromBackground();
+        Logout();
+        AuthErrorTextBlock.Text = Texts.T("ChatSessionExpiredSignInAgain");
+    }
+
+    // ------------------------------------------------------------------ conversation list
+
+    private void QueueConversationListRefresh()
+    {
+        if (_conversationListRefreshQueued) return;
+        _conversationListRefreshQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _conversationListRefreshQueued = false;
+            RefreshConversationList();
+        }, DispatcherPriority.Background);
+    }
+
+    private void RefreshConversationList()
+    {
+        if (_chatSession is null) return;
+        var conversations = _chatSession.Store.Conversations;
+        var byName = _conversationItems.ToDictionary(item => item.Username, StringComparer.OrdinalIgnoreCase);
+        foreach (ChatConversation conversation in conversations)
+        {
+            if (!byName.TryGetValue(conversation.Username, out ConversationItem? item))
+            {
+                item = new ConversationItem(conversation.Username);
+                _conversationItems.Add(item);
+            }
+            item.Update(conversation, _chatSession.Service.IsSelf(conversation.Username), FingerprintOf(conversation.Username));
+        }
+        foreach (ConversationItem stale in _conversationItems
+                     .Where(item => !conversations.Any(c => string.Equals(c.Username, item.Username, StringComparison.OrdinalIgnoreCase))).ToList())
+            _conversationItems.Remove(stale);
+
+        ApplyConversationFilter();
+        UpdateUnreadBadge();
+        if (_currentPage == 4) UpdateSettingsPage();
+    }
+
+    /// <summary>Visible rows: most recent first, filtered by the search box (same order as Windows).</summary>
+    private void ApplyConversationFilter()
+    {
+        string filter = (ChatSearchBox.Text ?? string.Empty).Trim();
+        var wanted = _conversationItems
+            .Where(item => filter.Length == 0 || item.Username.Contains(filter, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(item => item.LastActivityUtc).ToList();
+        if (!wanted.SequenceEqual(_visibleConversations))
+        {
+            _suppressConversationSelection = true;
+            try
+            {
+                _visibleConversations.Clear();
+                foreach (ConversationItem item in wanted) _visibleConversations.Add(item);
+            }
+            finally
+            {
+                _suppressConversationSelection = false;
+            }
+        }
+        ConversationListEmpty.IsVisible = _conversationItems.Count == 0;
+        SelectConversationItem(_openConversation);
+    }
+
+    private string? FingerprintOf(string username) =>
+        _vault?.TrustedContacts.FirstOrDefault(contact => string.Equals(contact.Username, username, StringComparison.OrdinalIgnoreCase))?.Fingerprint;
+
+    private void SelectConversationItem(string? username)
+    {
+        _suppressConversationSelection = true;
+        try
+        {
+            ConversationItem? item = username is null ? null
+                : _visibleConversations.FirstOrDefault(candidate => string.Equals(candidate.Username, username, StringComparison.OrdinalIgnoreCase));
+            ConversationListBox.SelectedItem = item;
+            foreach (ConversationItem candidate in _conversationItems)
+                candidate.IsSelected = ReferenceEquals(candidate, item);
+        }
+        finally
+        {
+            _suppressConversationSelection = false;
+        }
+    }
+
+    private void ConversationListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressConversationSelection) return;
+        if (ConversationListBox.SelectedItem is ConversationItem item)
+            OpenConversation(item.Username);
+    }
+
+    // ------------------------------------------------------------------ conversation page
+
+    private bool IsOpen(string username) => string.Equals(_openConversation, username, StringComparison.OrdinalIgnoreCase);
+
+    internal void OpenConversation(string username)
+    {
+        if (_chatSession is null) return;
+        ChatConversation conversation = _chatSession.Service.OpenConversation(username, verified: false);
+        bool switching = !IsOpen(conversation.Username);
+        _openConversation = conversation.Username;
+        if (switching)
+        {
+            ComposerTextBox.Text = string.Empty;
+            SetComposerStatus(string.Empty, null);
+        }
+
+        _bubbles.Clear();
+        foreach (ChatBubble bubble in ChatTimeline.Build(conversation.Messages))
+            _bubbles.Add(bubble);
+        SelectPage(5);
+        UpdateConversationHeader();
+        SelectConversationItem(conversation.Username);
+        NewMessagesButton.IsVisible = false;
+        UpdateTransferTimer();
+        Dispatcher.UIThread.Post(() =>
+        {
+            ScrollMessagesToEnd();
+            ComposerTextBox.Focus();
+        }, DispatcherPriority.Loaded);
+        MarkOpenConversationRead();
+        if (_outdatedRecipients.Contains(conversation.Username))
+            _ = RecheckOutdatedRecipientAsync(conversation.Username);
+    }
+
+    /// <summary>The recipient may have updated NOX since the last attempt: try again quietly.</summary>
+    private async Task RecheckOutdatedRecipientAsync(string username)
+    {
+        if (_chatSession is null) return;
+        try
+        {
+            await _chatSession.Service.CheckRecipientAsync(username);
+            _outdatedRecipients.Remove(username);
+            if (IsOpen(username)) UpdateConversationHeader();
+        }
+        catch (Exception)
+        {
+            // Still without chat keys, or offline: the banner stays.
+        }
+    }
+
+    /// <summary>The "Chat" heading of the sidebar: back to the start page.</summary>
+    private void ChatHeading_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_chatSession is null) return;
+        CloseConversation();
+        SelectPage(0);
+    }
+
+    private void CloseConversation()
+    {
+        _openConversation = null;
+        _bubbles.Clear();
+        _chatProgressTimer.Stop();
+        SelectConversationItem(null);
+    }
+
+    private void UpdateConversationHeader()
+    {
+        if (_chatSession is null || _openConversation is null) return;
+        ChatConversation? conversation = _chatSession.Store.Find(_openConversation);
+        if (conversation is null) return;
+        bool self = _chatSession.Service.IsSelf(conversation.Username);
+
+        ChatHeaderName.Text = self ? Texts.T("ChatYourselfName", conversation.Username) : conversation.Username;
+        ChatHeaderInitials.Text = ChatFormat.Initials(conversation.Username);
+        ChatHeaderAvatar.Background = new SolidColorBrush(Color.Parse(ChatFormat.AvatarColor(conversation.Username, FingerprintOf(conversation.Username))));
+        bool verified = self || (conversation.Verified && conversation.PendingIdentity is null);
+        ChatVerificationText.Text = self ? Texts.T("ChatYourDevicesOnly")
+            : conversation.PendingIdentity is not null ? Texts.T("ChatIdentityChangedShort")
+            : verified ? Texts.T("ChatVerified") : Texts.T("ChatNotVerified");
+        IBrush color = verified ? Res("NoxAccentBrush") : conversation.PendingIdentity is not null ? ErrorBrush : Res("NoxWarningBrush");
+        ChatVerificationText.Foreground = color;
+        ChatVerificationIcon.Stroke = color;
+        ChatVerificationButton.IsEnabled = !self;
+
+        IdentityChangedBanner.IsVisible = conversation.PendingIdentity is not null;
+        IdentityChangedText.Text = Texts.T("ChatIdentityChangedBanner", conversation.Username);
+        NewContactBanner.IsVisible = !self && !conversation.Verified && conversation.PendingIdentity is null;
+        // Someone who wrote first: readable, but no reply before the fingerprint check.
+        bool awaitsVerification = !self && conversation.AwaitsVerification;
+        NewContactBannerText.Text = awaitsVerification ? Texts.T("ChatUnverifiedSenderBanner", conversation.Username) : Texts.T("ChatNewContactBanner");
+
+        string? info = _chatUnavailable == ChatUnavailableReason.ServerOutdated ? Texts.T("ServerDoesNotSupportChat")
+            : _outdatedRecipients.Contains(conversation.Username) ? Texts.T("RecipientMustUpdateNox", conversation.Username)
+            : null;
+        ChatInfoBanner.IsVisible = info is not null;
+        ChatInfoBannerText.Text = info ?? string.Empty;
+
+        ChatEmptyState.IsVisible = !_bubbles.Any(bubble => bubble.IsMessage || bubble.IsNotice);
+        ChatEmptyText.Text = self ? Texts.T("ChatEmptySelf") : Texts.T("ChatEmpty", conversation.Username);
+        ComposerTextBox.IsEnabled = AttachButton.IsEnabled = _chatUnavailable is null && !awaitsVerification;
+        UpdateSendButton();
+    }
+
+    private void OnChatMessageAdded(ChatConversation conversation, ChatMessage message)
+    {
+        QueueConversationListRefresh();
+        if (!IsOpen(conversation.Username) || !message.IsVisible) return;
+        if (_bubbles.Any(bubble => bubble.LocalId == message.LocalId)) return;
+
+        bool atEnd = IsScrolledToEnd();
+        ChatBubble? previous = _bubbles.LastOrDefault();
+        if (previous is not null && message.SentAtUtc < previous.SentAtUtc)
+        {
+            OpenConversation(conversation.Username);
+            return;
+        }
+        if (ChatTimeline.NeedsSeparator(previous, message.SentAtUtc))
+            _bubbles.Add(ChatBubble.DaySeparator(message.SentAtUtc));
+        _bubbles.Add(ChatBubble.For(message));
+        ChatEmptyState.IsVisible = false;
+        UpdateTransferTimer();
+
+        if (message.Direction == ChatDirection.Outgoing || atEnd)
+            Dispatcher.UIThread.Post(ScrollMessagesToEnd, DispatcherPriority.Loaded);
+        else
+            NewMessagesButton.IsVisible = true;
+        MarkOpenConversationRead();
+    }
+
+    private void OnChatMessageUpdated(ChatConversation conversation, ChatMessage message)
+    {
+        QueueConversationListRefresh();
+        if (!IsOpen(conversation.Username)) return;
+        ChatBubble? bubble = _bubbles.FirstOrDefault(candidate => candidate.LocalId == message.LocalId);
+        if (bubble is null)
+        {
+            if (message.IsVisible) OpenConversation(conversation.Username);
+            return;
+        }
+        bubble.Update(message);
+        UpdateTransferTimer();
+    }
+
+    private void OnDeliveryFailed(ChatConversation conversation, ChatMessage message, Exception exception)
+    {
+        switch (exception)
+        {
+            case ChatUnavailableException { Reason: ChatUnavailableReason.RecipientOutdated }:
+                _outdatedRecipients.Add(conversation.Username);
+                break;
+            case ChatUnavailableException:
+            case ApiException { IsServerWithoutChat: true }:
+                _chatUnavailable = ChatUnavailableReason.ServerOutdated;
+                break;
+            case ApiException { IsUnauthorized: true }:
+                _ = _chatSession?.RenewSignInAsync();
+                break;
+        }
+        if (IsOpen(conversation.Username)) UpdateConversationHeader();
+    }
+
+    private void MarkOpenConversationRead()
+    {
+        if (_chatSession is null || _openConversation is null || _currentPage != 5 || !IsActive || !IsVisible) return;
+        _chatSession.Service.MarkRead(_openConversation);
+        QueueConversationListRefresh();
+    }
+
+    private void SetComposerStatus(string text, IBrush? color)
+    {
+        ComposerStatus.Text = text;
+        if (color is not null) ComposerStatus.Foreground = color;
+        ComposerStatus.IsVisible = text.Length > 0;
+    }
+
+    private void ComposerStatusFor(string text)
+    {
+        _composerStatusIsLength = false;
+        SetComposerStatus(text, ErrorBrush);
+    }
+
+    // ------------------------------------------------------------------ scrolling
+
+    private ScrollViewer? MessagesScroll => ChatMessagesList.Scroll as ScrollViewer;
+
+    private bool IsScrolledToEnd() =>
+        MessagesScroll is not { } scroll || scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y < 40;
+
+    private void ScrollMessagesToEnd()
+    {
+        if (_bubbles.Count == 0) return;
+        ChatMessagesList.ScrollIntoView(_bubbles.Count - 1);
+        MessagesScroll?.ScrollToEnd();
+        NewMessagesButton.IsVisible = false;
+    }
+
+    private void NewMessagesButton_Click(object? sender, RoutedEventArgs e) => ScrollMessagesToEnd();
+
+    // ------------------------------------------------------------------ composer
+
+    private void ComposerTextBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        // Return sends, Shift+Return starts a new line.
+        if (e.Key == Key.Enter && (e.KeyModifiers & KeyModifiers.Shift) == 0)
+        {
+            e.Handled = true;
+            _ = SendComposerTextAsync();
+        }
+    }
+
+    private void UpdateSendButton()
+    {
+        string text = ComposerTextBox.Text ?? string.Empty;
+        int length = text.Length;
+        bool tooLong = length > ChatService.MaximumTextLength;
+        SendMessageButton.IsEnabled = _chatSession is not null && _openConversation is not null && _chatUnavailable is null &&
+            !string.IsNullOrWhiteSpace(text) && !tooLong;
+
+        if (tooLong)
+        {
+            ComposerStatusFor(Texts.T("ChatMessageTooLong", ChatService.MaximumTextLength) + " " +
+                Texts.T("ChatCharacterCounter", length, ChatService.MaximumTextLength));
+            _composerStatusIsLength = true;
+        }
+        else if (length > ChatService.MaximumTextLength - 1000)
+        {
+            SetComposerStatus(Texts.T("ChatCharacterCounter", length, ChatService.MaximumTextLength), Res("NoxWarningBrush"));
+            _composerStatusIsLength = true;
+        }
+        else if (_composerStatusIsLength)
+        {
+            SetComposerStatus(string.Empty, null);
+            _composerStatusIsLength = false;
+        }
+    }
+
+    private void SendMessageButton_Click(object? sender, RoutedEventArgs e) => _ = SendComposerTextAsync();
+
+    private async Task SendComposerTextAsync()
+    {
+        if (_chatSession is null || _openConversation is null || !SendMessageButton.IsEnabled) return;
+        string text = (ComposerTextBox.Text ?? string.Empty).TrimEnd();
+        if (string.IsNullOrWhiteSpace(text)) return;
+        string conversation = _openConversation;
+        ComposerTextBox.Text = string.Empty;
+        SetComposerStatus(string.Empty, null);
+        try
+        {
+            await _chatSession.Service.SendTextAsync(conversation, text);
+        }
+        catch (ArgumentException ex)
+        {
+            ComposerTextBox.Text = text;
+            ComposerStatusFor(Texts.ErrorOr(ex.Message, "ChatSendFailed"));
+        }
+    }
+
+    private async void AttachButton_Click(object? sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Texts.T("ChatAttach"),
+            AllowMultiple = true
+        });
+        var paths = files.Select(file => file.TryGetLocalPath()).OfType<string>().ToList();
+        if (paths.Count > 0)
+            await SendAttachmentsAsync(paths);
+    }
+
+    private async Task SendAttachmentsAsync(IReadOnlyList<string> paths)
+    {
+        if (_chatSession is null || _openConversation is null || paths.Count == 0) return;
+        if (_chatSession.Store.Find(_openConversation)?.AwaitsVerification == true)
+        {
+            ComposerStatusFor(Texts.T("ChatUnverifiedSenderBanner", _openConversation));
+            return;
+        }
+        if (paths.Count > MaximumFilesPerTransfer)
+        {
+            ComposerStatusFor(Texts.T("YouCanSendUpToFiles", MaximumFilesPerTransfer));
+            return;
+        }
+        try
+        {
+            await _chatSession.Service.SendFilesAsync(_openConversation, paths);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException)
+        {
+            ComposerStatusFor(GetUserFacingError(ex));
+        }
+    }
+
+    private void ChatPage_DragOver(object? sender, DragEventArgs e)
+    {
+        bool files = e.Data.Contains(DataFormats.Files) && _openConversation is not null && _chatUnavailable is null;
+        e.DragEffects = files ? DragDropEffects.Copy : DragDropEffects.None;
+        ChatDropOverlay.IsVisible = files;
+        e.Handled = true;
+    }
+
+    private void ChatPage_Drop(object? sender, DragEventArgs e)
+    {
+        ChatDropOverlay.IsVisible = false;
+        var paths = e.Data.GetFiles()?.Select(item => item.TryGetLocalPath()).OfType<string>().Where(File.Exists).ToList() ?? [];
+        _ = SendAttachmentsAsync(paths);
+    }
+
+    // ------------------------------------------------------------------ bubbles
+
+    private async void ChatMessagesList_ButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is not Control source || _chatSession is null) return;
+        Button? button = source as Button ?? source.FindAncestorOfType<Button>();
+        if (button is not { Tag: string action, DataContext: ChatBubble bubble }) return;
+        e.Handled = true;
+        switch (action)
+        {
+            case "retry":
+                await _chatSession.Service.RetryAsync(bubble.LocalId);
+                break;
+            case "download":
+            case "preview" when bubble.CanDownload:
+                await DownloadAttachmentAsync(bubble);
+                break;
+            case "preview" when bubble.IsSaved && bubble.LocalPath is { } preview && File.Exists(preview):
+                OpenWithSystem(preview);
+                break;
+            case "preview":
+                break;
+            case "open" when bubble.LocalPath is { } path && File.Exists(path):
+                OpenWithSystem(path);
+                break;
+            case "folder" when bubble.LocalPath is { } path:
+                ShowInFinder(path);
+                break;
+            case "open" or "folder":
+                ComposerStatusFor(Texts.T("ChatFileNoLongerOnDevice"));
+                break;
+        }
+    }
+
+    private async Task DownloadAttachmentAsync(ChatBubble bubble)
+    {
+        if (_chatSession is null) return;
+        string? directory = UseDefaultDownloadDirectoryCheckBox.IsChecked == true ? GetDefaultDownloadDirectoryFromTextBox() : null;
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+        {
+            directory = await PickFolderAsync(Texts.T("ChooseWhereToSaveTheDecrypted"), null);
+            if (directory is null) return;
+        }
+
+        bubble.AttachmentState = BubbleAttachmentState.Transferring;
+        bubble.Progress = 0;
+        UpdateTransferTimer();
+        try
+        {
+            await _chatSession.Service.DownloadAttachmentAsync(bubble.LocalId, directory);
+        }
+        catch (System.Security.Cryptography.AuthenticationTagMismatchException)
+        {
+            await ShowDataTamperingWarningAsync(removedFromServer: true);
+        }
+        catch (Exception ex)
+        {
+            ComposerStatusFor(GetUserFacingError(ex));
+        }
+        finally
+        {
+            if (_chatSession?.Store.FindMessage(bubble.LocalId) is { } message)
+            {
+                bubble.AttachmentState = BubbleAttachmentState.None;
+                bubble.Update(message);
+            }
+            UpdateTransferTimer();
+        }
+    }
+
+    private static void OpenWithSystem(string path)
+    {
+        try
+        {
+            if (OperatingSystem.IsMacOS())
+            {
+                var start = new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false };
+                start.ArgumentList.Add(path);
+                Process.Start(start)?.Dispose();
+            }
+            else
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+            }
+        }
+        catch (Exception) { }
+    }
+
+    /// <summary>Finder with the file selected (<c>open -R</c>).</summary>
+    private static void ShowInFinder(string path)
+    {
+        try
+        {
+            if (OperatingSystem.IsMacOS())
+            {
+                var start = new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false };
+                start.ArgumentList.Add("-R");
+                start.ArgumentList.Add(path);
+                Process.Start(start)?.Dispose();
+            }
+            else if (OperatingSystem.IsWindows())
+            {
+                Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
+            }
+        }
+        catch (Exception) { }
+    }
+
+    private void UpdateTransferTimer()
+    {
+        bool busy = _bubbles.Any(bubble => bubble.IsTransferring);
+        if (busy && !_chatProgressTimer.IsEnabled) _chatProgressTimer.Start();
+        else if (!busy && _chatProgressTimer.IsEnabled) _chatProgressTimer.Stop();
+    }
+
+    private void UpdateTransferProgress()
+    {
+        if (_chatSession is null) return;
+        foreach (ChatBubble bubble in _bubbles.Where(bubble => bubble.IsTransferring))
+            if (_chatSession.Service.GetProgress(bubble.LocalId) is { } progress)
+                bubble.Progress = Math.Min(99, progress.Percent);
+    }
+
+    // ------------------------------------------------------------------ header actions
+
+    private async void VerifyChatFingerprint_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_chatSession is null || _openConversation is null || _vault is null) return;
+        ChatConversation? conversation = _chatSession.Store.Find(_openConversation);
+        if (conversation is null || _chatSession.Service.IsSelf(conversation.Username)) return;
+        if (conversation.PendingIdentity is not null)
+        {
+            AcceptIdentity_Click(sender, e);
+            return;
+        }
+
+        if (conversation.UnverifiedIdentity is { } unknown && !conversation.Verified)
+        {
+            // Someone who wrote first: compared now, added to the trusted contacts only if the fingerprints match.
+            bool accepted = await ShowFingerprintTrustDialogAsync(
+                Texts.T("ChatVerifyFingerprint"), Texts.T("ChatVerifyFingerprint"),
+                Texts.T("ChatVerifyFingerprintMessage", conversation.Username), Texts.T("RecipientFingerprint"),
+                unknown.Fingerprint, Texts.T("CompareTheFingerprintWithTheRecipient"), isWarning: false);
+            if (!accepted || _chatSession is null) return;
+            try
+            {
+                await _chatSession.Service.AcceptUnverifiedIdentityAsync(conversation.Username);
+                RefreshTrustedContactsList();
+                UpdateConversationHeader();
+                QueueConversationListRefresh();
+            }
+            catch (Exception ex)
+            {
+                ComposerStatusFor(GetUserFacingError(ex));
+            }
+            return;
+        }
+
+        TrustedContact? contact = _vault.TrustedContacts.FirstOrDefault(candidate =>
+            string.Equals(candidate.Username, conversation.Username, StringComparison.OrdinalIgnoreCase));
+        if (contact is null) return;
+        string fingerprint = _chatSession.Service.Fingerprint(contact.Username, contact.X25519IdentityPublicKey, contact.Ed25519IdentityPublicKey);
+        bool verified = await ShowFingerprintTrustDialogAsync(
+            Texts.T("ChatVerifyFingerprint"), Texts.T("ChatVerifyFingerprint"),
+            Texts.T("ChatVerifyFingerprintMessage", contact.Username), Texts.T("RecipientFingerprint"),
+            fingerprint, Texts.T("CompareTheFingerprintWithTheRecipient"), isWarning: false);
+        if (!verified || _chatSession is null) return;
+        _chatSession.Service.MarkVerified(conversation.Username);
+        UpdateConversationHeader();
+        QueueConversationListRefresh();
+    }
+
+    private async void AcceptIdentity_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_chatSession is null || _openConversation is null) return;
+        ChatConversation? conversation = _chatSession.Store.Find(_openConversation);
+        if (conversation?.PendingIdentity is not { } pending) return;
+        bool trusted = await ShowFingerprintTrustDialogAsync(
+            Texts.T("TransferBlocked"), Texts.T("ChatIdentityChanged", conversation.Username),
+            Texts.T("RecipientKeysChanged", conversation.Username), Texts.T("NewFingerprintDetected"),
+            pending.Fingerprint, Texts.T("VerifyTheNewFingerprintWithThe"), isWarning: true);
+        if (!trusted || _chatSession is null) return;
+        try
+        {
+            await _chatSession.Service.AcceptPendingIdentityAsync(conversation.Username);
+            _outdatedRecipients.Remove(conversation.Username);
+            OpenConversation(conversation.Username);
+        }
+        catch (Exception ex)
+        {
+            ComposerStatusFor(GetUserFacingError(ex));
+        }
+    }
+
+    private void IgnoreIdentity_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_chatSession is null || _openConversation is null) return;
+        _chatSession.Service.IgnorePendingIdentity(_openConversation);
+        OpenConversation(_openConversation);
+    }
+
+    private async void ClearChat_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_chatSession is null || _openConversation is null) return;
+        string username = _openConversation;
+        if (!await ConfirmActionAsync(this, Texts.T("ChatClearConfirm", username), Texts.T("ChatClear"), Texts.T("ChatClear"))) return;
+        _chatSession?.Store.ClearConversation(username);
+        OpenConversation(username);
+    }
+
+    private async void DeleteChat_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_chatSession is null || _openConversation is null) return;
+        string username = _openConversation;
+        if (!await ConfirmActionAsync(this, Texts.T("ChatDeleteConfirm", username), Texts.T("ChatDelete"), Texts.T("ChatDelete"))) return;
+        _chatSession?.Store.DeleteConversation(username);
+        CloseConversation();
+        SelectPage(0);
+        RefreshConversationList();
+    }
+
+    // ------------------------------------------------------------------ new chat
+
+    private async void NewChatButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_chatSession is null || _session is null || _vault is null) return;
+        string? username = await ShowNewChatDialogAsync();
+        if (username is not null)
+            await StartNewChatAsync(username);
+    }
+
+    internal async Task<bool> StartNewChatAsync(string username)
+    {
+        if (_chatSession is null || _session is null || _vault is null) return false;
+        ChatService service = _chatSession.Service;
+        try
+        {
+            NewChatButton.IsEnabled = false;
+            if (service.IsSelf(username))
+            {
+                OpenConversation(_session.Username);
+                return true;
+            }
+
+            PreKeyBundleResponse bundle = await service.CheckRecipientAsync(username);
+            bool existed = _vault.TrustedContacts.Any(contact => string.Equals(contact.Username, bundle.Username, StringComparison.OrdinalIgnoreCase));
+            bool alreadyTrusted = IsRecipientAlreadyTrusted(bundle);
+            string fingerprint = service.Fingerprint(bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey);
+            if (!await EnsureRecipientTrustedAsync(bundle, fingerprint))
+                return false;
+            if (!alreadyTrusted && _sessionPassword is not null)
+                await SaveVaultAsync(_sessionPassword);
+
+            ChatConversation? existing = _chatSession.Store.Find(bundle.Username);
+            bool verified = !alreadyTrusted || (existed && existing is null) || existing?.Verified == true;
+            service.OpenConversation(bundle.Username, verified);
+            if (verified) service.MarkVerified(bundle.Username);
+            _outdatedRecipients.Remove(bundle.Username);
+            OpenConversation(bundle.Username);
+            return true;
+        }
+        catch (ChatUnavailableException ex)
+        {
+            if (ex.Reason == ChatUnavailableReason.ServerOutdated) _chatUnavailable = ChatUnavailableReason.ServerOutdated;
+            await ShowInfoAsync(ex.Message, Texts.T("ChatNew"));
+            return false;
+        }
+        catch (Exception ex)
+        {
+            await ShowInfoAsync(GetUserFacingError(ex), Texts.T("ChatNew"));
+            return false;
+        }
+        finally
+        {
+            NewChatButton.IsEnabled = true;
+        }
+    }
+
+    private async Task<string?> ShowNewChatDialogAsync()
+    {
+        var dialog = new Window
+        {
+            Title = Texts.T("ChatNew"),
+            Width = 400,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = Res("NoxWindowBrush")
+        };
+        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
+        panel.Children.Add(new TextBlock { Text = Texts.T("ChatNew"), FontSize = 20, FontWeight = FontWeight.SemiBold, Foreground = Res("NoxAccentBrush") });
+        panel.Children.Add(new TextBlock { Text = Texts.T("ChatNewExplanation"), TextWrapping = TextWrapping.Wrap, Foreground = Res("NoxTextMutedBrush") });
+        var input = new TextBox { Watermark = Texts.T("Username") };
+        input.TextChanged += (_, _) =>
+        {
+            // Usernames have no spaces, as in the sign-in screen.
+            string text = input.Text ?? string.Empty;
+            if (text.Any(char.IsWhiteSpace))
+            {
+                int caret = input.CaretIndex;
+                input.Text = new string(text.Where(character => !char.IsWhiteSpace(character)).ToArray());
+                input.CaretIndex = Math.Min(caret, input.Text.Length);
+            }
+        };
+        panel.Children.Add(input);
+        var cancel = new Button { Content = Texts.T("Cancel"), IsCancel = true };
+        var start = new Button { Content = Texts.T("ChatStart"), IsDefault = true, IsEnabled = false, Classes = { "primary" } };
+        input.TextChanged += (_, _) => start.IsEnabled = (input.Text ?? string.Empty).Trim().Length > 0;
+        cancel.Click += (_, _) => dialog.Close(null);
+        start.Click += (_, _) => dialog.Close((input.Text ?? string.Empty).Trim());
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(start);
+        panel.Children.Add(buttons);
+        dialog.Content = panel;
+        dialog.Opened += (_, _) => input.Focus();
+        return await dialog.ShowDialog<string?>(this);
+    }
+
+    // ------------------------------------------------------------------ language
+
+    private void RelocalizeChat()
+    {
+        if (_chatSession is null) return;
+        foreach (ConversationItem item in _conversationItems)
+            if (_chatSession.Store.Find(item.Username) is { } conversation)
+                item.Update(conversation, _chatSession.Service.IsSelf(item.Username), FingerprintOf(item.Username));
+        foreach (ChatBubble bubble in _bubbles)
+            bubble.Relocalize(bubble.IsDaySeparator ? null : _chatSession.Store.FindMessage(bubble.LocalId));
+        if (_openConversation is not null) UpdateConversationHeader();
+        UpdateUnreadBadge();
+        UpdateSettingsPage();
+        string status = Texts.Refresh(ComposerStatus.Text ?? string.Empty);
+        if (status != ComposerStatus.Text) ComposerStatus.Text = status;
+    }
+}
