@@ -1,2 +1,5 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CryptoEngine/CryptoEngine.csproj" />
+  </Folder>
 </Solution>
