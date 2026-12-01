@@ -8,5 +8,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/CryptoEngine.Tests/CryptoEngine.Tests.csproj" />
     <Project Path="tests/Server.Tests/Server.Tests.csproj" />
+    <Project Path="tests/Client.Core.Tests/Client.Core.Tests.csproj" />
   </Folder>
 </Solution>
