@@ -1,0 +1,341 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Client.Core.Chat
+{
+    /// <summary>Formatting shared by the Windows and macOS chat (times, days, sizes, avatars).</summary>
+    public static class ChatFormat
+    {
+        /// <summary>Avatar colours, picked from the fingerprint (or the name) so a contact keeps its colour.</summary>
+        private static readonly string[] AvatarColors =
+            ["#2F7D62", "#3D6FB6", "#8A5CC2", "#B4693A", "#A8486A", "#3C8A99", "#7A8B33", "#5967C9"];
+
+        public static CultureInfo Culture => CultureInfo.GetCultureInfo(Texts.Language == "en" ? "en-GB" : "it-IT");
+
+        public static DateTime Local(DateTime utc) =>
+            (utc.Kind == DateTimeKind.Local ? utc : DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToLocalTime();
+
+        /// <summary>Time of a bubble: "14:05".</summary>
+        public static string Time(DateTime utc) => Local(utc).ToString("HH:mm", CultureInfo.InvariantCulture);
+
+        /// <summary>Short date of the conversation list: time today, "Ieri", weekday this week, otherwise the date.</summary>
+        public static string ShortDate(DateTime utc, DateTime? nowLocal = null)
+        {
+            DateTime local = Local(utc);
+            DateTime today = (nowLocal ?? DateTime.Now).Date;
+            if (local.Date == today) return local.ToString("HH:mm", CultureInfo.InvariantCulture);
+            if (local.Date == today.AddDays(-1)) return Texts.T("ChatYesterday");
+            if (local.Date > today.AddDays(-7)) return Capitalize(local.ToString("ddd", Culture));
+            return local.ToString("dd/MM/yy", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Day separator of the conversation: "Oggi", "Ieri", "Lunedì 12 novembre" (with the year when not this year).</summary>
+        public static string Day(DateTime utc, DateTime? nowLocal = null)
+        {
+            DateTime local = Local(utc);
+            DateTime today = (nowLocal ?? DateTime.Now).Date;
+            if (local.Date == today) return Texts.T("ChatToday");
+            if (local.Date == today.AddDays(-1)) return Texts.T("ChatYesterday");
+            string format = local.Year == today.Year ? "dddd d MMMM" : "dddd d MMMM yyyy";
+            return Capitalize(local.ToString(format, Culture));
+        }
+
+        public static string FileSize(long bytes)
+        {
+            string[] units = [Texts.T("Bytes"), "KB", "MB", "GB", "TB"];
+            double size = bytes;
+            int unit = 0;
+            while (size >= 1024 && unit < units.Length - 1)
+            {
+                size /= 1024;
+                unit++;
+            }
+            return unit == 0 ? $"{bytes} {units[0]}" : string.Format(Culture, "{0:0.#} {1}", size, units[unit]);
+        }
+
+        public static string Initials(string username)
+        {
+            string[] parts = username.Split(['.', '_', '-', ' ', '@'], StringSplitOptions.RemoveEmptyEntries);
+            string initials = parts.Length >= 2
+                ? new string([char.ToUpperInvariant(parts[0][0]), char.ToUpperInvariant(parts[1][0])])
+                : username.Length >= 2
+                    ? char.ToUpperInvariant(username[0]) + username[1..2].ToLowerInvariant()
+                    : username.ToUpperInvariant();
+            return initials.Length == 0 ? "?" : initials;
+        }
+
+        /// <summary>Hex colour (#RRGGBB) of the avatar of <paramref name="username"/>.</summary>
+        public static string AvatarColor(string username, string? fingerprint)
+        {
+            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes((fingerprint ?? string.Empty) + "|" + username.ToLowerInvariant()));
+            return AvatarColors[hash[0] % AvatarColors.Length];
+        }
+
+        /// <summary>Icon of a file by extension.</summary>
+        public static string FileIconKey(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".pdf" => "pdf",
+            ".jpg" or ".jpeg" or ".png" or ".webp" or ".gif" or ".svg" or ".bmp" or ".ico" or ".heic" => "image",
+            ".mp4" or ".mov" or ".mkv" or ".avi" or ".webm" => "video",
+            ".mp3" or ".wav" or ".ogg" or ".flac" or ".m4a" => "music",
+            ".zip" or ".rar" or ".7z" or ".gz" or ".tar" => "archive",
+            ".csv" or ".xlsx" or ".xls" or ".ods" or ".numbers" => "table",
+            ".cs" or ".js" or ".py" or ".html" or ".json" or ".xml" => "code",
+            ".txt" or ".md" or ".doc" or ".docx" or ".odt" or ".rtf" or ".pages" => "text",
+            _ => "file"
+        };
+
+        /// <summary>One line of preview for the conversation list.</summary>
+        public static string Preview(ChatMessage? message)
+        {
+            if (message is null) return Texts.T("ChatNoMessagesYet");
+            string text = message.Kind switch
+            {
+                ChatMessageKind.File => "📎 " + (message.Attachment?.FileName ?? string.Empty),
+                ChatMessageKind.Notice => Notice(message),
+                _ => message.Text ?? string.Empty
+            };
+            text = text.ReplaceLineEndings(" ");
+            if (message.Direction == ChatDirection.Outgoing && message.Kind != ChatMessageKind.Notice)
+                text = Texts.T("ChatYouPrefix", text);
+            return text.Length > 120 ? text[..120] : text;
+        }
+
+        public static string Notice(ChatMessage message) =>
+            message.NoticeKey is null ? string.Empty
+            : message.NoticeArgument is null ? Texts.T(message.NoticeKey) : Texts.T(message.NoticeKey, message.NoticeArgument);
+
+        private static string Capitalize(string value) =>
+            value.Length == 0 ? value : char.ToUpper(value[0], Culture) + value[1..];
+    }
+
+    public abstract class ObservableItem : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        protected bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            return true;
+        }
+
+        protected void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+
+    /// <summary>A row of the conversation list in the sidebar.</summary>
+    public sealed class ConversationItem : ObservableItem
+    {
+        private string _preview = string.Empty, _time = string.Empty, _avatarColor = "#2F7D62";
+        private int _unread;
+        private bool _verified, _selected, _attention;
+        private DateTime _lastActivity;
+
+        public ConversationItem(string username) => Username = username;
+
+        public string Username { get; }
+        public string Initials => ChatFormat.Initials(Username);
+        public string AvatarColor { get => _avatarColor; set => Set(ref _avatarColor, value); }
+        public string Preview { get => _preview; set => Set(ref _preview, value); }
+        public string Time { get => _time; set => Set(ref _time, value); }
+        public DateTime LastActivityUtc { get => _lastActivity; set => Set(ref _lastActivity, value); }
+
+        public int UnreadCount
+        {
+            get => _unread;
+            set { if (Set(ref _unread, value)) { Raise(nameof(HasUnread)); Raise(nameof(UnreadText)); Raise(nameof(ShowsAttentionDot)); } }
+        }
+
+        public bool HasUnread => _unread > 0;
+        public string UnreadText => _unread > 99 ? "99+" : _unread.ToString(CultureInfo.InvariantCulture);
+        public bool IsVerified { get => _verified; set => Set(ref _verified, value); }
+        /// <summary>New contact to verify, or identity changed: a dot of warning colour.</summary>
+        public bool NeedsAttention { get => _attention; set { if (Set(ref _attention, value)) Raise(nameof(ShowsAttentionDot)); } }
+        /// <summary>Warning dot, shown only when there is no unread badge.</summary>
+        public bool ShowsAttentionDot => _attention && _unread == 0;
+        public bool IsSelected { get => _selected; set => Set(ref _selected, value); }
+
+        public void Update(ChatConversation conversation, bool isSelf, string? fingerprint)
+        {
+            ChatMessage? last = conversation.LastVisibleMessage;
+            Preview = ChatFormat.Preview(last);
+            LastActivityUtc = conversation.LastActivityUtc;
+            Time = last is null ? string.Empty : ChatFormat.ShortDate(last.SentAtUtc);
+            UnreadCount = conversation.UnreadCount;
+            IsVerified = conversation.Verified && conversation.PendingIdentity is null;
+            NeedsAttention = !isSelf && (!conversation.Verified || conversation.PendingIdentity is not null);
+            AvatarColor = ChatFormat.AvatarColor(Username, fingerprint);
+        }
+    }
+
+    public enum BubbleAttachmentState
+    {
+        None,
+        /// <summary>Incoming, not downloaded yet: "Download".</summary>
+        Available,
+        /// <summary>Upload (outgoing) or download in progress: spinner and percentage.</summary>
+        Transferring,
+        /// <summary>On this device: "Open" and "Show in folder".</summary>
+        Saved,
+        /// <summary>No longer on the server: "File expired".</summary>
+        Expired
+    }
+
+    /// <summary>One element of the message list: a day separator or a message bubble.</summary>
+    public sealed class ChatBubble : ObservableItem
+    {
+        private string _text = string.Empty, _time = string.Empty, _statusGlyph = string.Empty, _progressText = string.Empty, _noticeText = string.Empty;
+        private ChatMessageStatus _status;
+        private BubbleAttachmentState _attachmentState;
+        private int _progress;
+        private bool _canRetry;
+
+        private ChatBubble() { }
+
+        public static ChatBubble DaySeparator(DateTime utc) => new() { IsDaySeparator = true, DayText = ChatFormat.Day(utc), SentAtUtc = utc };
+
+        public static ChatBubble For(ChatMessage message)
+        {
+            var bubble = new ChatBubble
+            {
+                LocalId = message.LocalId,
+                IsOutgoing = message.Direction == ChatDirection.Outgoing,
+                IsNotice = message.Kind == ChatMessageKind.Notice,
+                IsFile = message.Kind == ChatMessageKind.File,
+                SentAtUtc = message.SentAtUtc
+            };
+            bubble.Update(message);
+            return bubble;
+        }
+
+        public Guid LocalId { get; private init; }
+        public bool IsDaySeparator { get; private init; }
+        public string DayText { get; private set; } = string.Empty;
+        public DateTime SentAtUtc { get; private init; }
+        public bool IsOutgoing { get; private init; }
+        public bool IsIncoming => !IsOutgoing && !IsNotice && !IsDaySeparator;
+        public bool IsMessage => !IsNotice && !IsDaySeparator;
+        public bool IsNotice { get; private init; }
+        public bool IsFile { get; private init; }
+        public bool IsText => !IsFile && !IsNotice && !IsDaySeparator;
+
+        public string Text { get => _text; private set => Set(ref _text, value); }
+        public string NoticeText { get => _noticeText; private set => Set(ref _noticeText, value); }
+        public string Time { get => _time; private set => Set(ref _time, value); }
+        public string FileName { get; private set; } = string.Empty;
+        public string FileSize { get; private set; } = string.Empty;
+        public string FileIcon { get; private set; } = "file";
+        public string? LocalPath { get; private set; }
+        /// <summary>JPEG preview of a photo or video (decoded by the interface), null for the other files.</summary>
+        public byte[]? Thumbnail { get; private set; }
+        public bool HasThumbnail => Thumbnail is not null;
+        public bool IsVideo => Thumbnail is not null && _mediaKind == "video";
+        private string? _mediaKind;
+
+        public ChatMessageStatus Status
+        {
+            get => _status;
+            private set
+            {
+                if (!Set(ref _status, value)) return;
+                Raise(nameof(IsSending)); Raise(nameof(IsSent)); Raise(nameof(IsFailed));
+            }
+        }
+
+        public bool IsSending => IsOutgoing && _status == ChatMessageStatus.Sending;
+        public bool IsSent => IsOutgoing && _status == ChatMessageStatus.Sent;
+        public bool IsFailed => IsOutgoing && _status == ChatMessageStatus.Failed;
+        public bool CanRetry { get => _canRetry; private set => Set(ref _canRetry, value); }
+        /// <summary>Why an outgoing message failed (localized), shown under the bubble.</summary>
+        public string StatusText { get => _statusGlyph; private set => Set(ref _statusGlyph, value); }
+
+        public BubbleAttachmentState AttachmentState
+        {
+            get => _attachmentState;
+            set
+            {
+                if (!Set(ref _attachmentState, value)) return;
+                Raise(nameof(CanDownload)); Raise(nameof(IsTransferring)); Raise(nameof(IsSaved)); Raise(nameof(IsExpired));
+            }
+        }
+
+        public bool CanDownload => _attachmentState == BubbleAttachmentState.Available;
+        public bool IsTransferring => _attachmentState == BubbleAttachmentState.Transferring;
+        public bool IsSaved => _attachmentState == BubbleAttachmentState.Saved;
+        public bool IsExpired => _attachmentState == BubbleAttachmentState.Expired;
+        public int Progress { get => _progress; set { if (Set(ref _progress, value)) ProgressText = value + "%"; } }
+        public string ProgressText { get => _progressText; private set => Set(ref _progressText, value); }
+
+        public void Update(ChatMessage message)
+        {
+            Text = message.Text ?? string.Empty;
+            NoticeText = message.Kind == ChatMessageKind.Notice ? ChatFormat.Notice(message) : string.Empty;
+            Time = ChatFormat.Time(message.SentAtUtc);
+            Status = message.Status;
+            CanRetry = IsOutgoing && message.Status == ChatMessageStatus.Failed;
+            StatusText = message.Status == ChatMessageStatus.Failed ? ChatFormat.Notice(message) : string.Empty;
+
+            if (message.Attachment is { } attachment)
+            {
+                FileName = attachment.FileCount > 1
+                    ? Texts.T("ChatFileAndOthers", attachment.FileName, attachment.FileCount - 1)
+                    : attachment.FileName;
+                FileSize = ChatFormat.FileSize(attachment.Size);
+                FileIcon = ChatFormat.FileIconKey(attachment.FileName);
+                LocalPath = attachment.LocalPath;
+                Raise(nameof(FileName)); Raise(nameof(FileSize)); Raise(nameof(FileIcon)); Raise(nameof(LocalPath));
+                if (!ReferenceEquals(Thumbnail, attachment.Thumbnail) || _mediaKind != attachment.MediaKind)
+                {
+                    Thumbnail = attachment.Thumbnail;
+                    _mediaKind = attachment.MediaKind;
+                    Raise(nameof(Thumbnail)); Raise(nameof(HasThumbnail)); Raise(nameof(IsVideo));
+                }
+                bool expired = message.Status == ChatMessageStatus.Expired ||
+                    (!IsOutgoing && message.Status == ChatMessageStatus.Received && attachment.ExpiresAtUtc < DateTime.UtcNow);
+                AttachmentState = IsOutgoing
+                    ? message.Status == ChatMessageStatus.Sending ? BubbleAttachmentState.Transferring : BubbleAttachmentState.Saved
+                    : message.Status == ChatMessageStatus.Downloaded && attachment.LocalPath is not null ? BubbleAttachmentState.Saved
+                    : expired ? BubbleAttachmentState.Expired
+                    : AttachmentState == BubbleAttachmentState.Transferring ? BubbleAttachmentState.Transferring
+                    : BubbleAttachmentState.Available;
+            }
+        }
+
+        /// <summary>Texts that depend on the language (after a language change).</summary>
+        public void Relocalize(ChatMessage? message)
+        {
+            if (IsDaySeparator) DayText = ChatFormat.Day(SentAtUtc);
+            if (message is not null) Update(message);
+            Raise(nameof(DayText));
+        }
+    }
+
+    /// <summary>Builds the list of bubbles of a conversation with a separator at every new day.</summary>
+    public static class ChatTimeline
+    {
+        public static List<ChatBubble> Build(IEnumerable<ChatMessage> messages)
+        {
+            var result = new List<ChatBubble>();
+            DateTime? day = null;
+            foreach (ChatMessage message in messages.Where(message => message.IsVisible))
+            {
+                DateTime localDay = ChatFormat.Local(message.SentAtUtc).Date;
+                if (day != localDay)
+                {
+                    result.Add(ChatBubble.DaySeparator(message.SentAtUtc));
+                    day = localDay;
+                }
+                result.Add(ChatBubble.For(message));
+            }
+            return result;
+        }
+
+        /// <summary>Whether a message sent at <paramref name="utc"/> needs a new separator after <paramref name="previous"/>.</summary>
+        public static bool NeedsSeparator(ChatBubble? previous, DateTime utc) =>
+            previous is null || ChatFormat.Local(previous.SentAtUtc).Date != ChatFormat.Local(utc).Date;
+    }
+}
