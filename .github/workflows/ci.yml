@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    # The Windows client (WPF) builds only on Windows; the other projects build anywhere.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore Nox.slnx
+
+      - name: Build
+        run: dotnet build Nox.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test Nox.slnx --configuration Release --no-build --verbosity normal
