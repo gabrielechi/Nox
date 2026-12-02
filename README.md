@@ -13,6 +13,8 @@ Windows · macOS · self-hosted server for Windows and Linux
 
 [Website](https://noxft.it) · [Releases](https://github.com/gabrielechi/Nox/releases) · [Security policy](SECURITY.md)
 
+<img src="docs/screenshot.png" alt="NOX chat window: a verified conversation with a photo preview and the list of chats" width="720">
+
 </div>
 
 ---
