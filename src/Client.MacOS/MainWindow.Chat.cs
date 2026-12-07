@@ -572,7 +572,7 @@ public partial class MainWindow
 
     private void ChatPage_DragOver(object? sender, DragEventArgs e)
     {
-        bool files = e.Data.Contains(DataFormats.Files) && _openConversation is not null && _chatUnavailable is null;
+        bool files = e.DataTransfer.Contains(DataFormat.File) && _openConversation is not null && _chatUnavailable is null;
         e.DragEffects = files ? DragDropEffects.Copy : DragDropEffects.None;
         ChatDropOverlay.IsVisible = files;
         e.Handled = true;
@@ -581,7 +581,7 @@ public partial class MainWindow
     private void ChatPage_Drop(object? sender, DragEventArgs e)
     {
         ChatDropOverlay.IsVisible = false;
-        var paths = e.Data.GetFiles()?.Select(item => item.TryGetLocalPath()).OfType<string>().Where(File.Exists).ToList() ?? [];
+        var paths = e.DataTransfer.TryGetFiles()?.Select(item => item.TryGetLocalPath()).OfType<string>().Where(File.Exists).ToList() ?? [];
         _ = SendAttachmentsAsync(paths);
     }
 
