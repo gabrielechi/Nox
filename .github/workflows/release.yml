@@ -190,4 +190,9 @@ jobs:
             echo "::error::Expected 4 files (Windows installer, macOS zip, its checksum, install script)."
             exit 1
           fi
+          # Another run (for example a re-run of an earlier push) may have published this version meanwhile.
+          if gh release view "v.$VERSION" > /dev/null 2>&1; then
+            echo "::notice::Release v.$VERSION already exists: nothing to publish."
+            exit 0
+          fi
           gh release create "v.$VERSION" "${files[@]}" --target "$GITHUB_SHA" --title "v.$VERSION" --notes-file notes.md
