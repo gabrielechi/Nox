@@ -272,8 +272,7 @@ public partial class MainWindow
     private bool IsRecipientAlreadyTrusted(PreKeyBundleResponse bundle) =>
         _vault?.TrustedContacts.Any(contact =>
             string.Equals(contact.Username, bundle.Username, StringComparison.OrdinalIgnoreCase) &&
-            contact.X25519IdentityPublicKey.SequenceEqual(bundle.X25519IdentityPublicKey) &&
-            contact.Ed25519IdentityPublicKey.SequenceEqual(bundle.Ed25519IdentityPublicKey)) == true;
+            IdentityKeys.Matches(contact, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey)) == true;
 
     private void CloseConversation()
     {
@@ -308,7 +307,9 @@ public partial class MainWindow
         NewContactBanner.Visibility = !self && !conversation.Verified && conversation.PendingIdentity is null ? Visibility.Visible : Visibility.Collapsed;
         // Someone who wrote first: readable, but no reply before the fingerprint check.
         bool awaitsVerification = !self && conversation.AwaitsVerification;
-        NewContactBannerText.Text = awaitsVerification ? Texts.T("ChatUnverifiedSenderBanner", conversation.Username) : Texts.T("ChatNewContactBanner");
+        NewContactBannerText.Text = !awaitsVerification ? Texts.T("ChatNewContactBanner")
+            : conversation.NeedsReverification ? Texts.T("ChatReverifyBanner", conversation.Username)
+            : Texts.T("ChatUnverifiedSenderBanner", conversation.Username);
 
         string? info = _chatUnavailable == ChatUnavailableReason.ServerOutdated ? Texts.T("ServerDoesNotSupportChat")
             : _outdatedRecipients.Contains(conversation.Username) ? Texts.T("RecipientMustUpdateNox", conversation.Username)
@@ -689,8 +690,14 @@ public partial class MainWindow
 
         TrustedContact? contact = _vault.TrustedContacts.FirstOrDefault(candidate =>
             string.Equals(candidate.Username, conversation.Username, StringComparison.OrdinalIgnoreCase));
-        if (contact is null) return;
-        string fingerprint = _chatSession.Service.Fingerprint(contact.Username, contact.X25519IdentityPublicKey, contact.Ed25519IdentityPublicKey);
+        if (contact is not { MlDsaIdentityPublicKey: not null } || conversation.NeedsReverification)
+        {
+            // No trusted keys of NOX 5.0 (e.g. a contact verified with NOX 4.x): the keys come from the server and are
+            // compared with the dialog of "New chat", which also marks the conversation verified.
+            await StartNewChatAsync(conversation.Username);
+            return;
+        }
+        string fingerprint = IdentityKeys.Fingerprint(contact);
         bool verified = ShowFingerprintTrustDialog(
             windowTitle: Texts.T("ChatVerifyFingerprint"),
             heading: Texts.T("ChatVerifyFingerprint"),
@@ -703,7 +710,6 @@ public partial class MainWindow
         _chatSession.Service.MarkVerified(conversation.Username);
         UpdateConversationHeader();
         QueueConversationListRefresh();
-        await Task.CompletedTask;
     }
 
     private async void AcceptIdentity_Click(object sender, RoutedEventArgs e)
@@ -785,7 +791,7 @@ public partial class MainWindow
             PreKeyBundleResponse bundle = await service.CheckRecipientAsync(username);
             bool existed = _vault.TrustedContacts.Any(contact => string.Equals(contact.Username, bundle.Username, StringComparison.OrdinalIgnoreCase));
             bool alreadyTrusted = IsRecipientAlreadyTrusted(bundle);
-            string fingerprint = service.Fingerprint(bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey);
+            string fingerprint = service.Fingerprint(bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey!);
             if (!EnsureRecipientTrusted(bundle, fingerprint))
                 return false;
             if (!alreadyTrusted && _sessionPassword is not null)

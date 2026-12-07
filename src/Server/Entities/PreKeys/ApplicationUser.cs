@@ -11,6 +11,8 @@ namespace Server.Entities.PreKeys
         public byte[] EncryptedKeyPayload { get; set; } = Array.Empty<byte>();
         public byte[] X25519PublicKey { get; set; } = Array.Empty<byte>();
         public byte[] Ed25519PublicKey { get; set; } = Array.Empty<byte>();
+        /// <summary>ML-DSA-65 identity key (NOX 5.0), null for an account that never used NOX 5.0.</summary>
+        public byte[]? MlDsaPublicKey { get; set; }
         public DateTime CreatedAtUtc { get; set; }
         public DateTime? LastLoginAtUtc { get; set; }
 

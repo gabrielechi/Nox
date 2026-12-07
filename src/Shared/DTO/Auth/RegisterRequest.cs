@@ -12,5 +12,7 @@ namespace Shared.DTO.Auth
         public byte[] EncryptedKeyPayload { get; set; } = []; 
         public byte[] X25519PublicKey { get; set; } = [];
         public byte[] Ed25519PublicKey { get; set; } = [];
+        /// <summary>ML-DSA-65 identity key (NOX 5.0); older clients do not send it.</summary>
+        public byte[]? MlDsaPublicKey { get; set; }
     }
 }

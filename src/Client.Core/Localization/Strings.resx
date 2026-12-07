@@ -245,9 +245,9 @@ Fingerprint pubblicata dal server:
   <data name="UpdateIntegrityFailed" xml:space="preserve"><value>Il file scaricato non corrisponde a quello pubblicato ed è stato eliminato. Aggiornamento annullato.</value></data>
   <data name="UpdateInstallerStartFailed" xml:space="preserve"><value>Non è stato possibile avviare l'installazione.</value></data>
   <data name="UpdateVersionTooltip" xml:space="preserve"><value>Nuova versione disponibile: {0}. Clicca per aggiornare.</value></data>
-  <data name="ServerDoesNotSupportChat" xml:space="preserve"><value>Il server non supporta ancora la chat: va aggiornato a NOX 4.0.</value></data>
-  <data name="RecipientMustUpdateNox" xml:space="preserve"><value>{0} deve aggiornare NOX per usare la chat.</value></data>
-  <data name="RecipientMustUpdateNoxGeneric" xml:space="preserve"><value>Il destinatario deve aggiornare NOX per usare la chat.</value></data>
+  <data name="ServerDoesNotSupportChat" xml:space="preserve"><value>Il server non supporta ancora la chat: va aggiornato a NOX 5.0.</value></data>
+  <data name="RecipientMustUpdateNox" xml:space="preserve"><value>{0} deve aggiornare a NOX 5.0 per usare la chat.</value></data>
+  <data name="RecipientMustUpdateNoxGeneric" xml:space="preserve"><value>Il destinatario deve aggiornare a NOX 5.0 per usare la chat.</value></data>
   <data name="RecipientMailboxFull" xml:space="preserve"><value>La casella del destinatario è piena: riprova più tardi.</value></data>
   <data name="ChatMessageTooLarge" xml:space="preserve"><value>Il messaggio è troppo grande per essere inviato.</value></data>
   <data name="TheVaultChangedOnAnotherDevice" xml:space="preserve"><value>Il vault è stato modificato da un altro dispositivo e non è stato possibile unire le modifiche. Riprova.</value></data>
@@ -339,4 +339,7 @@ Fingerprint pubblicata dal server:
   <data name="ChatWelcomeText" xml:space="preserve"><value>Scegli una conversazione a sinistra o iniziane una nuova. I file che ricevi compaiono direttamente nella chat con chi li ha inviati.</value></data>
   <data name="DownloadFolderExplanation" xml:space="preserve"><value>Gli allegati scaricati dalla chat vengono salvati qui. Se l'opzione è spenta, NOX chiede ogni volta dove salvarli.</value></data>
   <data name="ChatUnverifiedSenderBanner" xml:space="preserve"><value>{0} ti ha scritto ma non è tra i tuoi contatti fidati. Verifica il fingerprint per poter rispondere.</value></data>
+  <data name="ChatSenderMustUpdateNox" xml:space="preserve"><value>{0} ti ha scritto con una versione di NOX senza firme post-quantistiche: il messaggio è stato scartato. Deve aggiornare a NOX 5.0 per scriverti.</value></data>
+  <data name="ChatReverifyPostQuantum" xml:space="preserve"><value>NOX 5.0 aggiunge firme post-quantistiche (ML-DSA) e un nuovo fingerprint: confronta di nuovo il fingerprint di {0} per continuare la chat.</value></data>
+  <data name="ChatReverifyBanner" xml:space="preserve"><value>NOX 5.0 usa un nuovo fingerprint post-quantistico: verificalo di nuovo con {0} per poter rispondere.</value></data>
 </root>

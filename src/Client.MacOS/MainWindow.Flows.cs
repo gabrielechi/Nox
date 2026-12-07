@@ -465,7 +465,8 @@ namespace Client.MacOS
                     PayloadSalt = payloadSalt,
                     EncryptedKeyPayload = encryptedKeyPayload,
                     X25519PublicKey = x25519Identity.PublicKey,
-                    Ed25519PublicKey = ed25519Identity.PublicKey
+                    Ed25519PublicKey = ed25519Identity.PublicKey,
+                    MlDsaPublicKey = IdentityKeys.MlDsaPublicKey(ed25519Identity.PrivateKey)
                 };
 
                 await _apiClient.RegisterAsync(serverUrl, request);
@@ -498,6 +499,13 @@ namespace Client.MacOS
                 .SingleOrDefault(contact =>
                     string.Equals(contact.Username, bundle.Username, StringComparison.OrdinalIgnoreCase));
 
+            // A contact trusted by NOX 4.x (fingerprint without ML-DSA): compared again as a first contact.
+            if (existingContact is { MlDsaIdentityPublicKey: null })
+            {
+                _vault.TrustedContacts.Remove(existingContact);
+                existingContact = null;
+            }
+
             if (existingContact is null)
             {
                 bool trusted = await ShowFingerprintTrustDialogAsync(
@@ -517,6 +525,7 @@ namespace Client.MacOS
                     Username = bundle.Username,
                     X25519IdentityPublicKey = bundle.X25519IdentityPublicKey,
                     Ed25519IdentityPublicKey = bundle.Ed25519IdentityPublicKey,
+                    MlDsaIdentityPublicKey = bundle.MlDsaIdentityPublicKey,
                     Fingerprint = formattedFingerprint,
                     TrustedAtUtc = DateTime.UtcNow
                 });
@@ -526,13 +535,8 @@ namespace Client.MacOS
                 return true;
             }
 
-            bool x25519Matches = existingContact.X25519IdentityPublicKey.SequenceEqual(
-                bundle.X25519IdentityPublicKey);
-
-            bool ed25519Matches = existingContact.Ed25519IdentityPublicKey.SequenceEqual(
-                bundle.Ed25519IdentityPublicKey);
-
-            if (!x25519Matches || !ed25519Matches)
+            if (!IdentityKeys.Matches(existingContact, bundle.X25519IdentityPublicKey,
+                    bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey))
             {
                 bool trusted = await ShowFingerprintTrustDialogAsync(
                     windowTitle: Texts.T("TransferBlocked"),
@@ -548,6 +552,7 @@ namespace Client.MacOS
 
                 existingContact.X25519IdentityPublicKey = bundle.X25519IdentityPublicKey;
                 existingContact.Ed25519IdentityPublicKey = bundle.Ed25519IdentityPublicKey;
+                existingContact.MlDsaIdentityPublicKey = bundle.MlDsaIdentityPublicKey;
                 existingContact.Fingerprint = formattedFingerprint;
                 existingContact.TrustedAtUtc = DateTime.UtcNow;
 
@@ -620,6 +625,8 @@ namespace Client.MacOS
                 SignedPreKeyId = signedPreKey.KeyId,
                 SignedPreKeyPublicKey = signedPreKey.PublicKey,
                 SignedPreKeySignature = signedPreKey.Signature,
+                MlDsaIdentityPublicKey = IdentityKeys.MlDsaPublicKey(_vault),
+                SignedPreKeyMlDsaSignature = PreKeyBootstrapService.SignedPreKeyMlDsaSignature(_vault, signedPreKey),
                 OneTimePreKeys = activeOneTimePreKeys
                     .Select(preKey => new OneTimePreKeyDto
                     {
@@ -687,8 +694,8 @@ namespace Client.MacOS
             if (existingContact is null)
                 return false;
 
-            return existingContact.X25519IdentityPublicKey.SequenceEqual(bundle.X25519IdentityPublicKey)
-                && existingContact.Ed25519IdentityPublicKey.SequenceEqual(bundle.Ed25519IdentityPublicKey);
+            return IdentityKeys.Matches(existingContact, bundle.X25519IdentityPublicKey,
+                bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey);
         }
 
         private async Task SaveVaultAsync(string password)
@@ -716,8 +723,7 @@ namespace Client.MacOS
         private string OwnFingerprint()
         {
             if (_vault is null || _session is null) return string.Empty;
-            byte[] hash = _fingerprintService.ComputeFingerprint(_session.Username, _vault.X25519IdentityPublicKey, _vault.Ed25519IdentityPublicKey);
-            return _fingerprintService.FormatFingerprint(hash, hash.Length);
+            return IdentityKeys.Fingerprint(_session.Username, _vault);
         }
 
         private void TrustedContactsListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

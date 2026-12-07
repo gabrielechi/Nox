@@ -1,3 +1,4 @@
+using Client.Core.Chat;
 using Client.Core.Models;
 using CryptoEngine.Models;
 using CryptoEngine.Services;
@@ -20,10 +21,11 @@ namespace Client.Core.Services
         ClientKemPreKeyState? KemOneTimePreKey);
 
     /// <summary>
-    /// Key agreement of the file transfers. With a recipient that has ML-KEM prekeys (NOX 4.0)
-    /// the transfer uses PQXDH, header version 2; with a recipient still on NOX 3.x (no ML-KEM keys) or a server older
-    /// than 4.0 it stays on X3DH, header version 1, so the old clients keep receiving files. The recipient reads the
-    /// version from the header and accepts both. File keys, metadata and the ZKTF content format do not change.
+    /// Key agreement of the file transfers. NOX 5.0 sends only with PQXDH and hybrid signatures (header version 3): the
+    /// recipient must have an ML-DSA-65 identity key and both prekeys signed with it, otherwise it has to update NOX.
+    /// Received transfers are still readable in every version (1 = X3DH of NOX 3.x, 2 = PQXDH of NOX 4.x, 3), so the
+    /// attachments that arrived before the update can be downloaded; whether to accept an older sender is decided by
+    /// the chat. File keys, metadata and the ZKTF content format do not change.
     /// </summary>
     public static class TransferKeyExchange
     {
@@ -34,49 +36,57 @@ namespace Client.Core.Services
         private static readonly PqxdhService Pqxdh = new(KeyPairs, new HkdfService(), new MlKemService(), new AesGcmSymmetricService(), PqxdhHeaders);
 
         /// <summary>
-        /// Keys of the recipient for a transfer: with an ML-KEM prekey when the recipient has one (it is claimed),
-        /// otherwise the X3DH bundle as before (the server releases nothing when it answers 409).
+        /// Keys of the recipient for a transfer or a chat message: identity, signed prekey, ML-KEM prekey (claimed) and
+        /// the ML-DSA-65 signatures. A recipient without them (NOX older than 5.0) or a server older than 5.0 gives
+        /// <see cref="ChatUnavailableException"/>; the server releases nothing when it answers 409.
         /// </summary>
         public static async Task<PreKeyBundleResponse> GetBundleAsync(ApiClient apiClient, string username, CancellationToken cancellationToken = default)
         {
+            PreKeyBundleResponse bundle;
             try
             {
-                return await apiClient.GetPreKeyBundleAsync(username, pq: true, cancellationToken);
+                bundle = await apiClient.GetPreKeyBundleAsync(username, pq: true, mlDsa: true, cancellationToken);
             }
             catch (ApiException ex) when (ex.IsRecipientWithoutChat)
             {
-                return await apiClient.GetPreKeyBundleAsync(username, pq: false, cancellationToken);
+                throw new ChatUnavailableException(ChatUnavailableReason.RecipientOutdated, username);
             }
+
+            // A server older than NOX 5.0 ignores ?mldsa=true and answers without the ML-DSA key and signatures.
+            if (!SupportsPostQuantum(bundle) || !IdentityKeys.HasMlDsa(bundle))
+                throw new ChatUnavailableException(ChatUnavailableReason.ServerOutdated, username);
+            return bundle;
         }
 
         public static bool SupportsPostQuantum(PreKeyBundleResponse bundle) =>
             bundle.KemPreKeyId is not null && bundle.KemPreKeyPublicKey is not null && bundle.KemPreKeySignature is not null;
 
-        public static TransferSenderSecret CreateSenderSecret(PreKeyBundleResponse bundle, string senderUsername, UserKeyPayload vault)
+        /// <summary>PQXDH input of a NOX 5.0 bundle (identity, prekeys and both kinds of signatures).</summary>
+        public static PqxdhPreKeyBundle ToPqxdhBundle(PreKeyBundleResponse bundle)
         {
-            if (SupportsPostQuantum(bundle))
-            {
-                var recipient = new PqxdhPreKeyBundle(
-                    bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey,
-                    bundle.SignedPreKeyId, bundle.SignedPreKeyPublicKey, bundle.SignedPreKeySignature,
-                    bundle.OneTimePreKeyId, bundle.OneTimePreKeyPublicKey,
-                    bundle.KemPreKeyId!.Value, bundle.KemPreKeyPublicKey!, bundle.KemPreKeySignature!,
-                    bundle.KemPreKeyIsLastResort == true ? KemPreKeyKind.LastResort : KemPreKeyKind.OneTime);
-                PqxdhSecretResult result = Pqxdh.CreateSenderSecret(new PqxdhSenderSecretInput(
-                    senderUsername, vault.X25519IdentityPrivateKey, vault.X25519IdentityPublicKey, vault.Ed25519IdentityPublicKey, recipient));
-                return new TransferSenderSecret(result.RootKey, result.Header.MessageId, PqxdhHeaders.Serialize(result.Header), PostQuantum: true);
-            }
-
-            var classic = new X3dhPreKeyBundle(
+            if (!SupportsPostQuantum(bundle) || !IdentityKeys.HasMlDsa(bundle))
+                throw new ChatUnavailableException(ChatUnavailableReason.RecipientOutdated, bundle.Username);
+            return new PqxdhPreKeyBundle(
                 bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey,
                 bundle.SignedPreKeyId, bundle.SignedPreKeyPublicKey, bundle.SignedPreKeySignature,
-                bundle.OneTimePreKeyId, bundle.OneTimePreKeyPublicKey);
-            X3dhSecretResult x3dh = X3dh.CreateSenderSecret(new X3dhSenderSecretInput(
-                senderUsername, vault.X25519IdentityPrivateKey, vault.X25519IdentityPublicKey, vault.Ed25519IdentityPublicKey, classic));
-            return new TransferSenderSecret(x3dh.RootKey, x3dh.Header.TransferContextId, X3dhHeaders.Serialize(x3dh.Header), PostQuantum: false);
+                bundle.OneTimePreKeyId, bundle.OneTimePreKeyPublicKey,
+                bundle.KemPreKeyId!.Value, bundle.KemPreKeyPublicKey!, bundle.KemPreKeySignature!,
+                bundle.KemPreKeyIsLastResort == true ? KemPreKeyKind.LastResort : KemPreKeyKind.OneTime,
+                bundle.MlDsaIdentityPublicKey, bundle.SignedPreKeyMlDsaSignature, bundle.KemPreKeyMlDsaSignature);
         }
 
-        /// <summary>Version field of a transfer header (1 = X3DH, 2 = PQXDH); 0 when unreadable.</summary>
+        /// <summary>PQXDH input of the sender: the own identity, ML-DSA-65 key included.</summary>
+        public static PqxdhSenderSecretInput SenderInput(PqxdhPreKeyBundle recipient, string senderUsername, UserKeyPayload vault) =>
+            new(senderUsername, vault.X25519IdentityPrivateKey, vault.X25519IdentityPublicKey, vault.Ed25519IdentityPublicKey,
+                recipient, IdentityKeys.MlDsaPublicKey(vault));
+
+        public static TransferSenderSecret CreateSenderSecret(PreKeyBundleResponse bundle, string senderUsername, UserKeyPayload vault)
+        {
+            PqxdhSecretResult result = Pqxdh.CreateSenderSecret(SenderInput(ToPqxdhBundle(bundle), senderUsername, vault));
+            return new TransferSenderSecret(result.RootKey, result.Header.MessageId, PqxdhHeaders.Serialize(result.Header), PostQuantum: true);
+        }
+
+        /// <summary>Version field of a transfer header (1 = X3DH, 2 = PQXDH, 3 = PQXDH with ML-DSA); 0 when unreadable.</summary>
         public static int HeaderVersion(byte[] serializedHeader)
         {
             try
@@ -90,20 +100,25 @@ namespace Client.Core.Services
             }
         }
 
-        /// <summary>Sender written in a transfer header (name and identity keys), or null when it is unreadable.</summary>
-        public static (string Username, byte[] X25519, byte[] Ed25519)? ReadSender(byte[] serializedHeader)
+        /// <summary>
+        /// Sender written in a transfer header (name, identity keys, header version), or null when it is unreadable.
+        /// The ML-DSA key is there only in version 3.
+        /// </summary>
+        public static (string Username, byte[] X25519, byte[] Ed25519, byte[]? MlDsa, int Version)? ReadSender(byte[] serializedHeader)
         {
             try
             {
-                if (HeaderVersion(serializedHeader) == PqxdhService.HeaderVersion)
+                int version = HeaderVersion(serializedHeader);
+                if (PqxdhService.IsSupportedVersion(version))
                 {
                     PqxdhMessageHeader header = PqxdhHeaders.Deserialize(serializedHeader);
                     PqxdhService.ValidateHeader(header);
-                    return (header.SenderUsername, header.SenderX25519IdentityPublicKey, header.SenderEd25519IdentityPublicKey);
+                    return (header.SenderUsername, header.SenderX25519IdentityPublicKey, header.SenderEd25519IdentityPublicKey,
+                        header.SenderMlDsaIdentityPublicKey, header.Version);
                 }
                 X3dhMessageHeader x3dh = X3dhHeaders.Deserialize(serializedHeader);
                 return x3dh.SenderX25519IdentityPublicKey is { Length: 32 } && x3dh.SenderEd25519IdentityPublicKey is { Length: 32 }
-                    ? (x3dh.SenderUsername, x3dh.SenderX25519IdentityPublicKey, x3dh.SenderEd25519IdentityPublicKey)
+                    ? (x3dh.SenderUsername, x3dh.SenderX25519IdentityPublicKey, x3dh.SenderEd25519IdentityPublicKey, null, 1)
                     : null;
             }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or JsonException or FormatException)
@@ -115,7 +130,7 @@ namespace Client.Core.Services
         /// <summary>Root key of a received transfer, from the private keys of the vault named by its header.</summary>
         public static TransferRecipientSecret CreateRecipientSecret(byte[] serializedHeader, string recipientUsername, UserKeyPayload vault)
         {
-            if (HeaderVersion(serializedHeader) == PqxdhService.HeaderVersion)
+            if (PqxdhService.IsSupportedVersion(HeaderVersion(serializedHeader)))
             {
                 PqxdhMessageHeader header = PqxdhHeaders.Deserialize(serializedHeader);
                 PqxdhService.ValidateHeader(header);
@@ -131,7 +146,8 @@ namespace Client.Core.Services
                 byte[] rootKey = Pqxdh.CreateRecipientSecret(new PqxdhRecipientSecretInput(
                     recipientUsername, vault.X25519IdentityPrivateKey, vault.X25519IdentityPublicKey, vault.Ed25519IdentityPublicKey,
                     signed.PrivateKey, signed.KeyId, oneTime?.PrivateKey, oneTime?.KeyId,
-                    kem.PrivateKey, kem.KeyId, header.RecipientKemPreKeyKind, header));
+                    kem.PrivateKey, kem.KeyId, header.RecipientKemPreKeyKind, header,
+                    header.Version == PqxdhService.MlDsaHeaderVersion ? IdentityKeys.MlDsaPublicKey(vault) : null));
                 return new TransferRecipientSecret(rootKey, header.MessageId, PostQuantum: true, oneTime,
                     header.RecipientKemPreKeyKind == KemPreKeyKind.OneTime ? kem : null);
             }

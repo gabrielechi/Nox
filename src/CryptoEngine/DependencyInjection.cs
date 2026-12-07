@@ -23,6 +23,7 @@ namespace CryptoEngine
             services.AddScoped<IFileMetadataProtector, FileMetadataProtector>();
             services.AddScoped<IFileContentEncryptionService, FileContentEncryptionService>();
             services.AddScoped<IKemService, MlKemService>();
+            services.AddScoped<IMlDsaService, MlDsaService>();
             services.AddScoped<IPqxdhHeaderSerializer, PqxdhHeaderJsonSerializer>();
             services.AddScoped<IPqxdhService, PqxdhService>();
 

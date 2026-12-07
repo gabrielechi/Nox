@@ -8,7 +8,10 @@ using Shared.DTO.Transfers;
 
 namespace Client.Core.Tests;
 
-/// <summary>Files sent with "Send files" (NOX 3.x) appear in the chat with the sender instead of a separate inbox.</summary>
+/// <summary>
+/// Transfers that are not chat attachments ("Send files") appear in the chat with the sender instead of a separate
+/// inbox. NOX 5.0 accepts them only with hybrid signatures (header 3): those of NOX 3.x/4.x become a notice.
+/// </summary>
 [Collection("chat")]
 public class InboxInChatTests(ChatTestServer server)
 {
@@ -21,11 +24,15 @@ public class InboxInChatTests(ChatTestServer server)
         return path;
     }
 
-    /// <summary>"Send files" as NOX 3.7 does it: an X3DH transfer that is not a chat attachment.</summary>
+    /// <summary>A transfer that is not a chat attachment, with the key agreement of NOX 5.0 (header 3).</summary>
     private static async Task<Guid> SendFilesAsync(TestDevice from, string to, params string[] paths)
     {
-        var bundle = await from.Api.GetPreKeyBundleAsync(to, pq: false);
-        TransferSenderSecret secret = TransferKeyExchange.CreateSenderSecret(bundle, from.Username, from.Vault.Vault);
+        var bundle = await TransferKeyExchange.GetBundleAsync(from.Api, to);
+        return await SendFilesAsync(from, to, TransferKeyExchange.CreateSenderSecret(bundle, from.Username, from.Vault.Vault), paths);
+    }
+
+    private static async Task<Guid> SendFilesAsync(TestDevice from, string to, TransferSenderSecret secret, params string[] paths)
+    {
         var fileKeys = new FileKeyDerivationService(new HkdfService());
         var protector = new FileMetadataProtector(new AesGcmSymmetricService());
         var content = new FileContentEncryptionService(new AesGcmSymmetricService());
@@ -131,5 +138,26 @@ public class InboxInChatTests(ChatTestServer server)
         await SendFilesAsync(alice, bob.Username, NewFile("dal-vecchio-nox.zip", 4_000));
         Assert.True(await session.ReceiveAsync() >= 1 || session.Store.Find(alice.Username) is not null);
         Assert.Equal("dal-vecchio-nox.zip", session.Store.Find(alice.Username)!.Messages.Single().Attachment!.FileName);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task TransfersOfEarlierVersionsAskTheSenderToUpdate(int version)
+    {
+        await using TestDevice alice = await TestDevice.RegisterAsync(server, "alice");
+        await using TestDevice bob = await TestDevice.RegisterAsync(server, "bob");
+        TransferSenderSecret secret = version == 1
+            ? await LegacySenders.X3dhTransferAsync(alice, bob.Username)
+            : await LegacySenders.Nox4TransferAsync(alice, bob.Username);
+        Assert.Equal(version, TransferKeyExchange.HeaderVersion(secret.SerializedHeader));
+        await SendFilesAsync(alice, bob.Username, secret, NewFile("vecchio.zip", 1_000));
+
+        await bob.Chat.ReceiveTransfersAsync();
+        ChatMessage notice = Assert.Single(bob.Store.Find(alice.Username)!.Messages);
+        Assert.Equal(ChatMessageKind.Notice, notice.Kind);
+        Assert.Equal("ChatSenderMustUpdateNox", notice.NoticeKey);
+        Assert.Null(notice.Attachment);
+        Assert.Equal(0, await bob.Chat.ReceiveTransfersAsync()); // shown once
     }
 }

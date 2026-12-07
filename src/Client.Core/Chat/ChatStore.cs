@@ -319,6 +319,12 @@ namespace Client.Core.Chat
                         local.UnverifiedIdentity = imported.UnverifiedIdentity;
                         SaveConversation(local);
                     }
+                    if (!local.Verified && !local.NeedsReverification && imported.NeedsReverification)
+                    {
+                        local = Find(imported.Username)!;
+                        local.NeedsReverification = true;
+                        SaveConversation(local);
+                    }
 
                     foreach (ChatMessage message in imported.Messages)
                     {
@@ -629,6 +635,7 @@ namespace Client.Core.Chat
                         existing.Verified = data.Verified;
                         existing.PendingIdentity = data.PendingIdentity;
                         existing.UnverifiedIdentity = data.UnverifiedIdentity;
+                        existing.NeedsReverification = data.NeedsReverification;
                     }
                     else
                     {
@@ -712,6 +719,7 @@ namespace Client.Core.Chat
             Verified = conversation.Verified,
             PendingIdentity = conversation.PendingIdentity,
             UnverifiedIdentity = conversation.UnverifiedIdentity,
+            NeedsReverification = conversation.NeedsReverification,
             LastReadMessageId = conversation.LastReadMessageId
         };
 

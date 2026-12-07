@@ -19,6 +19,8 @@ namespace Server.Controllers
         private const int PublicKeyLength = 32;
         private const int SignatureLength = 64;
         private const int KemPublicKeyLength = 1184;
+        public const int MlDsaPublicKeyLength = 1952;
+        public const int MlDsaSignatureLength = 3309;
         private const int MinimumEncryptedPayloadLength = 29;
         private const int MinimumOneTimePreKeysPerUpload = 25;
         private const int MaximumOneTimePreKeysPerUpload = 100;
@@ -63,12 +65,40 @@ namespace Server.Controllers
                 KeyId = request.KeyId,
                 PublicKey = request.PublicKey,
                 Signature = request.Signature,
+                MlDsaSignature = request.MlDsaSignature,
                 CreatedAtUtc = DateTime.UtcNow,
                 ExpiresAtUtc = DateTime.UtcNow.Add(SignedPreKeyLifetime)
             };
 
             _dbContext.SignedPreKeys.Add(signedPreKey);
 
+            await _dbContext.SaveChangesAsync();
+
+            return NoContent();
+        }
+
+        /// <summary>
+        /// ML-DSA-65 identity key of an account created before NOX 5.0. The key is derived from the Ed25519 identity,
+        /// so every device of the account sends the same one; a different key is refused (409): a new identity goes
+        /// through recover-bundle. Clients authenticate the key with the fingerprint, the server only stores it.
+        /// </summary>
+        [HttpPut("mldsa-identity")]
+        public async Task<ActionResult> SetMlDsaIdentityKey(SetMlDsaIdentityKeyRequest request)
+        {
+            if (request.PublicKey is null || request.PublicKey.Length != MlDsaPublicKeyLength)
+                return BadRequest($"ML-DSA identity public key must be {MlDsaPublicKeyLength} bytes.");
+
+            ApplicationUser? user = await GetCurrentUserAsync();
+
+            if (user is null)
+                return Unauthorized();
+
+            if (user.MlDsaPublicKey is not null)
+                return user.MlDsaPublicKey.AsSpan().SequenceEqual(request.PublicKey)
+                    ? NoContent()
+                    : Conflict("A different ML-DSA identity key is already set.");
+
+            user.MlDsaPublicKey = request.PublicKey;
             await _dbContext.SaveChangesAsync();
 
             return NoContent();
@@ -116,6 +146,8 @@ namespace Server.Controllers
 
                 user.X25519PublicKey = request.X25519IdentityPublicKey;
                 user.Ed25519PublicKey = request.Ed25519IdentityPublicKey;
+                // Derived from the previous Ed25519 identity: replaced, or removed when an older client recovers.
+                user.MlDsaPublicKey = request.MlDsaIdentityPublicKey;
                 user.EncryptedKeyPayload = request.EncryptedKeyPayload;
                 user.VaultVersion++;
 
@@ -130,6 +162,7 @@ namespace Server.Controllers
                     KeyId = request.SignedPreKeyId,
                     PublicKey = request.SignedPreKeyPublicKey,
                     Signature = request.SignedPreKeySignature,
+                    MlDsaSignature = request.MlDsaIdentityPublicKey is null ? null : request.SignedPreKeyMlDsaSignature,
                     CreatedAtUtc = now,
                     ExpiresAtUtc = now.Add(SignedPreKeyLifetime)
                 });
@@ -350,6 +383,9 @@ namespace Server.Controllers
                 .Select(key => (int?)key.KeyId)
                 .FirstOrDefaultAsync();
 
+            int kemWithoutMlDsa = await _dbContext.KemPreKeys
+                .CountAsync(key => key.UserId == user.Id && (key.IsLastResort || !key.IsClaimed) && key.MlDsaSignature == null);
+
             var response = new PreKeyStatusResponse
             {
                 HasSignedPreKey = signedPreKey is not null,
@@ -361,7 +397,11 @@ namespace Server.Controllers
                 AvailableKemOneTimePreKeys = availableKemOneTimeIds.Count,
                 AvailableKemOneTimePreKeyIds = availableKemOneTimeIds,
                 HasLastResortKemPreKey = lastResortKemId is not null,
-                LastResortKemPreKeyId = lastResortKemId
+                LastResortKemPreKeyId = lastResortKemId,
+                SupportsMlDsa = true,
+                MlDsaIdentityPublicKey = user.MlDsaPublicKey,
+                SignedPreKeyHasMlDsaSignature = signedPreKey?.MlDsaSignature is not null,
+                KemPreKeysWithoutMlDsaSignature = kemWithoutMlDsa
             };
 
             return Ok(response);
@@ -374,6 +414,7 @@ namespace Server.Controllers
             KeyId = key.KeyId,
             PublicKey = key.PublicKey,
             Signature = key.Signature,
+            MlDsaSignature = key.MlDsaSignature,
             IsLastResort = isLastResort,
             IsClaimed = false,
             CreatedAtUtc = now
@@ -400,6 +441,9 @@ namespace Server.Controllers
 
             if (request.Signature.Length != SignatureLength)
                 return $"SignedPreKey Signature must be {SignatureLength} bytes.";
+
+            if (request.MlDsaSignature is not null && request.MlDsaSignature.Length != MlDsaSignatureLength)
+                return $"SignedPreKey MlDsaSignature must be {MlDsaSignatureLength} bytes.";
 
             return null;
         }
@@ -437,6 +481,9 @@ namespace Server.Controllers
 
             if (key.Signature is null || key.Signature.Length != SignatureLength)
                 return $"{name} Signature must be {SignatureLength} bytes.";
+
+            if (key.MlDsaSignature is not null && key.MlDsaSignature.Length != MlDsaSignatureLength)
+                return $"{name} MlDsaSignature must be {MlDsaSignatureLength} bytes.";
 
             return null;
         }
@@ -484,6 +531,15 @@ namespace Server.Controllers
 
             if (request.SignedPreKeySignature.Length != SignatureLength)
                 return $"SignedPreKey Signature must be {SignatureLength} bytes.";
+
+            if (request.MlDsaIdentityPublicKey is not null)
+            {
+                if (request.MlDsaIdentityPublicKey.Length != MlDsaPublicKeyLength)
+                    return $"ML-DSA identity public key must be {MlDsaPublicKeyLength} bytes.";
+
+                if (request.SignedPreKeyMlDsaSignature is null || request.SignedPreKeyMlDsaSignature.Length != MlDsaSignatureLength)
+                    return $"SignedPreKey MlDsaSignature must be {MlDsaSignatureLength} bytes.";
+            }
 
             var oneTimePreKeyRequest = new UploadOneTimePreKeysRequest
             {

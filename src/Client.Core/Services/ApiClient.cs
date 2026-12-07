@@ -229,6 +229,17 @@ namespace Client.Core.Services
             await EnsureSuccessAsync(response, ApiOperation.KemPreKeyUpload, cancellationToken);
         }
 
+        /// <summary>Publishes the ML-DSA-65 identity key of an account created before NOX 5.0.</summary>
+        public async Task SetMlDsaIdentityKeyAsync(
+            byte[] publicKey,
+            CancellationToken cancellationToken = default)
+        {
+            EnsureAuthenticated();
+            using HttpResponseMessage response = await _httpClient.PutAsJsonAsync(
+                "api/prekeys/mldsa-identity", new SetMlDsaIdentityKeyRequest { PublicKey = publicKey }, cancellationToken);
+            await EnsureSuccessAsync(response, ApiOperation.PreKeyUpload, cancellationToken);
+        }
+
         public async Task ResetKemPreKeysAsync(
             ResetKemPreKeysRequest request,
             CancellationToken cancellationToken = default)
@@ -308,9 +319,20 @@ namespace Client.Core.Services
         /// True for the chat: the server also gives (and consumes) an ML-KEM prekey. A 409 then means that the
         /// recipient has not updated NOX yet (<see cref="ApiException.IsRecipientWithoutChat"/>).
         /// </param>
+        /// <param name="mlDsa">
+        /// NOX 5.0: only a bundle with the ML-DSA-65 identity key and ML-DSA signatures on both prekeys (409 otherwise,
+        /// nothing claimed). A server older than 5.0 ignores it and answers without them.
+        /// </param>
         public async Task<PreKeyBundleResponse> GetPreKeyBundleAsync(
                 string username,
                 bool pq,
+                CancellationToken cancellationToken = default) =>
+            await GetPreKeyBundleAsync(username, pq, mlDsa: false, cancellationToken);
+
+        public async Task<PreKeyBundleResponse> GetPreKeyBundleAsync(
+                string username,
+                bool pq,
+                bool mlDsa,
                 CancellationToken cancellationToken = default)
         {
             EnsureAuthenticated();
@@ -321,10 +343,10 @@ namespace Client.Core.Services
             string escapedUsername = Uri.EscapeDataString(username.Trim());
 
             HttpResponseMessage response = await _httpClient.GetAsync(
-                $"api/users/{escapedUsername}/prekey-bundle" + (pq ? "?pq=true" : string.Empty),
+                $"api/users/{escapedUsername}/prekey-bundle" + (mlDsa ? "?pq=true&mldsa=true" : pq ? "?pq=true" : string.Empty),
                 cancellationToken);
 
-            await EnsureSuccessAsync(response, pq ? ApiOperation.ChatBundleRequest : ApiOperation.BundleRequest, cancellationToken);
+            await EnsureSuccessAsync(response, pq || mlDsa ? ApiOperation.ChatBundleRequest : ApiOperation.BundleRequest, cancellationToken);
 
             PreKeyBundleResponse? bundle = await response.Content.ReadFromJsonAsync<PreKeyBundleResponse>(
                 cancellationToken: cancellationToken);

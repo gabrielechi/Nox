@@ -23,7 +23,7 @@ public class UnverifiedSenderTests(ChatTestServer server)
         ChatConversation conversation = bob.Store.Find(alice.Username)!;
         Assert.Equal(2, conversation.Messages.Count(m => m.IsVisible));
         Assert.True(conversation.AwaitsVerification);
-        Assert.Equal(bob.Chat.Fingerprint(alice.Username, alice.Vault.Vault.X25519IdentityPublicKey, alice.Vault.Vault.Ed25519IdentityPublicKey),
+        Assert.Equal(bob.Chat.Fingerprint(alice.Username, alice.Vault.Vault.X25519IdentityPublicKey, alice.Vault.Vault.Ed25519IdentityPublicKey, alice.MlDsaPublicKey),
             conversation.UnverifiedIdentity!.Fingerprint);
         Assert.DoesNotContain(bob.Vault.Vault.TrustedContacts, c => c.Username == alice.Username);
 
@@ -51,7 +51,8 @@ public class UnverifiedSenderTests(ChatTestServer server)
         bob.Vault.Vault.TrustedContacts.Add(new TrustedContact
         {
             Username = alice.Username, X25519IdentityPublicKey = alice.Vault.Vault.X25519IdentityPublicKey,
-            Ed25519IdentityPublicKey = alice.Vault.Vault.Ed25519IdentityPublicKey, Fingerprint = "x", TrustedAtUtc = arrived.AddSeconds(1)
+            Ed25519IdentityPublicKey = alice.Vault.Vault.Ed25519IdentityPublicKey, MlDsaIdentityPublicKey = alice.MlDsaPublicKey,
+            Fingerprint = "x", TrustedAtUtc = arrived.AddSeconds(1)
         });
         // Carol was verified with the fingerprint dialog days before (e.g. for "Send files" in NOX 3.x).
         ChatConversation fromCarol = bob.Store.Find(carol.Username)!;
@@ -59,7 +60,8 @@ public class UnverifiedSenderTests(ChatTestServer server)
         bob.Vault.Vault.TrustedContacts.Add(new TrustedContact
         {
             Username = carol.Username, X25519IdentityPublicKey = carol.Vault.Vault.X25519IdentityPublicKey,
-            Ed25519IdentityPublicKey = carol.Vault.Vault.Ed25519IdentityPublicKey, Fingerprint = "y", TrustedAtUtc = arrived.AddDays(-5)
+            Ed25519IdentityPublicKey = carol.Vault.Vault.Ed25519IdentityPublicKey, MlDsaIdentityPublicKey = carol.MlDsaPublicKey,
+            Fingerprint = "y", TrustedAtUtc = arrived.AddDays(-5)
         });
 
         Assert.True(bob.Chat.ReviewAutomaticallyTrustedContacts());

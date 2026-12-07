@@ -49,8 +49,13 @@ namespace Client.Core.Chat
     /// <summary>
     /// End-to-end encrypted 1-to-1 chat. Every message is a new PQXDH agreement (no ratchet): the sender takes a
     /// fresh bundle with an ML-KEM prekey, seals the padded JSON body and posts it to the server mailbox; the
-    /// recipient downloads, verifies the sender identity (TOFU), decrypts, stores the message in the local archive,
+    /// recipient downloads, verifies the sender identity, decrypts, stores the message in the local archive,
     /// removes the used one-time prekeys from the vault, saves the vault once per batch and only then confirms.
+    /// <para>
+    /// NOX 5.0: an identity is X25519 + Ed25519 + ML-DSA-65 (fingerprint V2). Messages are sent only with hybrid
+    /// signatures (header version 3) and accepted only from NOX 5.0 senders; a message of NOX 4.x (version 2) or a file
+    /// of NOX 3.x/4.x becomes a notice asking the sender to update.
+    /// </para>
     /// </summary>
     public sealed class ChatService
     {
@@ -73,7 +78,6 @@ namespace Client.Core.Chat
         private readonly ChatTransferService _transfers;
         private readonly IPqxdhService _pqxdh;
         private readonly IPqxdhHeaderSerializer _headerSerializer = new PqxdhHeaderJsonSerializer();
-        private readonly IIdentityFingerprintService _fingerprints = new IdentityFingerprintService();
         private readonly SemaphoreSlim _receiveGate = new(1, 1);
         private readonly Dictionary<string, (PreKeyBundleResponse Bundle, DateTime FetchedAtUtc)> _cachedBundles = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<Guid, TransferProgress> _progress = [];
@@ -144,10 +148,11 @@ namespace Client.Core.Chat
         public void MarkVerified(string username)
         {
             ChatConversation? conversation = Store.Find(username);
-            if (conversation is null || (conversation.Verified && conversation.UnverifiedIdentity is null))
+            if (conversation is null || (conversation.Verified && conversation.UnverifiedIdentity is null && !conversation.NeedsReverification))
                 return;
             conversation.Verified = true;
             conversation.UnverifiedIdentity = null; // verified with the fingerprint dialog of "New chat"
+            conversation.NeedsReverification = false;
             Store.SaveConversation(conversation);
         }
 
@@ -158,11 +163,9 @@ namespace Client.Core.Chat
                 Store.MarkRead(conversation.Username, last.LocalId);
         }
 
-        public string Fingerprint(string username, byte[] x25519, byte[] ed25519)
-        {
-            byte[] hash = _fingerprints.ComputeFingerprint(username, x25519, ed25519);
-            return _fingerprints.FormatFingerprint(hash, hash.Length);
-        }
+        /// <summary>Fingerprint V2 (username, X25519, Ed25519, ML-DSA-65), 16 groups of 4 hexadecimal characters.</summary>
+        public string Fingerprint(string username, byte[] x25519, byte[] ed25519, byte[] mlDsa) =>
+            IdentityKeys.Fingerprint(username, x25519, ed25519, mlDsa);
 
         // ------------------------------------------------------------------ sending
 
@@ -255,13 +258,12 @@ namespace Client.Core.Chat
                     await UploadAttachmentAsync(conversation, message, attachment, cancellationToken);
 
                 PreKeyBundleResponse bundle = await TakeChatBundleAsync(conversation.Username, cancellationToken);
-                PqxdhPreKeyBundle recipient = ToPqxdhBundle(bundle);
+                PqxdhPreKeyBundle recipient = TransferKeyExchange.ToPqxdhBundle(bundle);
                 UserKeyPayload vault = _vault.Vault;
 
                 byte[] body = SerializeBody(BodyFor(message));
                 byte[] padded = MessagePadding.Pad(body);
-                PqxdhSealedMessage sealedMessage = _pqxdh.Seal(new PqxdhSenderSecretInput(
-                    Username, vault.X25519IdentityPrivateKey, vault.X25519IdentityPublicKey, vault.Ed25519IdentityPublicKey, recipient), padded);
+                PqxdhSealedMessage sealedMessage = _pqxdh.Seal(TransferKeyExchange.SenderInput(recipient, Username, vault), padded);
                 CryptographicOperations.ZeroMemory(body);
                 CryptographicOperations.ZeroMemory(padded);
 
@@ -309,9 +311,9 @@ namespace Client.Core.Chat
             lock (_progress)
                 _progress[message.LocalId] = progress;
 
-            // Attachments use the key agreement of the file transfers: PQXDH (header version 2) with an ML-KEM prekey.
+            // Attachments use the key agreement of the file transfers: PQXDH with hybrid signatures (header version 3).
             PreKeyBundleResponse bundle = await TransferKeyExchange.GetBundleAsync(_apiClient, conversation.Username, cancellationToken);
-            EnsureTrustedIdentity(conversation, bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey);
+            EnsureTrustedIdentity(conversation, bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey);
             var created = await _transfers.UploadAsync(bundle, Username, _vault.Vault, paths, progress, cancellationToken);
 
             attachment.TransferId = created.TransferId;
@@ -330,60 +332,64 @@ namespace Client.Core.Chat
 
             bundle ??= await FetchChatBundleAsync(username, cancellationToken);
             ChatConversation conversation = Store.Find(username) ?? OpenConversation(username, verified: false);
-            EnsureTrustedIdentity(conversation, bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey);
+            EnsureTrustedIdentity(conversation, bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey);
             return bundle;
         }
 
-        private async Task<PreKeyBundleResponse> FetchChatBundleAsync(string username, CancellationToken cancellationToken)
-        {
-            PreKeyBundleResponse bundle;
-            try
-            {
-                bundle = await _apiClient.GetPreKeyBundleAsync(username, pq: true, cancellationToken);
-            }
-            catch (ApiException ex) when (ex.IsRecipientWithoutChat)
-            {
-                throw new ChatUnavailableException(ChatUnavailableReason.RecipientOutdated, username);
-            }
+        /// <summary>A NOX 5.0 bundle (ML-DSA key and signatures), or <see cref="ChatUnavailableException"/>.</summary>
+        private Task<PreKeyBundleResponse> FetchChatBundleAsync(string username, CancellationToken cancellationToken) =>
+            TransferKeyExchange.GetBundleAsync(_apiClient, username, cancellationToken);
 
-            // A server older than NOX 4.0 ignores ?pq=true and answers without any ML-KEM key.
-            if (bundle.KemPreKeyId is null || bundle.KemPreKeyPublicKey is null || bundle.KemPreKeySignature is null)
-                throw new ChatUnavailableException(ChatUnavailableReason.ServerOutdated, username);
-            return bundle;
-        }
-
-        /// <summary>Compares the keys from the server with the trusted contact (or with the own vault for oneself).</summary>
-        private void EnsureTrustedIdentity(ChatConversation conversation, string username, byte[] x25519, byte[] ed25519)
+        /// <summary>
+        /// Compares the keys from the server with the trusted contact (or with the own vault for oneself). A contact
+        /// trusted by NOX 4.x (no ML-DSA key) is not enough: its fingerprint V2 must be compared first.
+        /// </summary>
+        private void EnsureTrustedIdentity(ChatConversation conversation, string username, byte[] x25519, byte[] ed25519, byte[]? mlDsa)
         {
-            UserKeyPayload vault = _vault.Vault;
             if (IsSelf(username))
             {
-                if (!x25519.AsSpan().SequenceEqual(vault.X25519IdentityPublicKey) || !ed25519.AsSpan().SequenceEqual(vault.Ed25519IdentityPublicKey))
+                if (!IsOwnIdentity(x25519, ed25519, mlDsa))
                     throw new InvalidOperationException(Texts.T("ThePublicKeysForYourAccountAlt"));
                 return;
             }
 
-            TrustedContact contact = FindContact(username)
-                ?? throw new InvalidOperationException(Texts.T("CheckAndVerifyTheRecipientFirst"));
-            if (contact.X25519IdentityPublicKey.AsSpan().SequenceEqual(x25519) && contact.Ed25519IdentityPublicKey.AsSpan().SequenceEqual(ed25519))
+            TrustedContact contact = FindContact(username) is { MlDsaIdentityPublicKey: not null } trusted
+                ? trusted
+                : throw new InvalidOperationException(Texts.T("CheckAndVerifyTheRecipientFirst"));
+            if (IdentityKeys.Matches(contact, x25519, ed25519, mlDsa))
                 return;
 
-            SetPendingIdentity(conversation, username, x25519, ed25519);
+            SetPendingIdentity(conversation, username, x25519, ed25519, mlDsa!);
             throw new ChatIdentityChangedException(conversation.Username);
         }
 
-        private void SetPendingIdentity(ChatConversation conversation, string username, byte[] x25519, byte[] ed25519)
+        private bool IsOwnIdentity(byte[] x25519, byte[] ed25519, byte[]? mlDsa)
         {
-            if (conversation.PendingIdentity is { } pending &&
-                pending.X25519IdentityPublicKey.AsSpan().SequenceEqual(x25519) &&
-                pending.Ed25519IdentityPublicKey.AsSpan().SequenceEqual(ed25519))
+            UserKeyPayload vault = _vault.Vault;
+            return x25519.AsSpan().SequenceEqual(vault.X25519IdentityPublicKey) &&
+                   ed25519.AsSpan().SequenceEqual(vault.Ed25519IdentityPublicKey) &&
+                   mlDsa is not null && mlDsa.AsSpan().SequenceEqual(IdentityKeys.MlDsaPublicKey(vault));
+        }
+
+        private static bool SameIdentity(PendingIdentity? identity, byte[] x25519, byte[] ed25519, byte[] mlDsa) =>
+            identity is not null &&
+            identity.X25519IdentityPublicKey.AsSpan().SequenceEqual(x25519) &&
+            identity.Ed25519IdentityPublicKey.AsSpan().SequenceEqual(ed25519) &&
+            identity.MlDsaIdentityPublicKey is not null && identity.MlDsaIdentityPublicKey.AsSpan().SequenceEqual(mlDsa);
+
+        private PendingIdentity NewIdentity(string username, byte[] x25519, byte[] ed25519, byte[] mlDsa) => new()
+        {
+            X25519IdentityPublicKey = x25519,
+            Ed25519IdentityPublicKey = ed25519,
+            MlDsaIdentityPublicKey = mlDsa,
+            Fingerprint = Fingerprint(username, x25519, ed25519, mlDsa)
+        };
+
+        private void SetPendingIdentity(ChatConversation conversation, string username, byte[] x25519, byte[] ed25519, byte[] mlDsa)
+        {
+            if (SameIdentity(conversation.PendingIdentity, x25519, ed25519, mlDsa))
                 return;
-            conversation.PendingIdentity = new PendingIdentity
-            {
-                X25519IdentityPublicKey = x25519,
-                Ed25519IdentityPublicKey = ed25519,
-                Fingerprint = Fingerprint(username, x25519, ed25519)
-            };
+            conversation.PendingIdentity = NewIdentity(username, x25519, ed25519, mlDsa);
             Store.SaveConversation(conversation);
             IdentityChanged?.Invoke(conversation);
         }
@@ -539,32 +545,27 @@ namespace Client.Core.Chat
                 return false;
             }
 
+            // "Send files" of NOX 3.x/4.x (header 1 or 2): without hybrid signatures, the sender must update.
+            if (identity.Version != PqxdhService.MlDsaHeaderVersion || identity.MlDsa is not { } mlDsa)
+            {
+                AddTransferNotice(message, sender, "ChatSenderMustUpdateNox", received);
+                return false;
+            }
+
             UserKeyPayload vault = _vault.Vault;
             bool vaultChanged = false;
-            bool blocked = false;
-            bool unknownSender = false;
-            if (IsSelf(sender))
+            SenderTrust trust = ClassifySender(sender, identity.X25519, identity.Ed25519, mlDsa);
+            if (trust == SenderTrust.ForgedSelf)
             {
-                if (!identity.X25519.AsSpan().SequenceEqual(vault.X25519IdentityPublicKey) ||
-                    !identity.Ed25519.AsSpan().SequenceEqual(vault.Ed25519IdentityPublicKey))
-                {
-                    AddTransferNotice(message, sender, "ChatMessageUnreadable", received);
-                    return false;
-                }
+                AddTransferNotice(message, sender, "ChatMessageUnreadable", received);
+                return false;
             }
-            else if (FindContact(sender) is not { } contact)
-            {
-                unknownSender = true;
-            }
-            else if (!contact.X25519IdentityPublicKey.AsSpan().SequenceEqual(identity.X25519) ||
-                     !contact.Ed25519IdentityPublicKey.AsSpan().SequenceEqual(identity.Ed25519))
-            {
-                blocked = true;
-            }
+            bool blocked = trust == SenderTrust.Changed;
+            bool unknownSender = trust == SenderTrust.Unknown;
 
             ChatConversation conversation = Store.EnsureConversation(sender, verified: IsSelf(sender) || (!unknownSender && !blocked));
             if (unknownSender)
-                NoteUnverifiedIdentity(conversation, identity.X25519, identity.Ed25519);
+                NoteUnverifiedIdentity(conversation, identity.X25519, identity.Ed25519, mlDsa);
             message.Conversation = conversation.Username;
 
             // Names and sizes are in the encrypted metadata of each file (nothing is consumed: the keys are removed
@@ -603,12 +604,36 @@ namespace Client.Core.Chat
             if (blocked)
             {
                 message.Status = ChatMessageStatus.Blocked;
-                SetPendingIdentityQuiet(conversation, sender, identity.X25519, identity.Ed25519);
+                SetPendingIdentityQuiet(conversation, sender, identity.X25519, identity.Ed25519, mlDsa);
                 identityChanges.Add(conversation);
             }
             Store.AddMessage(message);
             received.Add((conversation, Store.FindMessage(message.LocalId)!));
             return vaultChanged;
+        }
+
+        /// <summary>How the identity in a message or transfer header relates to the trusted keys.</summary>
+        private enum SenderTrust
+        {
+            /// <summary>Own account with the own keys (a message to oneself or from another device).</summary>
+            Self,
+            /// <summary>Own name with keys that are not the own ones: discarded.</summary>
+            ForgedSelf,
+            /// <summary>Trusted contact with exactly these keys (fingerprint V2 compared).</summary>
+            Trusted,
+            /// <summary>Not a trusted contact, or trusted only by NOX 4.x (no ML-DSA key): readable, to verify.</summary>
+            Unknown,
+            /// <summary>Trusted contact with different keys: held until "Verify and accept".</summary>
+            Changed
+        }
+
+        private SenderTrust ClassifySender(string sender, byte[] x25519, byte[] ed25519, byte[] mlDsa)
+        {
+            if (IsSelf(sender))
+                return IsOwnIdentity(x25519, ed25519, mlDsa) ? SenderTrust.Self : SenderTrust.ForgedSelf;
+            if (FindContact(sender) is not { MlDsaIdentityPublicKey: not null } contact)
+                return SenderTrust.Unknown;
+            return IdentityKeys.Matches(contact, x25519, ed25519, mlDsa) ? SenderTrust.Trusted : SenderTrust.Changed;
         }
 
         private void AddTransferNotice(ChatMessage message, string username, string key, List<(ChatConversation, ChatMessage)> received)
@@ -663,41 +688,37 @@ namespace Client.Core.Chat
                 return false;
             }
 
-            UserKeyPayload vault = _vault.Vault;
+            // A message of NOX 4.x (header version 2): without hybrid signatures, the sender must update. The keys it
+            // names are removed as for any other message.
+            if (header.Version != PqxdhService.MlDsaHeaderVersion || header.SenderMlDsaIdentityPublicKey is not { } mlDsa)
+            {
+                AddNotice(sender, item, "ChatSenderMustUpdateNox", sender, received);
+                return ConsumeOneTimeKeys(header);
+            }
+
             bool vaultChanged = false;
             bool blocked = false;
             ChatConversation? conversation = Store.Find(sender);
 
-            if (IsSelf(sender))
+            switch (ClassifySender(sender, header.SenderX25519IdentityPublicKey, header.SenderEd25519IdentityPublicKey, mlDsa))
             {
-                if (!header.SenderX25519IdentityPublicKey.AsSpan().SequenceEqual(vault.X25519IdentityPublicKey) ||
-                    !header.SenderEd25519IdentityPublicKey.AsSpan().SequenceEqual(vault.Ed25519IdentityPublicKey))
-                {
+                case SenderTrust.ForgedSelf:
                     Store.MarkServerMessageSeen(item.MessageId);
                     MessageRejected?.Invoke(sender);
                     return false;
-                }
-            }
-            else
-            {
-                TrustedContact? contact = FindContact(sender);
-                if (contact is null)
-                {
+                case SenderTrust.Unknown:
                     // Someone not among the trusted contacts: the chat opens with the messages, but the person is not
                     // trusted (nor listed in the trusted contacts) until the fingerprint is compared.
                     conversation ??= Store.EnsureConversation(sender, verified: false);
-                    NoteUnverifiedIdentity(conversation, header.SenderX25519IdentityPublicKey, header.SenderEd25519IdentityPublicKey);
-                }
-                else if (!contact.X25519IdentityPublicKey.AsSpan().SequenceEqual(header.SenderX25519IdentityPublicKey) ||
-                         !contact.Ed25519IdentityPublicKey.AsSpan().SequenceEqual(header.SenderEd25519IdentityPublicKey))
-                {
+                    NoteUnverifiedIdentity(conversation, header.SenderX25519IdentityPublicKey, header.SenderEd25519IdentityPublicKey, mlDsa);
+                    break;
+                case SenderTrust.Changed:
                     blocked = true;
-                }
-                else
-                {
+                    break;
+                case SenderTrust.Trusted:
                     // A trusted contact (fingerprint compared earlier): the conversation is verified.
                     conversation ??= Store.EnsureConversation(sender, verified: true);
-                }
+                    break;
             }
 
             conversation ??= Store.EnsureConversation(sender, verified: IsSelf(sender));
@@ -741,7 +762,7 @@ namespace Client.Core.Chat
 
             if (blocked)
             {
-                SetPendingIdentityQuiet(conversation, sender, header.SenderX25519IdentityPublicKey, header.SenderEd25519IdentityPublicKey);
+                SetPendingIdentityQuiet(conversation, sender, header.SenderX25519IdentityPublicKey, header.SenderEd25519IdentityPublicKey, mlDsa);
                 identityChanges.Add(conversation);
             }
 
@@ -750,18 +771,11 @@ namespace Client.Core.Chat
             return vaultChanged;
         }
 
-        private void SetPendingIdentityQuiet(ChatConversation conversation, string username, byte[] x25519, byte[] ed25519)
+        private void SetPendingIdentityQuiet(ChatConversation conversation, string username, byte[] x25519, byte[] ed25519, byte[] mlDsa)
         {
-            if (conversation.PendingIdentity is { } pending &&
-                pending.X25519IdentityPublicKey.AsSpan().SequenceEqual(x25519) &&
-                pending.Ed25519IdentityPublicKey.AsSpan().SequenceEqual(ed25519))
+            if (SameIdentity(conversation.PendingIdentity, x25519, ed25519, mlDsa))
                 return;
-            conversation.PendingIdentity = new PendingIdentity
-            {
-                X25519IdentityPublicKey = x25519,
-                Ed25519IdentityPublicKey = ed25519,
-                Fingerprint = Fingerprint(username, x25519, ed25519)
-            };
+            conversation.PendingIdentity = NewIdentity(username, x25519, ed25519, mlDsa);
             Store.SaveConversation(conversation);
         }
 
@@ -810,7 +824,7 @@ namespace Client.Core.Chat
                 signed.PrivateKey, signed.KeyId,
                 oneTime?.PrivateKey, oneTime?.KeyId,
                 kem.PrivateKey, kem.KeyId, header.RecipientKemPreKeyKind,
-                header);
+                header, header.Version == PqxdhService.MlDsaHeaderVersion ? IdentityKeys.MlDsaPublicKey(vault) : null);
         }
 
         /// <summary>Removes from the vault the one-time prekeys used by a message (the last-resort key stays).</summary>
@@ -957,29 +971,15 @@ namespace Client.Core.Chat
         private TrustedContact? FindContact(string username) =>
             _vault.Vault.TrustedContacts.FirstOrDefault(contact => string.Equals(contact.Username, username, StringComparison.OrdinalIgnoreCase));
 
-        private static PqxdhPreKeyBundle ToPqxdhBundle(PreKeyBundleResponse bundle) => new(
-            bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey,
-            bundle.SignedPreKeyId, bundle.SignedPreKeyPublicKey, bundle.SignedPreKeySignature,
-            bundle.OneTimePreKeyId, bundle.OneTimePreKeyPublicKey,
-            bundle.KemPreKeyId!.Value, bundle.KemPreKeyPublicKey!, bundle.KemPreKeySignature!,
-            bundle.KemPreKeyIsLastResort == true ? KemPreKeyKind.LastResort : KemPreKeyKind.OneTime);
-
         // ------------------------------------------------------------------ identity
 
         /// <summary>Keys of a sender who is not a trusted contact, kept in the conversation (latest ones win).</summary>
-        private void NoteUnverifiedIdentity(ChatConversation conversation, byte[] x25519, byte[] ed25519)
+        private void NoteUnverifiedIdentity(ChatConversation conversation, byte[] x25519, byte[] ed25519, byte[] mlDsa)
         {
-            if (conversation.UnverifiedIdentity is { } known && !conversation.Verified &&
-                known.X25519IdentityPublicKey.AsSpan().SequenceEqual(x25519) &&
-                known.Ed25519IdentityPublicKey.AsSpan().SequenceEqual(ed25519))
+            if (!conversation.Verified && SameIdentity(conversation.UnverifiedIdentity, x25519, ed25519, mlDsa))
                 return;
             conversation.Verified = false;
-            conversation.UnverifiedIdentity = new PendingIdentity
-            {
-                X25519IdentityPublicKey = x25519,
-                Ed25519IdentityPublicKey = ed25519,
-                Fingerprint = Fingerprint(conversation.Username, x25519, ed25519)
-            };
+            conversation.UnverifiedIdentity = NewIdentity(conversation.Username, x25519, ed25519, mlDsa);
             Store.SaveConversation(conversation);
         }
 
@@ -990,7 +990,7 @@ namespace Client.Core.Chat
         public async Task AcceptUnverifiedIdentityAsync(string username, CancellationToken cancellationToken = default)
         {
             ChatConversation? conversation = Store.Find(username);
-            if (conversation?.UnverifiedIdentity is not { } identity)
+            if (conversation?.UnverifiedIdentity is not { MlDsaIdentityPublicKey: not null } identity)
                 return;
 
             TrustedContact? contact = FindContact(conversation.Username);
@@ -1001,11 +1001,13 @@ namespace Client.Core.Chat
             }
             contact.X25519IdentityPublicKey = identity.X25519IdentityPublicKey;
             contact.Ed25519IdentityPublicKey = identity.Ed25519IdentityPublicKey;
+            contact.MlDsaIdentityPublicKey = identity.MlDsaIdentityPublicKey;
             contact.Fingerprint = identity.Fingerprint;
             contact.TrustedAtUtc = DateTime.UtcNow;
             await _vault.SaveAsync(cancellationToken);
 
             conversation.UnverifiedIdentity = null;
+            conversation.NeedsReverification = false;
             conversation.Verified = true;
             Store.SaveConversation(conversation);
             IdentityChanged?.Invoke(conversation);
@@ -1019,14 +1021,58 @@ namespace Client.Core.Chat
             if (IsSelf(contact.Username) || Store.Find(contact.Username) is not { } conversation)
                 return;
             conversation.Verified = false;
-            conversation.UnverifiedIdentity = new PendingIdentity
-            {
-                X25519IdentityPublicKey = contact.X25519IdentityPublicKey,
-                Ed25519IdentityPublicKey = contact.Ed25519IdentityPublicKey,
-                Fingerprint = Fingerprint(contact.Username, contact.X25519IdentityPublicKey, contact.Ed25519IdentityPublicKey)
-            };
+            if (contact.MlDsaIdentityPublicKey is { } mlDsa)
+                conversation.UnverifiedIdentity = NewIdentity(contact.Username, contact.X25519IdentityPublicKey, contact.Ed25519IdentityPublicKey, mlDsa);
+            else
+                conversation.NeedsReverification = true;
             Store.SaveConversation(conversation);
             IdentityChanged?.Invoke(conversation);
+        }
+
+        /// <summary>
+        /// NOX 5.0: contacts trusted with the fingerprint of NOX 4.x (no ML-DSA key) leave the trusted contacts; their
+        /// conversations ask to compare the fingerprint V2 again ("Verify"), with a notice explaining why. Returns true
+        /// when the vault changed (the caller saves it).
+        /// </summary>
+        public bool ReviewContactsWithoutMlDsa()
+        {
+            UserKeyPayload vault = _vault.Vault;
+            List<TrustedContact> legacy = vault.TrustedContacts
+                .Where(contact => contact.MlDsaIdentityPublicKey is null && !IsSelf(contact.Username))
+                .ToList();
+            if (legacy.Count == 0)
+                return false;
+
+            var notices = new List<(ChatConversation, ChatMessage)>();
+            Store.Batch(() =>
+            {
+                foreach (TrustedContact contact in legacy)
+                {
+                    vault.TrustedContacts.Remove(contact);
+                    if (Store.Find(contact.Username) is not { } conversation || conversation.NeedsReverification)
+                        continue;
+                    conversation.Verified = false;
+                    conversation.NeedsReverification = conversation.UnverifiedIdentity is null && conversation.PendingIdentity is null;
+                    Store.SaveConversation(conversation);
+                    var notice = new ChatMessage
+                    {
+                        LocalId = Guid.NewGuid(),
+                        Conversation = conversation.Username,
+                        Direction = ChatDirection.Incoming,
+                        Kind = ChatMessageKind.Notice,
+                        SentAtUtc = DateTime.UtcNow,
+                        ReceivedAtUtc = DateTime.UtcNow,
+                        Status = ChatMessageStatus.Received,
+                        NoticeKey = "ChatReverifyPostQuantum",
+                        NoticeArgument = conversation.Username
+                    };
+                    Store.AddMessage(notice);
+                    notices.Add((conversation, Store.FindMessage(notice.LocalId)!));
+                }
+            });
+            foreach ((ChatConversation conversation, ChatMessage notice) in notices)
+                MessageAdded?.Invoke(conversation, notice);
+            return true;
         }
 
         /// <summary>
@@ -1050,12 +1096,10 @@ namespace Client.Core.Chat
                     .Min();
                 if (firstArrival is DateTime arrived && Math.Abs((DateTime.SpecifyKind(contact.TrustedAtUtc, DateTimeKind.Utc) - arrived).TotalMinutes) < 2)
                 {
-                    conversation.UnverifiedIdentity = new PendingIdentity
-                    {
-                        X25519IdentityPublicKey = contact.X25519IdentityPublicKey,
-                        Ed25519IdentityPublicKey = contact.Ed25519IdentityPublicKey,
-                        Fingerprint = Fingerprint(contact.Username, contact.X25519IdentityPublicKey, contact.Ed25519IdentityPublicKey)
-                    };
+                    if (contact.MlDsaIdentityPublicKey is { } mlDsa)
+                        conversation.UnverifiedIdentity = NewIdentity(contact.Username, contact.X25519IdentityPublicKey, contact.Ed25519IdentityPublicKey, mlDsa);
+                    else
+                        conversation.NeedsReverification = true;
                     vault.TrustedContacts.Remove(contact);
                     changed = true;
                 }
@@ -1075,7 +1119,7 @@ namespace Client.Core.Chat
         public async Task AcceptPendingIdentityAsync(string username, CancellationToken cancellationToken = default)
         {
             ChatConversation? conversation = Store.Find(username);
-            if (conversation?.PendingIdentity is not { } pending)
+            if (conversation?.PendingIdentity is not { MlDsaIdentityPublicKey: not null } pending)
                 return;
 
             TrustedContact? contact = FindContact(conversation.Username);
@@ -1086,11 +1130,13 @@ namespace Client.Core.Chat
             }
             contact.X25519IdentityPublicKey = pending.X25519IdentityPublicKey;
             contact.Ed25519IdentityPublicKey = pending.Ed25519IdentityPublicKey;
+            contact.MlDsaIdentityPublicKey = pending.MlDsaIdentityPublicKey;
             contact.Fingerprint = pending.Fingerprint;
             contact.TrustedAtUtc = DateTime.UtcNow;
             await _vault.SaveAsync(cancellationToken);
 
             conversation.PendingIdentity = null;
+            conversation.NeedsReverification = false;
             conversation.Verified = true;
             Store.Batch(() =>
             {

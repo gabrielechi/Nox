@@ -431,6 +431,8 @@ public class ChatServiceTests(ChatTestServer server)
             SignedPreKeyId = vault.SignedPreKey!.KeyId,
             SignedPreKeyPublicKey = vault.SignedPreKey.PublicKey,
             SignedPreKeySignature = vault.SignedPreKey.Signature,
+            MlDsaIdentityPublicKey = IdentityKeys.MlDsaPublicKey(vault),
+            SignedPreKeyMlDsaSignature = PreKeyBootstrapService.SignedPreKeyMlDsaSignature(vault, vault.SignedPreKey),
             OneTimePreKeys = vault.OneTimePreKeys.Where(k => !k.IsUsed).Select(k => new OneTimePreKeyDto { KeyId = k.KeyId, PublicKey = k.PublicKey }).ToList(),
             KemLastResortPreKey = lastResort,
             KemOneTimePreKeys = oneTime

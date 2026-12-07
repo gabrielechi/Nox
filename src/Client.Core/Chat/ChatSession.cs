@@ -86,7 +86,8 @@ namespace Client.Core.Chat
             session._pollTimer.Change(FallbackPollingInterval, FallbackPollingInterval);
             session.ScheduleRenewal();
             session._keyTimer.Change(KeyCheckInterval, KeyCheckInterval);
-            if (session.Service.ReviewAutomaticallyTrustedContacts())
+            // NOX 5.0 first: contacts of NOX 4.x (no ML-DSA key) are compared again with the fingerprint V2.
+            if (session.Service.ReviewContactsWithoutMlDsa() | session.Service.ReviewAutomaticallyTrustedContacts())
                 session.Post(() => _ = SafeAsync(() => vault.SaveAsync()));
             session.Post(() => _ = session.ReceiveAsync());
             return session;

@@ -24,6 +24,28 @@ public sealed class ChatStoreTests : IDisposable
     };
 
     [Fact]
+    public void ReverificationIsPersisted()
+    {
+        string path = PathFor("reverify");
+        using (var store = ChatStore.Open(path, _key))
+        {
+            ChatConversation bob = store.EnsureConversation("bob", verified: false);
+            bob.NeedsReverification = true;
+            store.SaveConversation(bob);
+        }
+        using (var store = ChatStore.Open(path, _key))
+        {
+            ChatConversation bob = Assert.Single(store.Conversations);
+            Assert.True(bob.NeedsReverification);
+            Assert.True(bob.AwaitsVerification);
+            bob.NeedsReverification = false;
+            store.SaveConversation(bob);
+        }
+        using (var store = ChatStore.Open(path, _key))
+            Assert.False(Assert.Single(store.Conversations).NeedsReverification);
+    }
+
+    [Fact]
     public void WritesAndReadsBack()
     {
         string path = PathFor("a");

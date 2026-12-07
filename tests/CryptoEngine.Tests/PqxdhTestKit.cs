@@ -10,11 +10,14 @@ internal sealed class PqxdhTestKit
     public readonly KeyPairService KeyPairs = new();
     public readonly MlKemService Kem = new();
     public readonly PqxdhHeaderJsonSerializer Serializer = new();
+    public readonly MlDsaService MlDsa = new();
     public readonly PqxdhService Pqxdh;
 
     public readonly KeyPair AliceX, AliceEd, BobX, BobEd, BobSpk, BobOpk;
     public readonly KemKeyPair BobKemOneTime, BobKemLastResort;
     public const int SpkId = 3, OpkId = 11, KemOneTimeId = 21, KemLastResortId = 22;
+    /// <summary>ML-DSA-65 identity seeds, derived from the Ed25519 identities as NOX 5.0 does.</summary>
+    public readonly byte[] AliceMlDsaSeed, BobMlDsaSeed, AliceMlDsa, BobMlDsa;
 
     public PqxdhTestKit()
     {
@@ -27,6 +30,22 @@ internal sealed class PqxdhTestKit
         BobOpk = KeyPairs.GenerateX25519KeyPair();
         BobKemOneTime = Kem.GenerateKeyPair();
         BobKemLastResort = Kem.GenerateKeyPair();
+        AliceMlDsaSeed = MlDsaService.DeriveIdentitySeed(AliceEd.PrivateKey);
+        BobMlDsaSeed = MlDsaService.DeriveIdentitySeed(BobEd.PrivateKey);
+        AliceMlDsa = MlDsa.GetPublicKey(AliceMlDsaSeed);
+        BobMlDsa = MlDsa.GetPublicKey(BobMlDsaSeed);
+    }
+
+    /// <summary>Bundle of a NOX 5.0 recipient: both prekeys also signed with ML-DSA-65 (header version 3).</summary>
+    public PqxdhPreKeyBundle HybridBundle(bool withOpk, KemPreKeyKind kind)
+    {
+        PqxdhPreKeyBundle bundle = Bundle(withOpk, kind);
+        return bundle with
+        {
+            RecipientMlDsaIdentityPublicKey = BobMlDsa,
+            SignedPreKeyMlDsaSignature = MlDsa.Sign(X3dhService.BuildSignedPreKeySignatureMessage(SpkId, BobSpk.PublicKey), BobMlDsaSeed),
+            KemPreKeyMlDsaSignature = MlDsa.Sign(PqxdhService.BuildKemPreKeySignatureMessage(kind, bundle.KemPreKeyId, bundle.KemPreKeyPublicKey), BobMlDsaSeed)
+        };
     }
 
     public PqxdhPreKeyBundle Bundle(bool withOpk, KemPreKeyKind kind)
@@ -42,7 +61,8 @@ internal sealed class PqxdhTestKit
     }
 
     public PqxdhSenderSecretInput SenderInput(PqxdhPreKeyBundle bundle) =>
-        new("alice", AliceX.PrivateKey, AliceX.PublicKey, AliceEd.PublicKey, bundle);
+        new("alice", AliceX.PrivateKey, AliceX.PublicKey, AliceEd.PublicKey, bundle,
+            bundle.RecipientMlDsaIdentityPublicKey is null ? null : AliceMlDsa);
 
     public PqxdhRecipientSecretInput RecipientInput(PqxdhMessageHeader header, byte[]? kemPrivateOverride = null)
     {
@@ -53,7 +73,7 @@ internal sealed class PqxdhTestKit
             BobSpk.PrivateKey, SpkId,
             opk ? BobOpk.PrivateKey : null, opk ? OpkId : null,
             kemPrivateOverride ?? kem.PrivateKey, header.RecipientKemPreKeyId, header.RecipientKemPreKeyKind,
-            header);
+            header, header.Version == PqxdhService.MlDsaHeaderVersion ? BobMlDsa : null);
     }
 
     public byte[] OpenAsBob(PqxdhSealedMessage sealedMessage) =>

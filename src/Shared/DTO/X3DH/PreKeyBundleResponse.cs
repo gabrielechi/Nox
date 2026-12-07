@@ -21,5 +21,11 @@ namespace Shared.DTO.X3DH
         public byte[]? KemPreKeyPublicKey { get; set; }
         public byte[]? KemPreKeySignature { get; set; }
         public bool? KemPreKeyIsLastResort { get; set; }
+
+        // NOX 5.0: ML-DSA-65 identity key and the second signatures of both prekeys. With ?mldsa=true the server
+        // answers 409 instead of a bundle without them. The client verifies the signatures.
+        public byte[]? MlDsaIdentityPublicKey { get; set; }
+        public byte[]? SignedPreKeyMlDsaSignature { get; set; }
+        public byte[]? KemPreKeyMlDsaSignature { get; set; }
     }
 }

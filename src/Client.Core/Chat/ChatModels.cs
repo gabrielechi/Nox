@@ -115,6 +115,8 @@ namespace Client.Core.Chat
     {
         public byte[] X25519IdentityPublicKey { get; set; } = [];
         public byte[] Ed25519IdentityPublicKey { get; set; } = [];
+        /// <summary>ML-DSA-65 identity key (NOX 5.0); null only in archives written by NOX 4.x.</summary>
+        public byte[]? MlDsaIdentityPublicKey { get; set; }
         public string Fingerprint { get; set; } = string.Empty;
     }
 
@@ -134,10 +136,18 @@ namespace Client.Core.Chat
         /// </summary>
         public PendingIdentity? UnverifiedIdentity { get; set; }
         public Guid? LastReadMessageId { get; set; }
+        /// <summary>
+        /// The contact was trusted with the fingerprint of NOX 4.x, which does not cover the ML-DSA key: NOX 5.0 asks to
+        /// compare the new fingerprint before writing again ("Verify" fetches the current keys).
+        /// </summary>
+        public bool NeedsReverification { get; set; }
 
-        /// <summary>The other person wrote first and the fingerprint was not compared yet: the composer is off.</summary>
+        /// <summary>
+        /// The other person wrote first, or was trusted before NOX 5.0, and the fingerprint was not compared yet: the
+        /// composer is off.
+        /// </summary>
         [JsonIgnore]
-        public bool AwaitsVerification => UnverifiedIdentity is not null && !Verified;
+        public bool AwaitsVerification => (UnverifiedIdentity is not null || NeedsReverification) && !Verified;
 
         [JsonIgnore]
         public List<ChatMessage> Messages { get; } = [];

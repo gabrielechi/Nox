@@ -220,6 +220,9 @@ namespace Server.Migrations
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("TEXT");
 
+                    b.Property<byte[]>("MlDsaPublicKey")
+                        .HasColumnType("BLOB");
+
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");
@@ -291,6 +294,9 @@ namespace Server.Migrations
                     b.Property<int>("KeyId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<byte[]>("MlDsaSignature")
+                        .HasColumnType("BLOB");
+
                     b.Property<byte[]>("PublicKey")
                         .IsRequired()
                         .HasColumnType("BLOB");
@@ -361,6 +367,9 @@ namespace Server.Migrations
 
                     b.Property<int>("KeyId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("MlDsaSignature")
+                        .HasColumnType("BLOB");
 
                     b.Property<byte[]>("PublicKey")
                         .IsRequired()

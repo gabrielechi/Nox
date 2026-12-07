@@ -15,10 +15,24 @@ namespace CryptoEngine.Services
     /// </code>
     /// The KEM prekey is signed with the Ed25519 identity of its owner: unlike an X25519 prekey,
     /// a KEM key is not authenticated by the Diffie-Hellman values.
+    /// <para>
+    /// Header version 3 (NOX 5.0) adds hybrid signatures: the signed prekey and the KEM prekey are signed with both
+    /// Ed25519 and the ML-DSA-65 identity key of their owner, and the sender verifies both. A quantum attacker who can
+    /// forge Ed25519 signatures still cannot slip in a KEM key of its own, so the ML-KEM secret stays out of its reach.
+    /// The header carries the ML-DSA key of the sender, and the associated data binds the ML-DSA keys of both sides:
+    /// <code>
+    /// AD3 = "NOX-CHAT-V3" ‖ IK_A(X25519) ‖ IK_A(Ed25519) ‖ IK_A(ML-DSA) ‖ IK_B(X25519) ‖ IK_B(Ed25519) ‖ IK_B(ML-DSA) ‖ header
+    /// </code>
+    /// Key derivation (HKDF labels) is the same in both versions. Version 2 is still produced and read for a recipient
+    /// without an ML-DSA key; whether to accept it is a decision of the caller.
+    /// </para>
     /// </summary>
     public class PqxdhService : IPqxdhService
     {
+        /// <summary>Header of NOX 4.x: Ed25519 signatures only.</summary>
         public const int HeaderVersion = 2;
+        /// <summary>Header of NOX 5.0: hybrid Ed25519 + ML-DSA-65 signatures on the prekeys.</summary>
+        public const int MlDsaHeaderVersion = 3;
 
         private const int PublicKeyLength = 32;
         private const int PrivateKeyLength = 32;
@@ -30,12 +44,14 @@ namespace CryptoEngine.Services
         private const string HkdfInfoWithoutOpk = "NOX-PQXDH-ROOT-V1-WITHOUT-OPK";
         private const string MessageKeyInfo = "NOX-CHAT-MESSAGE-KEY-V1";
         private const string AssociatedDataContext = "NOX-CHAT-V1";
+        private const string AssociatedDataContextV3 = "NOX-CHAT-V3";
 
         private readonly IKeyPairService _keyPairService;
         private readonly IHkdfService _hkdfService;
         private readonly IKemService _kemService;
         private readonly ISymmetricService _symmetricService;
         private readonly IPqxdhHeaderSerializer _headerSerializer;
+        private readonly IMlDsaService _mlDsaService;
 
         public PqxdhService(
             IKeyPairService keyPairService,
@@ -43,13 +59,28 @@ namespace CryptoEngine.Services
             IKemService kemService,
             ISymmetricService symmetricService,
             IPqxdhHeaderSerializer headerSerializer)
+            : this(keyPairService, hkdfService, kemService, symmetricService, headerSerializer, new MlDsaService())
+        {
+        }
+
+        public PqxdhService(
+            IKeyPairService keyPairService,
+            IHkdfService hkdfService,
+            IKemService kemService,
+            ISymmetricService symmetricService,
+            IPqxdhHeaderSerializer headerSerializer,
+            IMlDsaService mlDsaService)
         {
             _keyPairService = keyPairService;
             _hkdfService = hkdfService;
             _kemService = kemService;
             _symmetricService = symmetricService;
             _headerSerializer = headerSerializer;
+            _mlDsaService = mlDsaService;
         }
+
+        /// <summary>True for the header versions handled here (2 and 3).</summary>
+        public static bool IsSupportedVersion(int version) => version is HeaderVersion or MlDsaHeaderVersion;
 
         public PqxdhSecretResult CreateSenderSecret(PqxdhSenderSecretInput input)
         {
@@ -71,6 +102,22 @@ namespace CryptoEngine.Services
             if (!kemPreKeyIsValid)
                 throw new InvalidOperationException("Recipient ML-KEM prekey signature is invalid.");
 
+            bool hybrid = bundle.RecipientMlDsaIdentityPublicKey is not null;
+            if (hybrid)
+            {
+                if (!_mlDsaService.Verify(
+                        X3dhService.BuildSignedPreKeySignatureMessage(bundle.SignedPreKeyId, bundle.SignedPreKeyPublicKey),
+                        bundle.SignedPreKeyMlDsaSignature!,
+                        bundle.RecipientMlDsaIdentityPublicKey!))
+                    throw new InvalidOperationException("Recipient signed prekey ML-DSA signature is invalid.");
+
+                if (!_mlDsaService.Verify(
+                        BuildKemPreKeySignatureMessage(bundle.KemPreKeyKind, bundle.KemPreKeyId, bundle.KemPreKeyPublicKey),
+                        bundle.KemPreKeyMlDsaSignature!,
+                        bundle.RecipientMlDsaIdentityPublicKey!))
+                    throw new InvalidOperationException("Recipient ML-KEM prekey ML-DSA signature is invalid.");
+            }
+
             var ephemeral = _keyPairService.GenerateX25519KeyPair();
             byte[] ephemeralPublicKey = ephemeral.PublicKey;
             byte[] ephemeralPrivateKey = ephemeral.PrivateKey;
@@ -91,7 +138,7 @@ namespace CryptoEngine.Services
                 byte[] rootKey = DeriveRootKey(dh1, dh2, dh3, dh4, sharedSecret);
 
                 var header = new PqxdhMessageHeader(
-                    Version: HeaderVersion,
+                    Version: hybrid ? MlDsaHeaderVersion : HeaderVersion,
                     MessageId: Guid.NewGuid(),
                     SenderUsername: input.SenderUsername,
                     SenderX25519IdentityPublicKey: input.SenderX25519IdentityPublicKey,
@@ -101,7 +148,8 @@ namespace CryptoEngine.Services
                     RecipientOneTimePreKeyId: bundle.OneTimePreKeyPublicKey is null ? null : bundle.OneTimePreKeyId,
                     RecipientKemPreKeyId: bundle.KemPreKeyId,
                     RecipientKemPreKeyKind: bundle.KemPreKeyKind,
-                    KemCiphertext: kem.Ciphertext);
+                    KemCiphertext: kem.Ciphertext,
+                    SenderMlDsaIdentityPublicKey: hybrid ? input.SenderMlDsaIdentityPublicKey : null);
 
                 return new PqxdhSecretResult(rootKey, header);
             }
@@ -144,12 +192,21 @@ namespace CryptoEngine.Services
             try
             {
                 byte[] serializedHeader = _headerSerializer.Serialize(secret.Header);
-                byte[] associatedData = BuildAssociatedData(
-                    input.SenderX25519IdentityPublicKey,
-                    input.SenderEd25519IdentityPublicKey,
-                    input.RecipientBundle.RecipientX25519IdentityPublicKey,
-                    input.RecipientBundle.RecipientEd25519IdentityPublicKey,
-                    serializedHeader);
+                byte[] associatedData = secret.Header.Version == MlDsaHeaderVersion
+                    ? BuildAssociatedDataV3(
+                        input.SenderX25519IdentityPublicKey,
+                        input.SenderEd25519IdentityPublicKey,
+                        input.SenderMlDsaIdentityPublicKey!,
+                        input.RecipientBundle.RecipientX25519IdentityPublicKey,
+                        input.RecipientBundle.RecipientEd25519IdentityPublicKey,
+                        input.RecipientBundle.RecipientMlDsaIdentityPublicKey!,
+                        serializedHeader)
+                    : BuildAssociatedData(
+                        input.SenderX25519IdentityPublicKey,
+                        input.SenderEd25519IdentityPublicKey,
+                        input.RecipientBundle.RecipientX25519IdentityPublicKey,
+                        input.RecipientBundle.RecipientEd25519IdentityPublicKey,
+                        serializedHeader);
 
                 messageKey = _hkdfService.DeriveKey(secret.RootKey, MessageKeyInfo, 32);
                 byte[] ciphertext = _symmetricService.Encrypt(plaintext, messageKey, associatedData);
@@ -176,12 +233,21 @@ namespace CryptoEngine.Services
             {
                 rootKey = CreateRecipientSecret(input);
                 messageKey = _hkdfService.DeriveKey(rootKey, MessageKeyInfo, 32);
-                byte[] associatedData = BuildAssociatedData(
-                    input.Header.SenderX25519IdentityPublicKey,
-                    input.Header.SenderEd25519IdentityPublicKey,
-                    input.RecipientX25519IdentityPublicKey,
-                    input.RecipientEd25519IdentityPublicKey,
-                    serializedHeader);
+                byte[] associatedData = input.Header.Version == MlDsaHeaderVersion
+                    ? BuildAssociatedDataV3(
+                        input.Header.SenderX25519IdentityPublicKey,
+                        input.Header.SenderEd25519IdentityPublicKey,
+                        input.Header.SenderMlDsaIdentityPublicKey!,
+                        input.RecipientX25519IdentityPublicKey,
+                        input.RecipientEd25519IdentityPublicKey,
+                        input.RecipientMlDsaIdentityPublicKey!,
+                        serializedHeader)
+                    : BuildAssociatedData(
+                        input.Header.SenderX25519IdentityPublicKey,
+                        input.Header.SenderEd25519IdentityPublicKey,
+                        input.RecipientX25519IdentityPublicKey,
+                        input.RecipientEd25519IdentityPublicKey,
+                        serializedHeader);
 
                 return _symmetricService.Decrypt(ciphertext, messageKey, associatedData);
             }
@@ -226,6 +292,23 @@ namespace CryptoEngine.Services
                 .. recipientX25519IdentityPublicKey, .. recipientEd25519IdentityPublicKey, .. serializedHeader];
         }
 
+        /// <summary>Associated data of header version 3: the identities of both sides, ML-DSA keys included.</summary>
+        public static byte[] BuildAssociatedDataV3(
+            byte[] senderX25519IdentityPublicKey,
+            byte[] senderEd25519IdentityPublicKey,
+            byte[] senderMlDsaIdentityPublicKey,
+            byte[] recipientX25519IdentityPublicKey,
+            byte[] recipientEd25519IdentityPublicKey,
+            byte[] recipientMlDsaIdentityPublicKey,
+            byte[] serializedHeader)
+        {
+            byte[] context = Encoding.UTF8.GetBytes(AssociatedDataContextV3);
+            return [.. context,
+                .. senderX25519IdentityPublicKey, .. senderEd25519IdentityPublicKey, .. senderMlDsaIdentityPublicKey,
+                .. recipientX25519IdentityPublicKey, .. recipientEd25519IdentityPublicKey, .. recipientMlDsaIdentityPublicKey,
+                .. serializedHeader];
+        }
+
         private byte[] DeriveRootKey(byte[] dh1, byte[] dh2, byte[] dh3, byte[]? dh4, byte[] sharedSecret)
         {
             byte[] inputKeyMaterial = dh4 is null
@@ -259,7 +342,9 @@ namespace CryptoEngine.Services
             a.RecipientOneTimePreKeyId == b.RecipientOneTimePreKeyId &&
             a.RecipientKemPreKeyId == b.RecipientKemPreKeyId &&
             a.RecipientKemPreKeyKind == b.RecipientKemPreKeyKind &&
-            a.KemCiphertext.AsSpan().SequenceEqual(b.KemCiphertext);
+            a.KemCiphertext.AsSpan().SequenceEqual(b.KemCiphertext) &&
+            (a.SenderMlDsaIdentityPublicKey ?? []).AsSpan().SequenceEqual(b.SenderMlDsaIdentityPublicKey ?? []) &&
+            (a.SenderMlDsaIdentityPublicKey is null) == (b.SenderMlDsaIdentityPublicKey is null);
 
         private static void ValidateSenderInput(PqxdhSenderSecretInput input)
         {
@@ -290,6 +375,14 @@ namespace CryptoEngine.Services
                 throw new ArgumentException("Unknown ML-KEM prekey kind.", nameof(input));
             RequireLength(bundle.KemPreKeyPublicKey, MlKemService.PublicKeyLength, "ML-KEM prekey public key");
             RequireLength(bundle.KemPreKeySignature, SignatureLength, "ML-KEM prekey signature");
+
+            if (bundle.RecipientMlDsaIdentityPublicKey is not null)
+            {
+                RequireLength(bundle.RecipientMlDsaIdentityPublicKey, MlDsaService.PublicKeyLength, "Recipient ML-DSA identity public key");
+                RequireLength(bundle.SignedPreKeyMlDsaSignature, MlDsaService.SignatureLength, "Signed prekey ML-DSA signature");
+                RequireLength(bundle.KemPreKeyMlDsaSignature, MlDsaService.SignatureLength, "ML-KEM prekey ML-DSA signature");
+                RequireLength(input.SenderMlDsaIdentityPublicKey, MlDsaService.PublicKeyLength, "Sender ML-DSA identity public key");
+            }
         }
 
         private static void ValidateRecipientInput(PqxdhRecipientSecretInput input)
@@ -317,12 +410,18 @@ namespace CryptoEngine.Services
                 throw new ArgumentException("Header and one-time prekey private key disagree.", nameof(input));
             if (header.RecipientKemPreKeyId != input.KemPreKeyId || header.RecipientKemPreKeyKind != input.KemPreKeyKind)
                 throw new ArgumentException("ML-KEM prekey does not match the message header.", nameof(input));
+            if (header.Version == MlDsaHeaderVersion)
+                RequireLength(input.RecipientMlDsaIdentityPublicKey, MlDsaService.PublicKeyLength, "Recipient ML-DSA identity public key");
         }
 
         public static void ValidateHeader(PqxdhMessageHeader header)
         {
-            if (header.Version != HeaderVersion)
+            if (!IsSupportedVersion(header.Version))
                 throw new ArgumentException("Unsupported PQXDH header version.", nameof(header));
+            if (header.Version == MlDsaHeaderVersion)
+                RequireLength(header.SenderMlDsaIdentityPublicKey, MlDsaService.PublicKeyLength, "Sender ML-DSA identity public key");
+            else if (header.SenderMlDsaIdentityPublicKey is not null)
+                throw new ArgumentException("A version 2 header has no ML-DSA key.", nameof(header));
             if (header.MessageId == Guid.Empty)
                 throw new ArgumentException("Message id is required.", nameof(header));
             if (string.IsNullOrWhiteSpace(header.SenderUsername))

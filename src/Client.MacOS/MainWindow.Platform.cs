@@ -343,8 +343,7 @@ namespace Client.MacOS
             if (_vault == null) return;
             foreach (var contact in GetVisibleTrustedContacts())
             {
-                byte[] hash = _fingerprintService.ComputeFingerprint(contact.Username, contact.X25519IdentityPublicKey, contact.Ed25519IdentityPublicKey);
-                var row = new ContactRow(contact.Username, _fingerprintService.FormatFingerprint(hash, hash.Length).Split(' '));
+                var row = new ContactRow(contact.Username, IdentityKeys.Fingerprint(contact).Split(' '));
                 TrustedContactsListBox.Items.Add(row);
                 if (row.Username == selected) TrustedContactsListBox.SelectedItem = row;
             }

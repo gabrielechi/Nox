@@ -39,9 +39,12 @@ namespace Server.Controllers
         /// prekey. With <c>pq=true</c> (chat) it also claims an ML-KEM prekey: the oldest free one-time key or,
         /// when they are finished, the last-resort key (never marked as claimed). Without <c>pq</c> the
         /// behaviour is the one of NOX 3.x and no ML-KEM key is used.
+        /// With <c>mldsa=true</c> (NOX 5.0) the recipient must have an ML-DSA-65 identity key and both prekeys must
+        /// carry the ML-DSA signature (only such ML-KEM keys are claimed); otherwise 409 and nothing is claimed.
         /// </summary>
         [HttpGet("{username}/prekey-bundle")]
-        public async Task<ActionResult<PreKeyBundleResponse>> GetPreKeyBundle(string username, [FromQuery] bool pq = false)
+        public async Task<ActionResult<PreKeyBundleResponse>> GetPreKeyBundle(
+            string username, [FromQuery] bool pq = false, [FromQuery] bool mldsa = false)
         {
             if (string.IsNullOrWhiteSpace(username))
                 return BadRequest("Username is required.");
@@ -66,9 +69,15 @@ namespace Server.Controllers
             {
                 try
                 {
-                    if (pq)
+                    if (mldsa && (recipient.MlDsaPublicKey is null || signedPreKey.MlDsaSignature is null))
                     {
-                        kemPreKey = await ClaimKemPreKeyAsync(recipient.Id);
+                        await transaction.RollbackAsync();
+                        return Conflict(RecipientDoesNotSupportChat);
+                    }
+
+                    if (pq || mldsa)
+                    {
+                        kemPreKey = await ClaimKemPreKeyAsync(recipient.Id, requireMlDsa: mldsa);
 
                         if (kemPreKey is null)
                         {
@@ -104,7 +113,10 @@ namespace Server.Controllers
                 KemPreKeyId = kemPreKey?.KeyId,
                 KemPreKeyPublicKey = kemPreKey?.PublicKey,
                 KemPreKeySignature = kemPreKey?.Signature,
-                KemPreKeyIsLastResort = kemPreKey?.IsLastResort
+                KemPreKeyIsLastResort = kemPreKey?.IsLastResort,
+                MlDsaIdentityPublicKey = recipient.MlDsaPublicKey,
+                SignedPreKeyMlDsaSignature = signedPreKey.MlDsaSignature,
+                KemPreKeyMlDsaSignature = kemPreKey?.MlDsaSignature
             };
 
             return Ok(response);
@@ -137,13 +149,13 @@ namespace Server.Controllers
             }
         }
 
-        private async Task<KemPreKey?> ClaimKemPreKeyAsync(Guid userId)
+        private async Task<KemPreKey?> ClaimKemPreKeyAsync(Guid userId, bool requireMlDsa)
         {
             while (true)
             {
                 KemPreKey? candidate = await _dbContext.KemPreKeys
                     .AsNoTracking()
-                    .Where(key => key.UserId == userId && !key.IsLastResort && !key.IsClaimed)
+                    .Where(key => key.UserId == userId && !key.IsLastResort && !key.IsClaimed && (!requireMlDsa || key.MlDsaSignature != null))
                     .OrderBy(key => key.CreatedAtUtc)
                     .ThenBy(key => key.KeyId)
                     .FirstOrDefaultAsync();
@@ -152,7 +164,7 @@ namespace Server.Controllers
                 {
                     return await _dbContext.KemPreKeys
                         .AsNoTracking()
-                        .Where(key => key.UserId == userId && key.IsLastResort)
+                        .Where(key => key.UserId == userId && key.IsLastResort && (!requireMlDsa || key.MlDsaSignature != null))
                         .OrderByDescending(key => key.CreatedAtUtc)
                         .FirstOrDefaultAsync();
                 }

@@ -50,7 +50,7 @@ public sealed class ChatTestServer : IDisposable
 public sealed class ChatCollection : ICollectionFixture<ChatTestServer>;
 
 /// <summary>
-/// One NOX 4.0 client signed in to the test server: what the UI does at sign-in (vault decrypted with the
+/// One NOX 5.0 client signed in to the test server: what the UI does at sign-in (vault decrypted with the
 /// Argon2 key, prekeys checked, vault saved), with its own chat archive folder.
 /// </summary>
 public sealed class TestDevice : IAsyncDisposable
@@ -92,7 +92,8 @@ public sealed class TestDevice : IAsyncDisposable
         {
             Username = username, Password = Password, PayloadSalt = salt,
             EncryptedKeyPayload = VaultService.EncryptVault(Password, salt, vault),
-            X25519PublicKey = x.PublicKey, Ed25519PublicKey = ed.PublicKey
+            X25519PublicKey = x.PublicKey, Ed25519PublicKey = ed.PublicKey,
+            MlDsaPublicKey = IdentityKeys.MlDsaPublicKey(ed.PrivateKey)
         });
         return await SignInAsync(server, username, "device1");
     }
@@ -122,12 +123,16 @@ public sealed class TestDevice : IAsyncDisposable
             Username = bundle.Username,
             X25519IdentityPublicKey = bundle.X25519IdentityPublicKey,
             Ed25519IdentityPublicKey = bundle.Ed25519IdentityPublicKey,
-            Fingerprint = Chat.Fingerprint(bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey),
+            MlDsaIdentityPublicKey = bundle.MlDsaIdentityPublicKey,
+            Fingerprint = Chat.Fingerprint(bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey!),
             TrustedAtUtc = DateTime.UtcNow
         });
         await Vault.SaveAsync();
         Chat.OpenConversation(bundle.Username, verified: true);
     }
+
+    /// <summary>The ML-DSA identity public key of this account (derived from the Ed25519 identity).</summary>
+    public byte[] MlDsaPublicKey => IdentityKeys.MlDsaPublicKey(Vault.Vault);
 
     public ValueTask DisposeAsync()
     {

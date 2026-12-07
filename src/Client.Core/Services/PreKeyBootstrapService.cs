@@ -13,6 +13,11 @@ namespace Client.Core.Services
     /// Keeps the prekeys on the server in line with the vault: signed prekey (rotated every 48 h), X25519
     /// one-time prekeys and, for the chat, ML-KEM-768 one-time and last-resort prekeys. The server is topped
     /// up to <see cref="TargetOneTimePreKeys"/> keys of each kind when it has <see cref="RefillThreshold"/> or fewer.
+    /// <para>
+    /// NOX 5.0: the signed prekey and every ML-KEM prekey are signed with Ed25519 and with the ML-DSA-65 identity key.
+    /// On a server that supports it, the ML-DSA identity key is published once, and keys uploaded by an older client
+    /// (only Ed25519) are replaced: the signed prekey is rotated and the ML-KEM keys are reset.
+    /// </para>
     /// </summary>
     public class PreKeyBootstrapService : IPreKeyBootstrapService
     {
@@ -55,7 +60,18 @@ namespace Client.Core.Services
             if (!ServerAvailableOneTimePreKeysMatchVault(status, vault))
                 throw new PreKeySynchronizationException();
 
+            bool mlDsa = status.SupportsMlDsa == true;
+            if (mlDsa)
+            {
+                byte[] identity = IdentityKeys.MlDsaPublicKey(vault);
+                if (status.MlDsaIdentityPublicKey is null)
+                    await apiClient.SetMlDsaIdentityKeyAsync(identity, cancellationToken);
+                else if (!status.MlDsaIdentityPublicKey.AsSpan().SequenceEqual(identity))
+                    throw new PreKeySynchronizationException(); // the server has the key of another identity
+            }
+
             bool signedPreKeyMustRotate =
+                (mlDsa && status.SignedPreKeyHasMlDsaSignature != true) ||
                 !status.HasSignedPreKey ||
                 vault.SignedPreKey is null ||
                 status.SignedPreKeyId != vault.SignedPreKey.KeyId ||
@@ -97,8 +113,10 @@ namespace Client.Core.Services
             int availableKem,
             CancellationToken cancellationToken)
         {
-            if (!ServerKemPreKeysMatchVault(status, vault))
+            if (!ServerKemPreKeysMatchVault(status, vault) || status.KemPreKeysWithoutMlDsaSignature > 0)
             {
+                // Also when the server still offers keys of an older client, signed only with Ed25519: a NOX 5.0
+                // sender would not use them.
                 // The vault lost (or never had) the private keys of what the server offers, e.g. a NOX 3.x
                 // client saved the vault without the KEM fields. Only the KEM keys are replaced: the identity
                 // and the X25519 keys are fine.
@@ -229,7 +247,8 @@ namespace Client.Core.Services
             {
                 KeyId = newSignedPreKey.KeyId,
                 PublicKey = newSignedPreKey.PublicKey,
-                Signature = newSignedPreKey.Signature
+                Signature = newSignedPreKey.Signature,
+                MlDsaSignature = SignedPreKeyMlDsaSignature(vault, newSignedPreKey)
             };
 
             await apiClient.UploadSignedPreKeyAsync(
@@ -349,17 +368,24 @@ namespace Client.Core.Services
             };
         }
 
-        /// <summary>Public key (rebuilt from the seed) and its signature with the identity of the vault.</summary>
+        /// <summary>
+        /// ML-DSA-65 signature of a signed prekey: the same message as the Ed25519 one, signed with the identity of the
+        /// vault. Deterministic, so it is rebuilt instead of being stored in the vault.
+        /// </summary>
+        public static byte[] SignedPreKeyMlDsaSignature(UserKeyPayload vault, ClientSignedPreKeyState signedPreKey) =>
+            IdentityKeys.SignWithMlDsa(vault, X3dhService.BuildSignedPreKeySignatureMessage(signedPreKey.KeyId, signedPreKey.PublicKey));
+
+        /// <summary>Public key (rebuilt from the seed) and its Ed25519 and ML-DSA-65 signatures with the identity of the vault.</summary>
         private KemPreKeyDto ToDto(UserKeyPayload vault, ClientKemPreKeyState key, KemPreKeyKind kind)
         {
             byte[] publicKey = _kemService.GetPublicKey(key.PrivateKey);
+            byte[] message = PqxdhService.BuildKemPreKeySignatureMessage(kind, key.KeyId, publicKey);
             return new KemPreKeyDto
             {
                 KeyId = key.KeyId,
                 PublicKey = publicKey,
-                Signature = _keyPairService.Sign(
-                    PqxdhService.BuildKemPreKeySignatureMessage(kind, key.KeyId, publicKey),
-                    vault.Ed25519IdentityPrivateKey)
+                Signature = _keyPairService.Sign(message, vault.Ed25519IdentityPrivateKey),
+                MlDsaSignature = IdentityKeys.SignWithMlDsa(vault, message)
             };
         }
 

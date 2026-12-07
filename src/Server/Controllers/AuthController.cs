@@ -57,6 +57,7 @@ namespace Server.Controllers
                 EncryptedKeyPayload = request.EncryptedKeyPayload,
                 X25519PublicKey = request.X25519PublicKey,
                 Ed25519PublicKey = request.Ed25519PublicKey,
+                MlDsaPublicKey = request.MlDsaPublicKey,
                 CreatedAtUtc = DateTime.UtcNow
             };
 
@@ -259,6 +260,9 @@ namespace Server.Controllers
 
             if (request.Ed25519PublicKey.Length != PublicKeyLength)
                 return $"Ed25519PublicKey must be {PublicKeyLength} bytes.";
+
+            if (request.MlDsaPublicKey is not null && request.MlDsaPublicKey.Length != PreKeysController.MlDsaPublicKeyLength)
+                return $"MlDsaPublicKey must be {PreKeysController.MlDsaPublicKeyLength} bytes.";
 
             return null;
         }
