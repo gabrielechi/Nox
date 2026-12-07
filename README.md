@@ -2,7 +2,7 @@
 
 # NOX
 
-**Self-hostable, end-to-end encrypted chat and file transfer with post-quantum key agreement**
+**Self-hostable, end-to-end encrypted chat and file transfer with post-quantum key agreement and signatures**
 
 Windows · macOS · self-hosted server for Windows and Linux
 
@@ -44,6 +44,8 @@ NOX started as a thesis prototype and is developed as an academic project. See
   show a preview made by the sender and sent *inside* the encrypted message, so the server never sees it.
 - **Post-quantum key agreement.** Every message and every file uses **PQXDH**: X25519 combined with
   **ML-KEM-768** (FIPS 203). Content is encrypted with **AES-256-GCM**.
+- **Hybrid post-quantum signatures.** Each identity has an Ed25519 key and an **ML-DSA-65** key (FIPS 204).
+  Prekeys are signed with both, and NOX accepts them only if both signatures are valid.
 - **Identity verification.** Each account has a 64-character fingerprint. You compare it once with your contact
   through another channel. NOX blocks the conversation if the keys change later. Someone who writes to you first
   can be read but not answered until you verify them.
@@ -67,12 +69,13 @@ NOX started as a thesis prototype and is developed as an academic project. See
 
 | Component | Platform | Version | Download |
 | :--- | :--- | :--- | :--- |
-| Client | Windows 10/11 (x64) | 4.2 | [`NOX-Setup-4.2.exe`](https://github.com/gabrielechi/Nox/releases/download/v.4.2/NOX-Setup-4.2.exe) |
-| Client | macOS (Apple Silicon) | 4.2 | Install script (see below) |
-| Server | Linux x64 | 4.0 | [`NOX-Server-linux-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.4.0/NOX-Server-linux-x64.zip) |
-| Server | Windows x64 | 4.0 | [`NOX-Server-win-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.4.0/NOX-Server-win-x64.zip) |
+| Client | Windows 10/11 (x64) | 5.0 | [`NOX-Setup-5.0.exe`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Setup-5.0.exe) |
+| Client | macOS (Apple Silicon) | 5.0 | Install script (see below) |
+| Server | Linux x64 | 5.0 | [`NOX-Server-linux-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-linux-x64.zip) |
+| Server | Windows x64 | 5.0 | [`NOX-Server-win-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-win-x64.zip) |
 
-Server 4.0 is the current server release: clients 4.1 and 4.2 changed only the applications, not the protocol.
+NOX 5.0 clients need a 5.0 server: if you run your own server, update it before the clients (see
+[Compatibility](#compatibility)).
 
 **Windows.** Run the installer, or install from PowerShell:
 
@@ -142,7 +145,7 @@ sequenceDiagram
     participant B as Bob (NOX)
     A->>S: Request Bob's prekey bundle
     S-->>A: Identity keys, signed prekey, one-time X25519 prekey, signed ML-KEM prekey
-    Note over A: Verify signatures and Bob's trusted fingerprint<br/>PQXDH → message key<br/>AES-256-GCM encryption
+    Note over A: Verify Ed25519 + ML-DSA-65 signatures and Bob's trusted fingerprint<br/>PQXDH → message key<br/>AES-256-GCM encryption
     A->>S: Header + ciphertext
     S-->>B: Real-time notification
     B->>S: Fetch pending messages
@@ -154,11 +157,13 @@ sequenceDiagram
 
 ### Key agreement (PQXDH)
 
-Each account publishes the following keys. The prekeys are signed with the account's Ed25519 identity key.
+Each account publishes the following keys. The signed prekey and the ML-KEM prekeys carry two signatures, one
+with the Ed25519 identity key and one with the ML-DSA-65 identity key. A bundle is used only if both are valid,
+so forging a prekey requires breaking **both** Ed25519 and ML-DSA-65.
 
 | Key | Algorithm | Purpose |
 | :--- | :--- | :--- |
-| Identity key | X25519 + Ed25519 | Long-term identity; the fingerprint is derived from it |
+| Identity key | X25519 + Ed25519 + ML-DSA-65 | Long-term identity; the fingerprint is derived from it |
 | Signed prekey | X25519 | Rotated every 48 hours |
 | One-time prekeys | X25519 | One per session, deleted after use |
 | One-time and last-resort prekeys | ML-KEM-768 | Post-quantum component, one-time when available |
@@ -177,7 +182,11 @@ An attacker would have to break **both** X25519 and ML-KEM-768 to recover the se
 traffic from being recorded now and decrypted later by a quantum computer.
 
 The message key is derived from SK. The message is padded to hide its exact length and encrypted with
-AES-256-GCM. The identity keys of both parties and the full header are bound as associated data.
+AES-256-GCM. The identity keys of both parties (X25519, Ed25519 and ML-DSA-65) and the full header are bound
+as associated data.
+
+The ML-DSA-65 identity key is derived deterministically from the Ed25519 identity key, so an account keeps the
+same identity on every device and after a vault recovery.
 
 Files use the same agreement: the root key produces a separate key for the content and for the metadata of
 each file. The content is encrypted in authenticated chunks, so a modified byte is detected and the file is
@@ -185,7 +194,8 @@ discarded.
 
 ### Trust and verification
 
-NOX authenticates long-term identity keys with fingerprint verification:
+NOX authenticates long-term identity keys with fingerprint verification. The fingerprint is a SHA-256 hash of
+the username and of the X25519, Ed25519 and ML-DSA-65 identity keys.
 
 - **When you start a chat**, NOX shows the contact's fingerprint. Compare it through a channel you already
   trust, such as in person or by phone. Once confirmed, the contact is saved as trusted.
@@ -196,6 +206,9 @@ NOX authenticates long-term identity keys with fingerprint verification:
 
 This prevents key-substitution and man-in-the-middle attacks, provided the fingerprint is compared over an
 authentic channel.
+
+NOX 5.0 introduced a new fingerprint that includes the ML-DSA-65 key. After updating, every contact verified with
+an earlier version has to be verified once more before you can reply.
 
 ### Encrypted vault
 
@@ -234,14 +247,17 @@ expensive. The local chat archive uses a separate key derived from the same secr
 
 ## Compatibility
 
-| | Server 3.x | Server 4.x |
+| | Server 4.x | Server 5.x |
 | :--- | :--- | :--- |
-| **Client 3.x** | File transfer | File transfer (no chat) |
-| **Client 4.x** | Receiving files only, no chat | Chat and files |
+| **Client 4.x** | Chat and files | Chat and files with other 4.x clients |
+| **Client 5.x** | No chat | Chat and files |
 
-- The chat requires NOX 4.x on both sides and a 4.x server.
-- Files sent from a 3.x client to a 4.x user appear directly in the recipient's chat.
-- A 4.x client cannot send files to users still on 3.x.
+- NOX 5.0 adds ML-DSA-65 signatures to the protocol. Chat and file transfers work only between 5.x clients.
+  A message from an older client is discarded, and the recipient is told that the sender must update.
+- 5.x clients need a 5.x server. The server stays compatible with 4.x clients, so update the server first and
+  the clients afterwards.
+- After the update, contacts must be verified again with the new fingerprint (see
+  [Trust and verification](#trust-and-verification)).
 
 ## Building from source
 
@@ -259,7 +275,7 @@ dotnet test Nox.slnx -c Release
 
 | Path | Description |
 | :--- | :--- |
-| `src/CryptoEngine` | X25519/Ed25519, ML-KEM-768, X3DH/PQXDH, HKDF, AES-GCM, Argon2id, file encryption |
+| `src/CryptoEngine` | X25519/Ed25519, ML-KEM-768, ML-DSA-65, X3DH/PQXDH, HKDF, AES-GCM, Argon2id, file encryption |
 | `src/Shared` | API contracts shared by clients and server |
 | `src/Server` | ASP.NET Core server (SQLite, SignalR) |
 | `src/Client.Core` | Shared client logic: API, vault, prekeys, chat, local archive, notifications |
