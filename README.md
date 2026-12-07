@@ -302,9 +302,7 @@ Client releases are built by GitHub Actions ([`release.yml`](.github/workflows/r
 version, set the same `<Version>` in `src/Client.Windows` and `src/Client.MacOS` and push it to `main`: the
 workflow runs the tests, builds the Windows installer and the macOS app (signed ad hoc on a macOS runner) and
 publishes them as release `v.<version>`. Pushes that keep the version of an existing release publish nothing.
-The server has its own version (`src/Server`) and its packages are published separately. The public server on
-Azure is updated only on request, by running [`deploy-server.yml`](.github/workflows/deploy-server.yml) from the
-Actions tab.
+The server has its own version (`src/Server`) and its packages are published separately.
 
 ## Contributing and security
 
