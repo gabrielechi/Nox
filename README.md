@@ -60,6 +60,8 @@ NOX started as a thesis prototype and is developed as an academic project. See
 - **Optional saved password.** The sign-in screen can remember your password, off by default. On Windows this is
   offered only with Windows Hello backed by a TPM 2.0, and every use asks for your PIN, fingerprint or face. On
   macOS the password is kept in the Keychain.
+- **Dark or light theme.** Pick it from the sign-in screen or from Settings: the light theme keeps the mint accent
+  on a warm, paper-like background.
 - **Self-hostable server.** A single executable for Windows or Linux with one configuration file. It needs no
   .NET installation and no external database.
 
@@ -72,12 +74,12 @@ NOX started as a thesis prototype and is developed as an academic project. See
 
 | Component | Platform | Version | Download |
 | :--- | :--- | :--- | :--- |
-| Client | Windows 10/11 (x64) | 5.1 | [`NOX-Setup-5.1.exe`](https://github.com/gabrielechi/Nox/releases/download/v.5.1/NOX-Setup-5.1.exe) |
-| Client | macOS (Apple Silicon) | 5.1 | Install script (see below) |
+| Client | Windows 10/11 (x64) | 5.2 | [`NOX-Setup-5.2.exe`](https://github.com/gabrielechi/Nox/releases/download/v.5.2/NOX-Setup-5.2.exe) |
+| Client | macOS (Apple Silicon) | 5.2 | Install script (see below) |
 | Server | Linux x64 | 5.0 | [`NOX-Server-linux-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-linux-x64.zip) |
 | Server | Windows x64 | 5.0 | [`NOX-Server-win-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-win-x64.zip) |
 
-Server 5.0 is the current server release: client 5.1 changed only the applications, not the protocol. NOX 5.x
+Server 5.0 is the current server release: clients 5.1 and 5.2 changed only the applications, not the protocol. NOX 5.x
 clients need a 5.x server: if you run your own server, update it before the clients (see
 [Compatibility](#compatibility)).
 
