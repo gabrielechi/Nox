@@ -164,7 +164,7 @@ namespace Client.Core.Chat
             ChatMessage? last = conversation.LastVisibleMessage;
             Preview = ChatFormat.Preview(last);
             LastActivityUtc = conversation.LastActivityUtc;
-            Time = last is null ? string.Empty : ChatFormat.ShortDate(last.SentAtUtc);
+            Time = last is null ? string.Empty : ChatFormat.ShortDate(last.ShownAtUtc);
             UnreadCount = conversation.UnreadCount;
             IsVerified = conversation.Verified && conversation.PendingIdentity is null;
             NeedsAttention = !isSelf && (!conversation.Verified || conversation.PendingIdentity is not null);
@@ -196,7 +196,7 @@ namespace Client.Core.Chat
 
         private ChatBubble() { }
 
-        public static ChatBubble DaySeparator(DateTime utc) => new() { IsDaySeparator = true, DayText = ChatFormat.Day(utc), SentAtUtc = utc };
+        public static ChatBubble DaySeparator(DateTime utc) => new() { IsDaySeparator = true, DayText = ChatFormat.Day(utc), OrderUtc = utc };
 
         public static ChatBubble For(ChatMessage message)
         {
@@ -206,7 +206,7 @@ namespace Client.Core.Chat
                 IsOutgoing = message.Direction == ChatDirection.Outgoing,
                 IsNotice = message.Kind == ChatMessageKind.Notice,
                 IsFile = message.Kind == ChatMessageKind.File,
-                SentAtUtc = message.SentAtUtc
+                OrderUtc = message.OrderUtc
             };
             bubble.Update(message);
             return bubble;
@@ -215,7 +215,8 @@ namespace Client.Core.Chat
         public Guid LocalId { get; private init; }
         public bool IsDaySeparator { get; private init; }
         public string DayText { get; private set; } = string.Empty;
-        public DateTime SentAtUtc { get; private init; }
+        /// <summary>Position in the list and day of the separator: <see cref="ChatMessage.OrderUtc"/>.</summary>
+        public DateTime OrderUtc { get; private init; }
         public bool IsOutgoing { get; private init; }
         public bool IsIncoming => !IsOutgoing && !IsNotice && !IsDaySeparator;
         public bool IsMessage => !IsNotice && !IsDaySeparator;
@@ -274,7 +275,7 @@ namespace Client.Core.Chat
         {
             Text = message.Text ?? string.Empty;
             NoticeText = message.Kind == ChatMessageKind.Notice ? ChatFormat.Notice(message) : string.Empty;
-            Time = ChatFormat.Time(message.SentAtUtc);
+            Time = ChatFormat.Time(message.ShownAtUtc);
             Status = message.Status;
             CanRetry = IsOutgoing && message.Status == ChatMessageStatus.Failed;
             StatusText = message.Status == ChatMessageStatus.Failed ? ChatFormat.Notice(message) : string.Empty;
@@ -308,7 +309,7 @@ namespace Client.Core.Chat
         /// <summary>Texts that depend on the language (after a language change).</summary>
         public void Relocalize(ChatMessage? message)
         {
-            if (IsDaySeparator) DayText = ChatFormat.Day(SentAtUtc);
+            if (IsDaySeparator) DayText = ChatFormat.Day(OrderUtc);
             if (message is not null) Update(message);
             Raise(nameof(DayText));
         }
@@ -323,10 +324,10 @@ namespace Client.Core.Chat
             DateTime? day = null;
             foreach (ChatMessage message in messages.Where(message => message.IsVisible))
             {
-                DateTime localDay = ChatFormat.Local(message.SentAtUtc).Date;
+                DateTime localDay = ChatFormat.Local(message.OrderUtc).Date;
                 if (day != localDay)
                 {
-                    result.Add(ChatBubble.DaySeparator(message.SentAtUtc));
+                    result.Add(ChatBubble.DaySeparator(message.OrderUtc));
                     day = localDay;
                 }
                 result.Add(ChatBubble.For(message));
@@ -334,8 +335,8 @@ namespace Client.Core.Chat
             return result;
         }
 
-        /// <summary>Whether a message sent at <paramref name="utc"/> needs a new separator after <paramref name="previous"/>.</summary>
+        /// <summary>Whether a message placed at <paramref name="utc"/> (its OrderUtc) needs a new separator after <paramref name="previous"/>.</summary>
         public static bool NeedsSeparator(ChatBubble? previous, DateTime utc) =>
-            previous is null || ChatFormat.Local(previous.SentAtUtc).Date != ChatFormat.Local(utc).Date;
+            previous is null || ChatFormat.Local(previous.OrderUtc).Date != ChatFormat.Local(utc).Date;
     }
 }

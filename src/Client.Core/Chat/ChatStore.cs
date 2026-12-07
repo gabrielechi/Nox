@@ -694,10 +694,11 @@ namespace Client.Core.Chat
             }
         }
 
+        /// <summary>Inserts by <see cref="ChatMessage.OrderUtc"/> (this device's clock); equal times keep the arrival order.</summary>
         private static void InsertOrdered(List<ChatMessage> messages, ChatMessage message)
         {
             int index = messages.Count;
-            while (index > 0 && messages[index - 1].SentAtUtc > message.SentAtUtc)
+            while (index > 0 && messages[index - 1].OrderUtc > message.OrderUtc)
                 index--;
             messages.Insert(index, message);
         }

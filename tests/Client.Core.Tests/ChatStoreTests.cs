@@ -231,6 +231,61 @@ public sealed class ChatStoreTests : IDisposable
     }
 
     [Fact]
+    public void ReplyStaysBelowAMessageFromADeviceWithTheClockAhead()
+    {
+        // Bob's clock is 3 minutes ahead: his message says it was sent "in the future". The reply written a few
+        // seconds after its arrival must stay below it, also after reopening the archive.
+        string path = PathFor("ahead");
+        DateTime arrived = DateTime.UtcNow.AddSeconds(-10);
+        ChatMessage incoming = Text("bob", "domanda", arrived.AddMinutes(3));
+        incoming.ReceivedAtUtc = arrived;
+        ChatMessage reply = Text("bob", "risposta", arrived.AddSeconds(5), ChatDirection.Outgoing);
+        using (var store = ChatStore.Open(path, _key))
+        {
+            store.EnsureConversation("bob");
+            store.AddMessage(incoming);
+            store.AddMessage(reply);
+            Assert.Equal(["domanda", "risposta"], store.Find("bob")!.Messages.Select(m => m.Text));
+        }
+
+        using (var store = ChatStore.Open(path, _key))
+        {
+            ChatConversation bob = store.Find("bob")!;
+            Assert.Equal(["domanda", "risposta"], bob.Messages.Select(m => m.Text));
+            Assert.Equal(reply.SentAtUtc, bob.LastActivityUtc);
+            // The time shown is never later than the arrival on this device.
+            Assert.Equal(arrived, bob.Messages[0].ShownAtUtc);
+            Assert.Equal(reply.SentAtUtc, bob.Messages[1].ShownAtUtc);
+        }
+    }
+
+    [Fact]
+    public void AnswerFromADeviceWithTheClockBehindStaysBelowTheQuestion()
+    {
+        // Bob's clock is 2 minutes behind: his answer says it was sent before the question it answers.
+        string path = PathFor("behind");
+        DateTime asked = DateTime.UtcNow.AddSeconds(-30);
+        ChatMessage question = Text("bob", "domanda", asked, ChatDirection.Outgoing);
+        ChatMessage answer = Text("bob", "risposta", asked.AddMinutes(-2).AddSeconds(20));
+        answer.ReceivedAtUtc = asked.AddSeconds(20);
+        using (var store = ChatStore.Open(path, _key))
+        {
+            store.EnsureConversation("bob");
+            store.AddMessage(question);
+            store.AddMessage(answer);
+        }
+
+        using (var store = ChatStore.Open(path, _key))
+        {
+            ChatConversation bob = store.Find("bob")!;
+            Assert.Equal(["domanda", "risposta"], bob.Messages.Select(m => m.Text));
+            // The bubbles follow the same order.
+            List<ChatBubble> bubbles = ChatTimeline.Build(bob.Messages);
+            Assert.Equal([question.LocalId, answer.LocalId], bubbles.Where(b => b.IsMessage).Select(b => b.LocalId));
+        }
+    }
+
+    [Fact]
     public void DefaultPathUsesServerAndUsername()
     {
         string path = ChatStore.DefaultPath("http://localhost:5000", "Alice", _directory);

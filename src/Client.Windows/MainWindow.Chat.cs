@@ -332,14 +332,15 @@ public partial class MainWindow
 
         bool atEnd = IsScrolledToEnd();
         ChatBubble? previous = _bubbles.LastOrDefault();
-        // A message of an earlier time (clock of the other device) is placed by rebuilding the list.
-        if (previous is not null && message.SentAtUtc < previous.SentAtUtc)
+        // Rare: a message stored before the last bubble (e.g. received while this device was sending) is placed by
+        // rebuilding the list. The order uses only this device's clock, never the sender's.
+        if (previous is not null && message.OrderUtc < previous.OrderUtc)
         {
             OpenConversation(conversation.Username);
             return;
         }
-        if (ChatTimeline.NeedsSeparator(previous, message.SentAtUtc))
-            _bubbles.Add(ChatBubble.DaySeparator(message.SentAtUtc));
+        if (ChatTimeline.NeedsSeparator(previous, message.OrderUtc))
+            _bubbles.Add(ChatBubble.DaySeparator(message.OrderUtc));
         _bubbles.Add(ChatBubble.For(message));
         ChatEmptyState.Visibility = Visibility.Collapsed;
         UpdateTransferTimer();

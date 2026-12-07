@@ -62,9 +62,28 @@ namespace Client.Core.Chat
         public ChatMessageKind Kind { get; set; }
         public string? Text { get; set; }
         public ChatAttachment? Attachment { get; set; }
+        /// <summary>
+        /// Time of sending. For incoming messages it comes from the clock of the sender's device, which may be
+        /// minutes ahead of or behind this one: it is shown (see <see cref="ShownAtUtc"/>) but never used for ordering.
+        /// </summary>
         public DateTime SentAtUtc { get; set; }
+        /// <summary>When this device received the message (incoming only), by this device's clock.</summary>
         public DateTime? ReceivedAtUtc { get; set; }
         public ChatMessageStatus Status { get; set; }
+
+        /// <summary>
+        /// Position in the conversation: when the message appeared on this device, always by this device's clock
+        /// (creation for outgoing messages, arrival for incoming ones). Ordering by the sender's clock would put a reply
+        /// above the message it answers whenever the other device's clock is ahead.
+        /// </summary>
+        [JsonIgnore]
+        public DateTime OrderUtc => Direction == ChatDirection.Incoming && ReceivedAtUtc is DateTime received ? received : SentAtUtc;
+
+        /// <summary>Time shown in the bubble: the sending time, but never later than the arrival on this device.</summary>
+        [JsonIgnore]
+        public DateTime ShownAtUtc => Direction == ChatDirection.Incoming && ReceivedAtUtc is DateTime received && SentAtUtc > received
+            ? received
+            : SentAtUtc;
         /// <summary>Key of a localized text explaining a failure or a notice.</summary>
         public string? NoticeKey { get; set; }
         public string? NoticeArgument { get; set; }
@@ -127,7 +146,7 @@ namespace Client.Core.Chat
         public ChatMessage? LastVisibleMessage => Messages.LastOrDefault(message => message.IsVisible);
 
         [JsonIgnore]
-        public DateTime LastActivityUtc => LastVisibleMessage?.SentAtUtc ?? CreatedAtUtc;
+        public DateTime LastActivityUtc => LastVisibleMessage?.OrderUtc ?? CreatedAtUtc;
 
         /// <summary>Incoming messages after the read marker.</summary>
         [JsonIgnore]
