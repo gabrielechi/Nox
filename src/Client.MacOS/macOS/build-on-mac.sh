@@ -28,4 +28,5 @@ ZIP="NOX-macOS-arm64.zip"
 cp "$ROOT/install-nox.sh" "$OUT/install-nox.sh"
 echo "Pronto: $APP"
 echo "Da allegare alla release GitHub (versione $VERSION): $ZIP, $ZIP.sha256, install-nox.sh in $OUT"
-open "$OUT"
+# Show the folder only on a Mac in use (GitHub Actions sets CI=true).
+[ -n "${CI:-}" ] || open "$OUT"

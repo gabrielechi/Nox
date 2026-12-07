@@ -266,17 +266,27 @@ dotnet test Nox.slnx -c Release
 | `src/Client.Windows` | Windows client (WPF) |
 | `src/Client.MacOS` | macOS client (Avalonia) and its packaging scripts |
 | `tests/` | Unit and integration tests |
+| `installer/` | Windows installer (Inno Setup) |
 | `install.ps1`, `install-nox.sh` | Install scripts for Windows and macOS |
 
 ### Packaging
 
 | Package | Command (from the repository root) |
 | :--- | :--- |
+| Windows installer (needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6 or later) | `pwsh installer/build-installer.ps1` |
 | Server for Windows and Linux | `pwsh src/Server/publish-server.ps1` |
 | macOS app, built on Windows | `pwsh src/Client.MacOS/macOS/publish-from-windows.ps1` |
 | macOS app, built and signed ad hoc on a Mac | `bash src/Client.MacOS/macOS/build-on-mac.sh` |
 
-The packages are written to `publish/`.
+The packages are written to `publish/` (the Windows installer to `installer/Output/`).
+
+### Releases
+
+Client releases are built by GitHub Actions ([`release.yml`](.github/workflows/release.yml)). To publish a new
+version, set the same `<Version>` in `src/Client.Windows` and `src/Client.MacOS` and push it to `main`: the
+workflow runs the tests, builds the Windows installer and the macOS app (signed ad hoc on a macOS runner) and
+publishes them as release `v.<version>`. Pushes that keep the version of an existing release publish nothing.
+The server has its own version (`src/Server`) and its packages are published separately.
 
 ## Contributing and security
 

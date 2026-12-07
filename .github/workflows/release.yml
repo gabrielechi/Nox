@@ -1,0 +1,193 @@
+name: Release
+
+# Publishes a release of the clients when their version changes: push to main a commit that sets the same new
+# <Version> in src/Client.Windows and src/Client.MacOS. When the tag v.<version> already exists (every other push)
+# the workflow stops after the first job. The release contains the Windows installer and the macOS app with its
+# SHA-256 checksum and install script. The server has its own version and is released separately.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Check version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version and look for its tag
+        id: version
+        shell: bash
+        run: |
+          read_version() { sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$1" | head -1 | tr -d '\r'; }
+          windows=$(read_version src/Client.Windows/Client.Windows.csproj)
+          macos=$(read_version src/Client.MacOS/Client.MacOS.csproj)
+          if [ "$windows" != "$macos" ]; then
+            echo "::error::The clients have different versions: Windows $windows, macOS $macos."
+            exit 1
+          fi
+          if ! [[ "$windows" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]]; then
+            echo "::error::Invalid version: '$windows'."
+            exit 1
+          fi
+          echo "version=$windows" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v.$windows" > /dev/null; then
+            echo "Tag v.$windows already exists: nothing to release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "New version $windows: building release v.$windows."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    name: Build and test
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore Nox.slnx
+
+      - name: Build
+        run: dotnet build Nox.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test Nox.slnx --configuration Release --no-build
+
+  windows:
+    name: Windows installer
+    needs: [version, test]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $installed = (Get-Command ISCC.exe -ErrorAction SilentlyContinue) -or
+              (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -or (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe")
+          if (-not $installed) { choco install innosetup --no-progress -y }
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./installer/build-installer.ps1
+
+      - name: Check the installer
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          $setup = "installer/Output/NOX-Setup-$env:VERSION.exe"
+          if (-not (Test-Path $setup)) { throw "Missing ${setup}: the version of NOX.exe differs from the project version." }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: installer/Output/NOX-Setup-*.exe
+          if-no-files-found: error
+
+  macos:
+    name: macOS app
+    needs: [version, test]
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build NOX.app (signed ad hoc)
+        run: bash src/Client.MacOS/macOS/build-on-mac.sh
+
+      - name: Check the app
+        working-directory: publish/NOX-macOS-arm64
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          shasum -a 256 -c NOX-macOS-arm64.zip.sha256
+          shown=$(plutil -extract CFBundleShortVersionString raw NOX.app/Contents/Info.plist)
+          if [ "$shown" != "$VERSION" ]; then
+            echo "::error::NOX.app has version $shown instead of $VERSION."
+            exit 1
+          fi
+          codesign --verify --deep NOX.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            publish/NOX-macOS-arm64/NOX-macOS-arm64.zip
+            publish/NOX-macOS-arm64/NOX-macOS-arm64.zip.sha256
+            publish/NOX-macOS-arm64/install-nox.sh
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [version, windows, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Write the release notes
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v.*' HEAD 2>/dev/null || true)
+          {
+            echo "## Changes"
+            echo
+            if [ -n "$previous" ]; then
+              git log "$previous..HEAD" --no-merges --format='- %s'
+            else
+              git log -20 --no-merges --format='- %s'
+            fi
+          } > notes.md
+          cat notes.md
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mapfile -t files < <(find artifacts -type f | sort)
+          printf '%s\n' "${files[@]}"
+          if [ "${#files[@]}" -ne 4 ]; then
+            echo "::error::Expected 4 files (Windows installer, macOS zip, its checksum, install script)."
+            exit 1
+          fi
+          gh release create "v.$VERSION" "${files[@]}" --target "$GITHUB_SHA" --title "v.$VERSION" --notes-file notes.md
