@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Client.MacOS</RootNamespace>
     <AssemblyName>NOX</AssemblyName>
-    <Version>5.1</Version>
+    <Version>5.2</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>NOX</Product>
     <ApplicationIcon>..\Client.Windows\Assets\NoxWindows.ico</ApplicationIcon>
