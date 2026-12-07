@@ -1,0 +1,45 @@
+name: Deploy server
+
+# Deploys the server in src/Server from main to the Azure web app that hosts the public NOX server. It runs only on
+# request (Actions > Deploy server > Run workflow), so pushes never update the production server by themselves.
+# Requires the repository secret AZURE_WEBAPP_PUBLISH_PROFILE, the publish profile downloaded from the web app.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+env:
+  AZURE_WEBAPP_NAME: noxft
+  PACKAGE_PATH: publish/azure-server
+
+jobs:
+  deploy:
+    name: Test and deploy to Azure
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test the server
+        run: dotnet test tests/Server.Tests/Server.Tests.csproj --configuration Release
+
+      - name: Publish
+        run: dotnet publish src/Server/Server.csproj --configuration Release --output "$PACKAGE_PATH"
+
+      - name: Deploy to Azure
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ${{ env.PACKAGE_PATH }}
