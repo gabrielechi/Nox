@@ -30,6 +30,7 @@ public partial class MainWindow
             _loadingSettings = false;
         }
 
+        UpdateSavedPasswordCard();
         ChatStore? store = _chatSession?.Store;
         bool available = store is not null;
         OpenChatFolderButton.IsEnabled = ExportChatButton.IsEnabled = ImportChatButton.IsEnabled = available;

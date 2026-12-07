@@ -80,6 +80,7 @@ namespace Client.Windows
             InitializeUpdateCheck();
             InitializeAccountMenu();
             InitializeChatUi();
+            InitializeSavedPassword();
         }
 
         private void MainWindow_SourceInitialized(object? sender, EventArgs e)
@@ -359,6 +360,7 @@ namespace Client.Windows
                 ShowDashboardWindow();
                 ShowHome();
                 StartChat(password);
+                _ = UpdateSavedPasswordAsync(serverUrl, username, password, RememberPasswordCheckBox.IsChecked == true);
             }
             catch (Exception ex)
             {
@@ -409,6 +411,7 @@ namespace Client.Windows
                 exists == false ? Visibility.Visible : Visibility.Collapsed;
             PasswordBox.IsEnabled = exists.HasValue;
             ConfirmPasswordBox.IsEnabled = exists == false;
+            RememberPasswordCheckBox.Visibility = exists == true && _savedPasswordAvailable ? Visibility.Visible : Visibility.Collapsed;
             SignInButton.Visibility = exists == false ? Visibility.Collapsed : Visibility.Visible;
             CreateAccountButton.Visibility = exists == false ? Visibility.Visible : Visibility.Collapsed;
             CreateAccountButton.IsDefault = exists == false;
@@ -1442,6 +1445,8 @@ namespace Client.Windows
             if (!confirmed)
                 return;
 
+            // Signing out on purpose also forgets the saved password (an expired session does not).
+            _ = ForgetSavedPasswordAsync();
             Logout();
         }
 

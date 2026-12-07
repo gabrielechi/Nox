@@ -221,6 +221,14 @@
                                   Visibility="Collapsed"
                                   Checked="ShowPassword_Changed"
                                   Unchecked="ShowPassword_Changed" />
+                        <!-- Sign-in only, and only with Windows Hello backed by a TPM 2.0. -->
+                        <CheckBox x:Name="RememberPasswordCheckBox"
+                                  Content="{DynamicResource NoxText.RememberPasswordWindowsHello}"
+                                  Margin="0,0,0,12"
+                                  HorizontalAlignment="Left"
+                                  FontSize="14"
+                                  Foreground="{StaticResource TextMutedBrush}"
+                                  Visibility="Collapsed" />
                         <TextBlock x:Name="RegistrationPasswordHint" Visibility="Collapsed" Height="74" TextWrapping="Wrap"
                                    FontSize="12" LineHeight="18" LineStackingStrategy="BlockLineHeight" Margin="0,0,0,8"
                                    AutomationProperties.LiveSetting="Polite"/>
@@ -611,6 +619,28 @@
                         <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{StaticResource NoxPageMaxWidth}"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="{DynamicResource NoxText.Settings}" Style="{StaticResource NoxTitleText}" Margin="0,0,0,24"/>
+
+                            <!-- Saved password (Windows Hello), shown only when this account has one -->
+                            <Border x:Name="SavedPasswordCard" Style="{StaticResource NoxSideCardStyle}" Margin="0,0,0,16" Visibility="Collapsed">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <Viewbox Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center">
+                                            <Path Style="{StaticResource NoxIconPath}" Data="{StaticResource NoxIconLock}" Stroke="{StaticResource NoxAccentBrush}"/>
+                                        </Viewbox>
+                                        <TextBlock Text="{DynamicResource NoxText.SavedPasswordTitle}" Style="{StaticResource NoxSectionTitleText}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{DynamicResource NoxText.SavedPasswordWindowsHello}" TextWrapping="Wrap" Foreground="{StaticResource NoxTextMutedBrush}" Margin="0,0,0,14"/>
+                                    <Button x:Name="ForgetPasswordButton" Padding="14,0" MinHeight="40" HorizontalAlignment="Left" Click="ForgetPasswordButton_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                                                <Path Style="{StaticResource NoxIconPath}" Data="{StaticResource NoxIconTrash}"
+                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            </Viewbox>
+                                            <TextBlock Text="{DynamicResource NoxText.ForgetPassword}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
 
                             <!-- Chat archive -->
                             <Border Style="{StaticResource NoxSideCardStyle}" Margin="0,0,0,16">

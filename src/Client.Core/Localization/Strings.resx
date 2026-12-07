@@ -347,4 +347,10 @@ Fingerprint pubblicata dal server:
   <data name="ChatSenderMustUpdateNox" xml:space="preserve"><value>{0} ti ha scritto con una versione di NOX senza firme post-quantistiche: il messaggio è stato scartato. Deve aggiornare a NOX 5.0 per scriverti.</value></data>
   <data name="ChatReverifyPostQuantum" xml:space="preserve"><value>NOX 5.0 aggiunge firme post-quantistiche (ML-DSA) e un nuovo fingerprint: confronta di nuovo il fingerprint di {0} per continuare la chat.</value></data>
   <data name="ChatReverifyBanner" xml:space="preserve"><value>NOX 5.0 usa un nuovo fingerprint post-quantistico: verificalo di nuovo con {0} per poter rispondere.</value></data>
+  <data name="RememberPasswordWindowsHello" xml:space="preserve"><value>Ricorda la password con Windows Hello</value></data>
+  <data name="RememberPasswordKeychain" xml:space="preserve"><value>Ricorda la password nel Portachiavi</value></data>
+  <data name="SavedPasswordTitle" xml:space="preserve"><value>Password salvata</value></data>
+  <data name="SavedPasswordWindowsHello" xml:space="preserve"><value>La password di questo account è salvata su questo computer, protetta da Windows Hello con il chip TPM: all'avvio NOX la inserisce dopo il tuo PIN, impronta o volto.</value></data>
+  <data name="SavedPasswordKeychain" xml:space="preserve"><value>La password di questo account è salvata nel Portachiavi di questo Mac: all'avvio NOX la inserisce da solo.</value></data>
+  <data name="ForgetPassword" xml:space="preserve"><value>Dimentica la password</value></data>
 </root>

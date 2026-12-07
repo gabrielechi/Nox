@@ -147,6 +147,7 @@ namespace Client.MacOS
                 ShowDashboardWindow();
                 SelectPage(0);
                 StartChat(password);
+                _ = UpdateSavedPasswordAsync(serverUrl, username, password, RememberPasswordCheckBox.IsChecked == true);
             }
             catch (Exception ex)
             {
@@ -195,6 +196,7 @@ namespace Client.MacOS
             ConfirmPasswordLabelTextBlock.IsVisible = ConfirmPasswordBox.IsVisible = exists == false;
             PasswordBox.IsEnabled = exists.HasValue;
             ConfirmPasswordBox.IsEnabled = exists == false;
+            RememberPasswordCheckBox.IsVisible = exists == true && _savedPasswordAvailable;
             SignInButton.IsVisible = exists != false;
             CreateAccountButton.IsVisible = exists == false;
             CreateAccountButton.IsDefault = exists == false;
@@ -717,6 +719,8 @@ namespace Client.MacOS
             if (!confirmed)
                 return;
 
+            // Signing out on purpose also forgets the saved password (an expired session does not).
+            _ = ForgetSavedPasswordAsync();
             Logout();
         }
 

@@ -137,6 +137,9 @@
 
                         <CheckBox x:Name="ShowPasswordCheckBox" Content="{DynamicResource NoxText.ShowPassword}" Margin="0,0,0,12"
                                   HorizontalAlignment="Left" IsVisible="False"/>
+                        <!-- Sign-in only. -->
+                        <CheckBox x:Name="RememberPasswordCheckBox" Content="{DynamicResource NoxText.RememberPasswordKeychain}" Margin="0,0,0,12"
+                                  HorizontalAlignment="Left" IsVisible="False"/>
                         <TextBlock x:Name="RegistrationPasswordHint" IsVisible="False" MinHeight="40" TextWrapping="Wrap"
                                    FontSize="12" LineHeight="18" Margin="0,0,0,8"/>
 
@@ -439,6 +442,25 @@
                     <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="720"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel>
                         <TextBlock Classes="title" Text="{DynamicResource NoxText.Settings}" Margin="0,0,0,24"/>
+
+                        <!-- Saved password (Keychain), shown only when this account has one -->
+                        <Border x:Name="SavedPasswordCard" Classes="card" Padding="22" Margin="0,0,0,16" IsVisible="False">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <Viewbox Width="20" Height="20" Margin="0,0,12,0">
+                                        <Path Classes="icon" Data="{StaticResource NoxIconLock}" Stroke="{StaticResource NoxAccentBrush}"/>
+                                    </Viewbox>
+                                    <TextBlock Classes="section" Text="{DynamicResource NoxText.SavedPasswordTitle}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock Classes="muted" Text="{DynamicResource NoxText.SavedPasswordKeychain}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                                <Button x:Name="ForgetPasswordButton" MinHeight="40" HorizontalAlignment="Left" Click="ForgetPasswordButton_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Viewbox Width="16" Height="16"><Path Classes="icon" Data="{StaticResource NoxIconTrash}"/></Viewbox>
+                                        <TextBlock Text="{DynamicResource NoxText.ForgetPassword}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
 
                         <Border Classes="card" Padding="22" Margin="0,0,0,16">
                             <StackPanel>

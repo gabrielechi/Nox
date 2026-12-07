@@ -74,6 +74,7 @@ namespace Client.MacOS
             InitializeAccountMenu();
             InitializeUpdateCheck();
             InitializeChatUi();
+            InitializeSavedPassword();
             ShowAuthWindow();
             // The screen is known only once the window is open: apply its height limit again.
             Opened += (_, _) => { if (AuthScreen.IsVisible) ShowAuthWindow(); };

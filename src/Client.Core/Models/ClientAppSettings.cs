@@ -17,5 +17,10 @@ namespace Client.Core.Models
         public bool KeepRunningInBackground { get; set; } = true;
         /// <summary>The "NOX is still running" notice is shown only the first time the window is closed.</summary>
         public bool BackgroundNoticeShown { get; set; }
+
+        // Account whose password is kept in the system's protected storage (Windows Hello or the Keychain), if any.
+        // Only the server and the username are here: the password never is.
+        public string SavedLoginServerUrl { get; set; } = string.Empty;
+        public string SavedLoginUsername { get; set; } = string.Empty;
     }
 }
