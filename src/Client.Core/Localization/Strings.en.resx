@@ -267,6 +267,11 @@ Fingerprint published by the server:
   <data name="ChatArchiveFilter" xml:space="preserve"><value>NOX chat archive (*.noxchat)</value></data>
   <data name="ChatArchiveStats" xml:space="preserve"><value>{0} · {1} conversations · {2} messages</value></data>
   <data name="ChatArchiveUnavailable" xml:space="preserve"><value>The chat is not available: {0}</value></data>
+  <data name="ChatArchiveBlockedTitle" xml:space="preserve"><value>The chat archive cannot be opened</value></data>
+  <data name="ChatArchiveBlockedText" xml:space="preserve"><value>This computer has a chat archive of this account that cannot be opened with its current keys, for example because the server was reset and the account was created again. You can set it aside and start a new, empty archive: the old file stays in the same folder.</value></data>
+  <data name="ChatArchiveStartOver" xml:space="preserve"><value>Start a new archive</value></data>
+  <data name="ChatArchiveSetAside" xml:space="preserve"><value>New archive created. The old one was moved to {0}</value></data>
+  <data name="ChatArchiveSetAsideFailed" xml:space="preserve"><value>The old archive could not be moved: {0}</value></data>
   <data name="ChatAttach" xml:space="preserve"><value>Attach files</value></data>
   <data name="ChatCharacterCounter" xml:space="preserve"><value>{0} / {1} characters</value></data>
   <data name="ChatClear" xml:space="preserve"><value>Clear chat</value></data>

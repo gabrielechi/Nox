@@ -39,6 +39,10 @@ public partial class MainWindow
     private bool _composerStatusIsLength;
     private ChatUnavailableReason? _chatUnavailable;
     private readonly HashSet<string> _outdatedRecipients = new(StringComparer.OrdinalIgnoreCase);
+    // Local archive that does not open with this account's keys, and the password to start the chat again once the
+    // user sets it aside. Both are null while the chat works.
+    private string? _blockedChatArchive;
+    private string? _chatRetryPassword;
     private static readonly IBrush ErrorBrush = new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71));
 
     private void InitializeChatUi()
@@ -79,8 +83,21 @@ public partial class MainWindow
             _chatSession = null;
             ChatSidebar.IsEnabled = false;
             ConversationListEmpty.Text = Texts.T("ChatArchiveUnavailable", ex.Message);
+            if (ex is ChatStoreKeyException or ChatStoreFormatException)
+            {
+                // Typically the server's database was reset and the account created again: the archive on this
+                // computer belongs to the old account. The user can set it aside and start a new one.
+                _blockedChatArchive = ChatSession.ArchivePath(_vaultSession, ChatBaseDirectoryOverride);
+                _chatRetryPassword = password;
+            }
+            ShowChatArchiveBlocked();
+            UpdateSettingsPage();
             return;
         }
+
+        _blockedChatArchive = null;
+        _chatRetryPassword = null;
+        ShowChatArchiveBlocked();
 
         ChatSidebar.IsEnabled = true;
         ConversationListEmpty.Bind(TextBlock.TextProperty, ConversationListEmpty.GetResourceObservable("NoxText.ChatNoConversations"));
@@ -115,6 +132,9 @@ public partial class MainWindow
         _chatSession = null;
         _openConversation = null;
         _chatUnavailable = null;
+        _blockedChatArchive = null;
+        _chatRetryPassword = null;
+        ShowChatArchiveBlocked();
         _outdatedRecipients.Clear();
         _chatProgressTimer.Stop();
         _bubbles.Clear();
@@ -125,6 +145,37 @@ public partial class MainWindow
             await session.DisposeAsync();
         _vaultSession?.Dispose();
         _vaultSession = null;
+    }
+
+    /// <summary>Home shows the welcome, or the "archive cannot be opened" panel with its button.</summary>
+    private void ShowChatArchiveBlocked()
+    {
+        bool blocked = _blockedChatArchive is not null;
+        HomePanel.IsVisible = !blocked;
+        HomeArchiveBlockedPanel.IsVisible = StartNewChatArchiveButton.IsVisible = blocked;
+        HomeArchiveStatus.Text = string.Empty;
+    }
+
+    /// <summary>Moves the archive that does not open next to it (nothing is deleted) and starts the chat with a new one.</summary>
+    private void StartNewChatArchive_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_vaultSession is null || _blockedChatArchive is null || _chatRetryPassword is null) return;
+        string oldArchive;
+        try
+        {
+            oldArchive = ChatStore.SetAside(_blockedChatArchive);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            string error = Texts.T("ChatArchiveSetAsideFailed", ex.Message);
+            HomeArchiveStatus.Text = error;
+            SetArchiveStatus(error, error: true);
+            return;
+        }
+
+        StartChat(_chatRetryPassword);
+        if (_chatSession is not null)
+            SetArchiveStatus(Texts.T("ChatArchiveSetAside", oldArchive), error: false);
     }
 
     private void OnSignInExpired()

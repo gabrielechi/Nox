@@ -33,8 +33,10 @@ public partial class MainWindow
         OpenChatFolderButton.IsEnabled = ExportChatButton.IsEnabled = ImportChatButton.IsEnabled = store is not null;
         if (store is null)
         {
-            ChatArchivePathBox.Text = string.Empty;
-            ChatArchiveStats.Text = string.Empty;
+            // An archive that does not open can still be shown in its folder and set aside from here.
+            OpenChatFolderButton.IsEnabled = _blockedChatArchive is not null;
+            ChatArchivePathBox.Text = _blockedChatArchive ?? string.Empty;
+            ChatArchiveStats.Text = _blockedChatArchive is null ? string.Empty : Texts.T("ChatArchiveBlockedTitle");
             return;
         }
         ChatArchivePathBox.Text = store.FilePath;
@@ -56,7 +58,8 @@ public partial class MainWindow
 
     private void OpenChatFolderButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (_chatSession is not null) ShowInFinder(_chatSession.Store.FilePath);
+        string? path = _chatSession?.Store.FilePath ?? _blockedChatArchive;
+        if (path is not null) ShowInFinder(path);
     }
 
     private async void ExportChatButton_Click(object? sender, RoutedEventArgs e)

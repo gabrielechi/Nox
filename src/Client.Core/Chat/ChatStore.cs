@@ -93,6 +93,24 @@ namespace Client.Core.Chat
         public static byte[] DeriveStoreKey(byte[] payloadKey) =>
             new HkdfService().DeriveKey(payloadKey, StoreKeyInfo, 32);
 
+        /// <summary>
+        /// Moves an archive that cannot be opened (another key, for example because the account was created again
+        /// after the server's database was reset, or a damaged file) to <c>&lt;name&gt;.old-&lt;UTC time&gt;.noxchat</c>
+        /// in the same folder, so that <see cref="Open"/> creates a new, empty archive. Nothing is deleted.
+        /// Returns the new path of the old file.
+        /// </summary>
+        public static string SetAside(string path, DateTime? nowUtc = null)
+        {
+            string directory = Path.GetDirectoryName(path) ?? ".";
+            string name = Path.GetFileNameWithoutExtension(path);
+            string stamp = (nowUtc ?? DateTime.UtcNow).ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            string target = Path.Combine(directory, $"{name}.old-{stamp}{FileExtension}");
+            for (int copy = 2; File.Exists(target); copy++)
+                target = Path.Combine(directory, $"{name}.old-{stamp}-{copy}{FileExtension}");
+            File.Move(path, target);
+            return target;
+        }
+
         /// <summary>Opens (or creates) the archive. Throws <see cref="ChatStoreKeyException"/> with another key.</summary>
         public static ChatStore Open(string path, byte[] storeKey)
         {

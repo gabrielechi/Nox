@@ -131,6 +131,34 @@ public sealed class ChatStoreTests : IDisposable
     }
 
     [Fact]
+    public void ArchiveOfAnotherKeyIsSetAsideAndANewOneStarts()
+    {
+        string path = PathFor("alice");
+        using (var store = ChatStore.Open(path, _key))
+            store.AddMessage(Text("bob", "old history"));
+        byte[] oldBytes = File.ReadAllBytes(path);
+        byte[] newKey = ChatStore.DeriveStoreKey(RandomNumberGenerator.GetBytes(32));
+        Assert.Throws<ChatStoreKeyException>(() => ChatStore.Open(path, newKey));
+
+        var now = new DateTime(2026, 12, 7, 15, 30, 0, DateTimeKind.Utc);
+        string old = ChatStore.SetAside(path, now);
+        Assert.Equal(PathFor("alice.old-20261207-153000"), old);
+        Assert.False(File.Exists(path));
+        Assert.Equal(oldBytes, File.ReadAllBytes(old));
+
+        using (var store = ChatStore.Open(path, newKey))
+            Assert.Empty(store.Conversations);
+        using (var store = ChatStore.Open(old, _key))
+            Assert.Equal("old history", Assert.Single(store.Find("bob")!.Messages).Text);
+
+        // A second reset in the same second does not overwrite the first old archive.
+        File.Delete(path);
+        File.Copy(old, path);
+        Assert.Equal(PathFor("alice.old-20261207-153000-2"), ChatStore.SetAside(path, now));
+        Assert.True(File.Exists(old));
+    }
+
+    [Fact]
     public void NotAnArchiveIsRejected()
     {
         string path = PathFor("bad");

@@ -62,6 +62,10 @@ namespace Client.Core.Chat
             });
         }
 
+        /// <summary>Path of the local chat archive of the signed-in account.</summary>
+        public static string ArchivePath(VaultSession vault, string? baseDirectory = null) =>
+            ChatStore.DefaultPath(vault.Session.ServerUrl, vault.Session.Username, baseDirectory);
+
         /// <summary>
         /// Opens the archive of this account (creating it on first use) and starts the session. The store key is
         /// derived from the Argon2 vault key kept by <paramref name="vault"/>.
@@ -74,7 +78,7 @@ namespace Client.Core.Chat
             ChatStore store;
             try
             {
-                store = ChatStore.Open(ChatStore.DefaultPath(vault.Session.ServerUrl, vault.Session.Username, baseDirectory), storeKey);
+                store = ChatStore.Open(ArchivePath(vault, baseDirectory), storeKey);
             }
             finally
             {

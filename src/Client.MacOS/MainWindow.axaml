@@ -336,7 +336,7 @@
 
                 <!-- ===== HOME: no conversation open ===== -->
                 <Grid x:Name="HomePage">
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440" Margin="0,0,0,40">
+                    <StackPanel x:Name="HomePanel" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440" Margin="0,0,0,40">
                         <Border Width="76" Height="76" CornerRadius="38" Background="{StaticResource NoxAccentSubtleBrush}" HorizontalAlignment="Center">
                             <Viewbox Width="34" Height="34"><Path Classes="icon" Data="{StaticResource NoxIconChat}" Stroke="{StaticResource NoxAccentBrush}"/></Viewbox>
                         </Border>
@@ -344,6 +344,18 @@
                         <TextBlock Classes="muted" Text="{DynamicResource NoxText.ChatWelcomeText}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="21"/>
                         <Button x:Name="HomeNewChatButton" Classes="primary" HorizontalAlignment="Center" Margin="0,22,0,0" Padding="22,0" MinWidth="180"
                                 Click="NewChatButton_Click" Content="{DynamicResource NoxText.ChatNew}"/>
+                    </StackPanel>
+                    <!-- Shown instead of the welcome when the local chat archive cannot be opened with this account's keys. -->
+                    <StackPanel x:Name="HomeArchiveBlockedPanel" IsVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440" Margin="0,0,0,40">
+                        <Border Width="76" Height="76" CornerRadius="38" Background="{StaticResource NoxAccentSubtleBrush}" HorizontalAlignment="Center">
+                            <Viewbox Width="34" Height="34"><Path Classes="icon" Data="{StaticResource NoxIconAlert}" Stroke="{StaticResource NoxDangerBrush}"/></Viewbox>
+                        </Border>
+                        <TextBlock Text="{DynamicResource NoxText.ChatArchiveBlockedTitle}" FontSize="22" FontWeight="SemiBold" Margin="0,20,0,8"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock Classes="muted" Text="{DynamicResource NoxText.ChatArchiveBlockedText}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="21"/>
+                        <Button x:Name="HomeNewArchiveButton" Classes="primary" HorizontalAlignment="Center" Margin="0,22,0,0" Padding="22,0" MinWidth="180"
+                                Click="StartNewChatArchive_Click" Content="{DynamicResource NoxText.ChatArchiveStartOver}"/>
+                        <TextBlock x:Name="HomeArchiveStatus" TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" FontSize="13" Foreground="#F87171"/>
                     </StackPanel>
                 </Grid>
 
@@ -457,6 +469,12 @@
                                         <StackPanel Orientation="Horizontal">
                                             <Viewbox Width="16" Height="16"><Path Classes="icon" Data="{StaticResource NoxIconDownload}"/></Viewbox>
                                             <TextBlock Text="{DynamicResource NoxText.ChatImport}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="StartNewChatArchiveButton" IsVisible="False" Margin="0,0,8,8" MinHeight="40" Click="StartNewChatArchive_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Viewbox Width="16" Height="16"><Path Classes="icon" Data="{StaticResource NoxIconPlus}"/></Viewbox>
+                                            <TextBlock Text="{DynamicResource NoxText.ChatArchiveStartOver}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                 </WrapPanel>
