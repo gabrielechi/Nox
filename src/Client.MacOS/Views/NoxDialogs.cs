@@ -102,7 +102,7 @@ internal static class NoxDialogs
         var dialog = CreateWindow(windowTitle, 400);
         var root = new StackPanel { Margin = new Thickness(20) };
 
-        root.Children.Add(Text(heading, 21, isWarning ? Brushes.IndianRed : Brush("NoxAccentBrush"), FontWeight.SemiBold));
+        root.Children.Add(Text(heading, 21, isWarning ? Brush("NoxErrorTextBrush") : Brush("NoxAccentInkBrush"), FontWeight.SemiBold));
         var warning = Text(message);
         warning.Margin = new Thickness(0, 8, 0, 12);
         root.Children.Add(warning);
@@ -139,7 +139,7 @@ internal static class NoxDialogs
             FontFamily = Mono,
             FontSize = 20,
         };
-        var verificationError = Text(Texts.T("TheCharactersDoNotMatchCheck"), 15, Brushes.IndianRed);
+        var verificationError = Text(Texts.T("TheCharactersDoNotMatchCheck"), 15, Brush("NoxErrorTextBrush"));
         verificationError.IsVisible = false;
         verificationError.Margin = new Thickness(0, 8, 0, 0);
 
@@ -179,7 +179,7 @@ internal static class NoxDialogs
     {
         var dialog = CreateWindow(Texts.T("PossibleMITMAttack"), 480);
         var root = new StackPanel { Margin = new Thickness(20) };
-        root.Children.Add(Text(Texts.T("YourPublicKeysHaveChanged"), 21, Brushes.IndianRed, FontWeight.SemiBold));
+        root.Children.Add(Text(Texts.T("YourPublicKeysHaveChanged"), 21, Brush("NoxErrorTextBrush"), FontWeight.SemiBold));
         var message = Text(Texts.T("OwnIdentityMismatch"));
         message.Margin = new Thickness(0, 8, 0, 8);
         root.Children.Add(message);
@@ -233,11 +233,11 @@ internal static class NoxDialogs
     {
         var dialog = CreateWindow(Texts.T("FileIntegrityCompromised"), 420);
         var root = new StackPanel { Margin = new Thickness(20) };
-        root.Children.Add(Text(Texts.T("PossibleTamperingDetected"), 21, Brushes.IndianRed, FontWeight.SemiBold));
+        root.Children.Add(Text(Texts.T("PossibleTamperingDetected"), 21, Brush("NoxErrorTextBrush"), FontWeight.SemiBold));
         var message = Text(Texts.T("AuthenticationFailed"));
         message.Margin = new Thickness(0, 8, 0, 8);
         root.Children.Add(message);
-        root.Children.Add(Text(removedFromServer ? Texts.T("TamperedRemoved") : Texts.T("TamperedNotConfirmed"), 15, Brushes.IndianRed));
+        root.Children.Add(Text(removedFromServer ? Texts.T("TamperedRemoved") : Texts.T("TamperedNotConfirmed"), 15, Brush("NoxErrorTextBrush")));
         var close = new Button { Content = Texts.T("Close"), IsDefault = true, IsCancel = true };
         close.Click += (_, _) => dialog.Close();
         root.Children.Add(ButtonRow(close));

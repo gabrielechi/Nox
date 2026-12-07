@@ -42,7 +42,7 @@ public partial class MainWindow
     private void ShowUpdateOnVersionLabel()
     {
         if (_availableUpdate is null) return;
-        ClientVersionLabel.Foreground = (Brush)FindResource("NoxAccentBrush");
+        ClientVersionLabel.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "NoxAccentInkBrush");
         ClientVersionLabel.Cursor = Cursors.Hand;
         ClientVersionLabel.IsHitTestVisible = true;
         ClientVersionLabel.ToolTip = Texts.T("UpdateVersionTooltip", UpdateCheckService.Display(_availableUpdate.Version));

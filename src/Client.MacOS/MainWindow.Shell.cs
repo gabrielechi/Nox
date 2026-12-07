@@ -34,7 +34,7 @@ public partial class MainWindow
         MinHeight = Math.Min(DashboardMinimumHeight, areaHeight);
         Width = Math.Clamp(DashboardDefaultWidth, MinWidth, Math.Max(MinWidth, areaWidth));
         Height = Math.Clamp(DashboardDefaultHeight, MinHeight, Math.Max(MinHeight, areaHeight));
-        Background = Res("NoxWindowBrush");
+        SetThemeBrush(this, BackgroundProperty, "NoxWindowBrush");
         if (screen is not null)
             Position = new Avalonia.PixelPoint(
                 screen.WorkingArea.X + Math.Max(0, (int)((screen.WorkingArea.Width - Width * screen.Scaling) / 2)),

@@ -8,19 +8,19 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         Background="Transparent"
         FontFamily="{StaticResource NoxFontFamily}" FontSize="14"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         PreviewKeyDown="Window_PreviewKeyDown">
 
     <Border x:Name="Frame" Margin="8" Padding="24" CornerRadius="16" BorderThickness="1"
-            Background="{StaticResource NoxCardBrush}" BorderBrush="{StaticResource NoxBorderStrongBrush}"
+            Background="{DynamicResource NoxCardBrush}" BorderBrush="{DynamicResource NoxBorderStrongBrush}"
             MouseLeftButtonDown="Frame_MouseLeftButtonDown">
         <StackPanel>
             <DockPanel>
                 <Border Width="40" Height="40" CornerRadius="20" Margin="0,0,14,0" VerticalAlignment="Center"
-                        Background="{StaticResource NoxAccentMutedBrush}">
+                        Background="{DynamicResource NoxAccentMutedBrush}">
                     <Viewbox Width="20" Height="20">
                         <Path Style="{StaticResource NoxIconPath}" Data="{StaticResource NoxIconArrowDown}"
-                              Stroke="{StaticResource NoxAccentBrush}"/>
+                              Stroke="{DynamicResource NoxAccentInkBrush}"/>
                     </Viewbox>
                 </Border>
                 <TextBlock Text="{DynamicResource NoxText.UpdateAvailableTitle}" Style="{StaticResource NoxSectionTitleText}"
@@ -28,7 +28,7 @@
             </DockPanel>
 
             <TextBlock x:Name="MessageText" Margin="0,16,0,0" TextWrapping="Wrap" LineHeight="20"
-                       Foreground="{StaticResource NoxTextMutedBrush}"/>
+                       Foreground="{DynamicResource NoxTextMutedBrush}"/>
 
             <!-- Download state -->
             <StackPanel x:Name="ProgressPanel" Margin="0,18,0,0" Visibility="Collapsed">
@@ -39,10 +39,10 @@
             </StackPanel>
 
             <TextBlock x:Name="ErrorText" Margin="0,14,0,0" TextWrapping="Wrap" Visibility="Collapsed"
-                       Foreground="{StaticResource NoxWarningBrush}" AutomationProperties.LiveSetting="Assertive"/>
+                       Foreground="{DynamicResource NoxWarningBrush}" AutomationProperties.LiveSetting="Assertive"/>
 
             <CheckBox x:Name="DontShowAgainCheckBox" Margin="0,18,0,0" HorizontalAlignment="Left"
-                      Foreground="{StaticResource NoxTextMutedBrush}"
+                      Foreground="{DynamicResource NoxTextMutedBrush}"
                       Content="{DynamicResource NoxText.UpdateDontShowAgain}"/>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">

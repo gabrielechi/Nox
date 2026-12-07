@@ -3,6 +3,8 @@ namespace Client.Core.Models
     public class ClientAppSettings
     {
         public string Language { get; set; } = "it";
+        /// <summary>"dark" or "light". Missing in an older settings.json: dark.</summary>
+        public string Theme { get; set; } = "dark";
         public bool RememberServer { get; set; }
         public string RememberedServerUrl { get; set; } = string.Empty;
         public bool UseDefaultDownloadDirectory { get; set; }

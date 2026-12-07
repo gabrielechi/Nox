@@ -263,6 +263,12 @@ Fingerprint pubblicata dal server:
   <data name="ChatFileExpired" xml:space="preserve"><value>File scaduto</value></data>
   <data name="ChatArchive" xml:space="preserve"><value>Archivio chat</value></data>
   <data name="ChatArchiveExplanation" xml:space="preserve"><value>Le chat sono salvate solo su questo dispositivo, cifrate. Il file esportato si apre solo con questo account e questa password.</value></data>
+  <data name="Appearance" xml:space="preserve"><value>Aspetto</value></data>
+  <data name="AppearanceExplanation" xml:space="preserve"><value>Scegli come appare NOX su questo dispositivo: scuro, oppure chiaro color carta.</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Scuro</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Chiaro</value></data>
+  <data name="SwitchToLightTheme" xml:space="preserve"><value>Passa al tema chiaro</value></data>
+  <data name="SwitchToDarkTheme" xml:space="preserve"><value>Passa al tema scuro</value></data>
   <data name="ChatArchiveFile" xml:space="preserve"><value>File dell'archivio</value></data>
   <data name="ChatArchiveFilter" xml:space="preserve"><value>Archivio chat di NOX (*.noxchat)</value></data>
   <data name="ChatArchiveStats" xml:space="preserve"><value>{0} · {1} conversazioni · {2} messaggi</value></data>

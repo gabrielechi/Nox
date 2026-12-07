@@ -64,6 +64,7 @@ namespace Client.Windows
             _appSettingsService = settingsService;
             var settings = _appSettingsService.Load();
             Texts.Apply(settings.Language);
+            Themes.AppTheme.Apply(settings.Theme);
             InitializeComponent();
             var version = typeof(MainWindow).Assembly.GetName().Version!;
             ClientVersionLabel.Text = "v." + version.ToString(version.Build > 0 ? 3 : 2);
@@ -81,6 +82,7 @@ namespace Client.Windows
             InitializeAccountMenu();
             InitializeChatUi();
             InitializeSavedPassword();
+            InitializeTheme();
         }
 
         private void MainWindow_SourceInitialized(object? sender, EventArgs e)
@@ -109,8 +111,9 @@ namespace Client.Windows
             if (windowHandle == IntPtr.Zero)
                 return;
 
-            int captionColor = ToColorRef(15, 23, 42);
-            int textColor = ToColorRef(243, 246, 251);
+            var (caption, text) = Themes.AppTheme.TitleBarColors;
+            int captionColor = ToColorRef(caption.R, caption.G, caption.B);
+            int textColor = ToColorRef(text.R, text.G, text.B);
 
             DwmSetWindowAttribute(windowHandle, DwmwaCaptionColor, ref captionColor, Marshal.SizeOf<int>());
             DwmSetWindowAttribute(windowHandle, DwmwaTextColor, ref textColor, Marshal.SizeOf<int>());
@@ -235,7 +238,7 @@ namespace Client.Windows
         private async void SignInButton_Click(object sender, RoutedEventArgs e)
         {
             AuthErrorTextBlock.Text = string.Empty;
-            AuthErrorTextBlock.Foreground = System.Windows.Media.Brushes.IndianRed;
+            AuthErrorTextBlock.SetResourceReference(TextBlock.ForegroundProperty, "NoxErrorTextBrush");
 
             if (!TryGetServerAddress(out string serverUrl))
             {
@@ -463,9 +466,9 @@ namespace Client.Windows
                 : mismatch ? Texts.T("PasswordsDoNotMatch")
                 : !valid ? Texts.T("RepeatThePasswordToConfirmIt")
                 : Texts.T("PasswordMeetsTheRequirements");
-            RegistrationPasswordHint.Foreground = valid ? System.Windows.Media.Brushes.LightGreen
-                : missing.Length == 0 && mismatch ? System.Windows.Media.Brushes.IndianRed
-                : (System.Windows.Media.Brush)FindResource("TextMutedBrush");
+            RegistrationPasswordHint.SetResourceReference(TextBlock.ForegroundProperty, valid ? "NoxAccentInkBrush"
+                : missing.Length == 0 && mismatch ? "NoxErrorTextBrush"
+                : "TextMutedBrush");
             RegistrationPasswordHint.Visibility = Visibility.Visible;
             CreateAccountButton.IsEnabled = valid && ServerSchemeBox.IsEnabled;
         }
@@ -507,7 +510,7 @@ namespace Client.Windows
             catch (Exception ex)
             {
                 ResetServerConnectionState();
-                AuthErrorTextBlock.Foreground = System.Windows.Media.Brushes.IndianRed;
+                AuthErrorTextBlock.SetResourceReference(TextBlock.ForegroundProperty, "NoxErrorTextBrush");
                 AuthErrorTextBlock.Text = GetUserFacingError(ex);
             }
             finally
@@ -622,12 +625,12 @@ namespace Client.Windows
             if (string.IsNullOrWhiteSpace(directory))
             {
                 DefaultDownloadDirectoryTextBox.Text = DirectoryPlaceholder;
-                DefaultDownloadDirectoryTextBox.Foreground = (System.Windows.Media.Brush)FindResource("TextMutedBrush");
+                DefaultDownloadDirectoryTextBox.SetResourceReference(ForegroundProperty, "TextMutedBrush");
                 return;
             }
 
             DefaultDownloadDirectoryTextBox.Text = directory;
-            DefaultDownloadDirectoryTextBox.Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush");
+            DefaultDownloadDirectoryTextBox.SetResourceReference(ForegroundProperty, "TextPrimaryBrush");
         }
 
         private string GetDefaultDownloadDirectoryFromTextBox()
@@ -742,14 +745,14 @@ namespace Client.Windows
 
                 await _apiClient.RegisterAsync(serverUrl, request);
 
-                AuthErrorTextBlock.Foreground = System.Windows.Media.Brushes.LightGreen;
+                AuthErrorTextBlock.SetResourceReference(TextBlock.ForegroundProperty, "NoxAccentInkBrush");
                 SetUsernameChoice(null);
                 AuthErrorTextBlock.Text = Texts.T("AccountCreatedSelectContinueToSign");
                 UsernameTextBox.Focus();
             }
             catch (Exception ex)
             {
-                AuthErrorTextBlock.Foreground = System.Windows.Media.Brushes.IndianRed;
+                AuthErrorTextBlock.SetResourceReference(TextBlock.ForegroundProperty, "NoxErrorTextBrush");
                 AuthErrorTextBlock.Text = GetUserFacingError(ex);
             }
             finally
@@ -887,8 +890,8 @@ namespace Client.Windows
                 TextWrapping = TextWrapping.Wrap,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = isWarning
-                    ? System.Windows.Media.Brushes.IndianRed
-                    : (System.Windows.Media.Brush)FindResource("AccentBrush")
+                    ? (System.Windows.Media.Brush)FindResource("NoxErrorTextBrush")
+                    : (System.Windows.Media.Brush)FindResource("NoxAccentInkBrush")
             };
 
             var warning = new TextBlock
@@ -920,7 +923,7 @@ namespace Client.Windows
                 IsReadOnly = true,
                 TextWrapping = TextWrapping.Wrap,
                 VerticalContentAlignment = VerticalAlignment.Top,
-                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(17, 24, 39)),
+                Background = (System.Windows.Media.Brush)FindResource("NoxInputBackgroundBrush"),
                 Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush"),
                 BorderBrush = (System.Windows.Media.Brush)FindResource("BorderBrush")
             };
@@ -968,7 +971,7 @@ namespace Client.Windows
                 Margin = new Thickness(0, 8, 0, 0),
                 FontSize = 15,
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = System.Windows.Media.Brushes.IndianRed
+                Foreground = (System.Windows.Media.Brush)FindResource("NoxErrorTextBrush")
             };
             verificationPanel.Children.Add(verificationError);
 
@@ -1100,7 +1103,7 @@ namespace Client.Windows
                 Text = Texts.T("YourPublicKeysHaveChanged"),
                 FontSize = 27,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = System.Windows.Media.Brushes.IndianRed
+                Foreground = (System.Windows.Media.Brush)FindResource("NoxErrorTextBrush")
             };
 
             var message = new TextBlock
@@ -1120,7 +1123,7 @@ namespace Client.Windows
                 FontSize = 16,
                 FontWeight = FontWeights.SemiBold,
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = System.Windows.Media.Brushes.IndianRed
+                Foreground = (System.Windows.Media.Brush)FindResource("NoxErrorTextBrush")
             };
 
             var fingerprints = new TextBlock
@@ -1132,8 +1135,7 @@ namespace Client.Windows
                 FontSize = 14,
                 LineHeight = 21,
                 TextWrapping = TextWrapping.Wrap,
-                Background = new System.Windows.Media.SolidColorBrush(
-                    System.Windows.Media.Color.FromRgb(18, 23, 34)),
+                Background = (System.Windows.Media.Brush)FindResource("NoxInputBackgroundBrush"),
                 Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush")
             };
 
@@ -1371,7 +1373,7 @@ namespace Client.Windows
                 Text = Texts.T("PossibleTamperingDetected"),
                 FontSize = 27,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = System.Windows.Media.Brushes.IndianRed
+                Foreground = (System.Windows.Media.Brush)FindResource("NoxErrorTextBrush")
             };
 
             var message = new TextBlock
@@ -1393,7 +1395,7 @@ namespace Client.Windows
                 FontSize = 19,
                 FontWeight = FontWeights.SemiBold,
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = System.Windows.Media.Brushes.IndianRed
+                Foreground = (System.Windows.Media.Brush)FindResource("NoxErrorTextBrush")
             };
 
             var closeButton = new Button
@@ -1465,7 +1467,7 @@ namespace Client.Windows
 
             SignedInUserTextBlock.Text = string.Empty;
             AuthErrorTextBlock.Text = string.Empty;
-            AuthErrorTextBlock.Foreground = System.Windows.Media.Brushes.IndianRed;
+            AuthErrorTextBlock.SetResourceReference(TextBlock.ForegroundProperty, "NoxErrorTextBrush");
             ClearPasswordFields();
             ResetServerConnectionState();
 

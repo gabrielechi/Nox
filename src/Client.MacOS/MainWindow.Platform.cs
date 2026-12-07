@@ -75,6 +75,7 @@ namespace Client.MacOS
             InitializeUpdateCheck();
             InitializeChatUi();
             InitializeSavedPassword();
+            InitializeTheme();
             ShowAuthWindow();
             // The screen is known only once the window is open: apply its height limit again.
             Opened += (_, _) => { if (AuthScreen.IsVisible) ShowAuthWindow(); };
@@ -83,21 +84,24 @@ namespace Client.MacOS
         // ---------------- resources and text ----------------
 
         /// <summary>Theme brush by key; also accepts the legacy WPF key names used by the ported flows.</summary>
-        private IBrush Res(string key)
-        {
-            string mapped = key switch
-            {
-                "TextMutedBrush" => "NoxTextMutedBrush",
-                "TextPrimaryBrush" => "NoxTextBrush",
-                "AccentBrush" or "PrimaryBrush" => "NoxAccentBrush",
-                "AppBackgroundBrush" => "NoxWindowBrush",
-                "BorderBrush" => "NoxBorderBrush",
-                _ => key
-            };
-            return this.TryFindResource(mapped, ActualThemeVariant, out object? value) && value is IBrush brush
+        private IBrush Res(string key) =>
+            this.TryFindResource(MapBrushKey(key), ActualThemeVariant, out object? value) && value is IBrush brush
                 ? brush
                 : Brushes.Transparent;
-        }
+
+        /// <summary>Paints a property with a theme brush that follows a change of theme.</summary>
+        private static void SetThemeBrush(Control control, AvaloniaProperty property, string key) =>
+            control.Bind(property, control.GetResourceObservable(MapBrushKey(key)));
+
+        private static string MapBrushKey(string key) => key switch
+        {
+            "TextMutedBrush" => "NoxTextMutedBrush",
+            "TextPrimaryBrush" => "NoxTextBrush",
+            "AccentBrush" or "PrimaryBrush" => "NoxAccentBrush",
+            "AppBackgroundBrush" => "NoxWindowBrush",
+            "BorderBrush" => "NoxBorderBrush",
+            _ => key
+        };
 
         private static void SetTextResource(TextBlock textBlock, string key) =>
             textBlock.Bind(TextBlock.TextProperty, textBlock.GetResourceObservable(key));
@@ -112,12 +116,7 @@ namespace Client.MacOS
             // Never taller than the usable screen (menu bar and Dock excluded): the card scrolls instead.
             Avalonia.Platform.Screen? screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
             MaxHeight = screen is null ? double.PositiveInfinity : Math.Max(400, screen.WorkingArea.Height / screen.Scaling - 24);
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Color.Parse("#14211C"), 0), new GradientStop(Color.Parse("#0E1116"), 0.7) }
-            };
+            SetThemeBrush(this, BackgroundProperty, "NoxAuthBackdropBrush");
         }
 
         private void ApplyScaledWindowSize(double designWidth, double designHeight)
@@ -126,7 +125,7 @@ namespace Client.MacOS
             MaxHeight = double.PositiveInfinity;
             Width = designWidth;
             Height = designHeight;
-            Background = Res("NoxWindowBrush");
+            SetThemeBrush(this, BackgroundProperty, "NoxWindowBrush");
         }
 
         // The WPF client animates its sign-in window height; Avalonia sizes it to content instead.
@@ -370,7 +369,7 @@ namespace Client.MacOS
 
             SignedInUserTextBlock.Text = string.Empty;
             AuthErrorTextBlock.Text = string.Empty;
-            AuthErrorTextBlock.Foreground = Brushes.IndianRed;
+            SetThemeBrush(AuthErrorTextBlock, TextBlock.ForegroundProperty, "NoxErrorTextBrush");
             ClearPasswordFields();
             ResetServerConnectionState();
 

@@ -120,7 +120,7 @@ public partial class MainWindow
 
     private void SetArchiveStatus(string text, bool error)
     {
-        ChatArchiveStatus.Foreground = error ? ErrorBrush : Res("NoxAccentBrush");
+        SetThemeBrush(ChatArchiveStatus, Avalonia.Controls.TextBlock.ForegroundProperty, error ? "NoxErrorTextBrush" : "NoxAccentInkBrush");
         ChatArchiveStatus.Text = text;
     }
 }

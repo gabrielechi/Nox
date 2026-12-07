@@ -3,13 +3,16 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- ===================================================================
-         NOX THEME — dark, clean, single mint accent.
+         NOX THEME — clean, single mint accent, dark or light.
          Only visual resources live here: colours, brushes, typography,
          geometry for icons and control styles/templates.
          The legacy keys (AppBackgroundBrush, PanelBackgroundBrush,
          BorderBrush, PrimaryBrush, AccentBrush, TextPrimaryBrush,
          TextMutedBrush, ...) are kept because code-behind looks them up
          with FindResource.
+         The brushes here are the dark defaults: AppTheme.cs replaces them at
+         application level with the palette the user chose, which is why the
+         XAML refers to them with DynamicResource.
          =================================================================== -->
 
     <!-- ===== Palette ===== -->
@@ -49,6 +52,21 @@
     <SolidColorBrush x:Key="NoxWarningBrush" Color="{StaticResource NoxWarningColor}"/>
     <SolidColorBrush x:Key="NoxDangerBrush" Color="{StaticResource NoxDangerColor}"/>
     <SolidColorBrush x:Key="NoxSelectionBrush" Color="{StaticResource NoxAccentColor}" Opacity=".35"/>
+    <!-- Accent for text, icon lines and focus borders: the same as the accent in the dark theme, a deeper mint
+         in the light one. The other brushes paint the hard-coded parts that differ between the two themes. -->
+    <SolidColorBrush x:Key="NoxAccentInkBrush" Color="{StaticResource NoxAccentColor}"/>
+    <SolidColorBrush x:Key="NoxErrorTextBrush" Color="#F87171"/>
+    <SolidColorBrush x:Key="NoxDangerSubtleBrush" Color="#2A1715"/>
+    <SolidColorBrush x:Key="NoxWarningSubtleBrush" Color="#1F1B12"/>
+    <SolidColorBrush x:Key="NoxBannerBrush" Color="#1F2A1F"/>
+    <SolidColorBrush x:Key="NoxOverlayBrush" Color="#CC0E1116"/>
+    <SolidColorBrush x:Key="NoxHoverOverlayBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="NoxBubbleOutTimeBrush" Color="#B5D8C6"/>
+    <SolidColorBrush x:Key="NoxInputBackgroundBrush" Color="#111827"/>
+    <LinearGradientBrush x:Key="NoxAuthBackdropBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#14211C"/>
+        <GradientStop Color="#0E1116" Offset=".7"/>
+    </LinearGradientBrush>
 
     <!-- ===== Legacy keys (used by XAML and by code-behind FindResource) ===== -->
     <Color x:Key="AppBackgroundColor">#0E1116</Color>
@@ -109,7 +127,7 @@
     <Style x:Key="NoxIconPath" TargetType="Path">
         <Setter Property="Width" Value="24"/>
         <Setter Property="Height" Value="24"/>
-        <Setter Property="Stroke" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Stroke" Value="{DynamicResource NoxTextMutedBrush}"/>
         <Setter Property="StrokeThickness" Value="2"/>
         <Setter Property="StrokeStartLineCap" Value="Round"/>
         <Setter Property="StrokeEndLineCap" Value="Round"/>
@@ -122,22 +140,22 @@
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="{StaticResource NoxTitleFontSize}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style x:Key="NoxSectionTitleText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="{StaticResource NoxSectionFontSize}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style x:Key="NoxLabelText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="{StaticResource NoxLabelFontSize}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
     </Style>
     <Style x:Key="NoxMonoText" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource NoxMonoFontFamily}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
 
     <!-- Numbered step badge (decorative). -->
@@ -145,8 +163,8 @@
         <Setter Property="Width" Value="24"/>
         <Setter Property="Height" Value="24"/>
         <Setter Property="CornerRadius" Value="12"/>
-        <Setter Property="Background" Value="{StaticResource NoxAccentBrush}"/>
-        <Setter Property="TextElement.Foreground" Value="{StaticResource NoxAccentForegroundBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxAccentBrush}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource NoxAccentForegroundBrush}"/>
         <Setter Property="TextElement.FontSize" Value="12"/>
         <Setter Property="TextElement.FontWeight" Value="Bold"/>
     </Style>
@@ -157,7 +175,7 @@
             <Setter.Value>
                 <ControlTemplate>
                     <Border Margin="-3" CornerRadius="13" BorderThickness="2" SnapsToDevicePixels="True"
-                            BorderBrush="{StaticResource NoxAccentBrush}"/>
+                            BorderBrush="{DynamicResource NoxAccentInkBrush}"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -167,16 +185,16 @@
     <Style TargetType="Window">
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Background" Value="{StaticResource AppBackgroundBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
     </Style>
 
     <!-- ===== Buttons ===== -->
     <!-- Default (secondary) button: raised surface, thin border. -->
     <Style TargetType="Button">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderStrongBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="MinHeight" Value="44"/>
         <Setter Property="Padding" Value="12,0"/>
@@ -194,7 +212,7 @@
                     <Grid x:Name="Root">
                         <Border x:Name="Surface" CornerRadius="10" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
-                        <Border x:Name="HoverLayer" CornerRadius="10" Background="#FFFFFFFF" Opacity="0"/>
+                        <Border x:Name="HoverLayer" CornerRadius="10" Background="{DynamicResource NoxHoverOverlayBrush}" Opacity="0"/>
                         <Border x:Name="PressLayer" CornerRadius="10" Background="#FF000000" Opacity="0"/>
                         <ContentPresenter x:Name="ContentHost" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -224,7 +242,7 @@
                         <!-- Dialogs built in code paint primary buttons with PrimaryBrush and white text:
                              keep the accent readable by drawing dark text on it. -->
                         <DataTrigger Binding="{Binding Background.Color, RelativeSource={RelativeSource Self}}" Value="#FF4ADE9A">
-                            <Setter TargetName="ContentHost" Property="TextElement.Foreground" Value="{StaticResource NoxAccentForegroundBrush}"/>
+                            <Setter TargetName="ContentHost" Property="TextElement.Foreground" Value="{DynamicResource NoxAccentForegroundBrush}"/>
                         </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -236,14 +254,14 @@
          the enabled/disabled state alone decides the look. -->
     <ControlTemplate x:Key="NoxPrimaryButtonTemplate" TargetType="Button">
         <Grid x:Name="Root">
-            <Border x:Name="Surface" CornerRadius="10" Background="{StaticResource NoxAccentBrush}"
+            <Border x:Name="Surface" CornerRadius="10" Background="{DynamicResource NoxAccentBrush}"
                     BorderBrush="Transparent" BorderThickness="1"/>
             <Border x:Name="HoverLayer" CornerRadius="10" Background="#FFFFFFFF" Opacity="0"/>
             <Border x:Name="PressLayer" CornerRadius="10" Background="#FF000000" Opacity="0"/>
             <ContentPresenter x:Name="ContentHost" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                              TextElement.Foreground="{StaticResource NoxAccentForegroundBrush}"/>
+                              TextElement.Foreground="{DynamicResource NoxAccentForegroundBrush}"/>
         </Grid>
         <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -263,9 +281,9 @@
                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Surface" Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
-                <Setter TargetName="ContentHost" Property="TextElement.Foreground" Value="{StaticResource NoxTextDisabledBrush}"/>
+                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
+                <Setter TargetName="ContentHost" Property="TextElement.Foreground" Value="{DynamicResource NoxTextDisabledBrush}"/>
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -273,7 +291,7 @@
     <!-- Same as the primary template, with a lock glyph before the label (encrypted send). -->
     <ControlTemplate x:Key="NoxPrimaryLockButtonTemplate" TargetType="Button">
         <Grid x:Name="Root">
-            <Border x:Name="Surface" CornerRadius="10" Background="{StaticResource NoxAccentBrush}"
+            <Border x:Name="Surface" CornerRadius="10" Background="{DynamicResource NoxAccentBrush}"
                     BorderBrush="Transparent" BorderThickness="1"/>
             <Border x:Name="HoverLayer" CornerRadius="10" Background="#FFFFFFFF" Opacity="0"/>
             <Border x:Name="PressLayer" CornerRadius="10" Background="#FF000000" Opacity="0"/>
@@ -282,10 +300,10 @@
                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                 <Viewbox Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
                     <Path x:Name="LockIcon" Style="{StaticResource NoxIconPath}" Data="{StaticResource NoxIconLock}"
-                          StrokeThickness="2.2" Stroke="{StaticResource NoxAccentForegroundBrush}"/>
+                          StrokeThickness="2.2" Stroke="{DynamicResource NoxAccentForegroundBrush}"/>
                 </Viewbox>
                 <ContentPresenter x:Name="ContentHost" RecognizesAccessKey="True" VerticalAlignment="Center"
-                                  TextElement.Foreground="{StaticResource NoxAccentForegroundBrush}"/>
+                                  TextElement.Foreground="{DynamicResource NoxAccentForegroundBrush}"/>
             </StackPanel>
         </Grid>
         <ControlTemplate.Triggers>
@@ -306,10 +324,10 @@
                 </Storyboard></BeginStoryboard></Trigger.ExitActions>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Surface" Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
-                <Setter TargetName="ContentHost" Property="TextElement.Foreground" Value="{StaticResource NoxTextDisabledBrush}"/>
-                <Setter TargetName="LockIcon" Property="Stroke" Value="{StaticResource NoxTextDisabledBrush}"/>
+                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
+                <Setter TargetName="ContentHost" Property="TextElement.Foreground" Value="{DynamicResource NoxTextDisabledBrush}"/>
+                <Setter TargetName="LockIcon" Property="Stroke" Value="{DynamicResource NoxTextDisabledBrush}"/>
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -331,21 +349,21 @@
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
         <Setter Property="MinHeight" Value="0"/>
         <Setter Property="Width" Value="40"/>
         <Setter Property="Height" Value="40"/>
         <Setter Property="Padding" Value="0"/>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
             </Trigger>
         </Style.Triggers>
     </Style>
 
     <!-- Text-only link-like button. -->
     <Style x:Key="NoxLinkButtonStyle" TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -358,7 +376,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ContentHost" Property="TextElement.Foreground" Value="{StaticResource NoxAccentBrush}"/>
+                            <Setter TargetName="ContentHost" Property="TextElement.Foreground" Value="{DynamicResource NoxAccentInkBrush}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
@@ -370,7 +388,7 @@
     </Style>
 
     <Style x:Key="SidebarButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -381,16 +399,16 @@
 
     <!-- ===== Cards / panels ===== -->
     <Style x:Key="PanelBorderStyle" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource PanelBackgroundBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="{StaticResource NoxCardRadius}"/>
         <Setter Property="Padding" Value="20"/>
     </Style>
 
     <Style x:Key="AuthCardStyle" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource PanelBackgroundBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="{StaticResource NoxLargeRadius}"/>
         <Setter Property="Padding" Value="24"/>
@@ -407,14 +425,14 @@
         <Setter Property="Height" Value="46"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
-        <Setter Property="Background" Value="{StaticResource NoxCardBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,0"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="CaretBrush" Value="{StaticResource TextPrimaryBrush}"/>
-        <Setter Property="SelectionBrush" Value="{StaticResource NoxAccentBrush}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource NoxAccentBrush}"/>
         <Setter Property="SelectionOpacity" Value="0.35"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
@@ -425,9 +443,9 @@
                         <Border x:Name="Field" CornerRadius="10" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
                         <Border x:Name="HoverBorder" CornerRadius="10" BorderThickness="1" Opacity="0" IsHitTestVisible="False"
-                                BorderBrush="{StaticResource NoxBorderStrongBrush}"/>
+                                BorderBrush="{DynamicResource NoxBorderStrongBrush}"/>
                         <Border x:Name="FocusBorder" CornerRadius="10" BorderThickness="1.5" Opacity="0" IsHitTestVisible="False"
-                                BorderBrush="{StaticResource NoxAccentBrush}"/>
+                                BorderBrush="{DynamicResource NoxAccentInkBrush}"/>
                         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -460,14 +478,14 @@
         <Setter Property="Height" Value="46"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
-        <Setter Property="Background" Value="{StaticResource NoxCardBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,0"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="CaretBrush" Value="{StaticResource TextPrimaryBrush}"/>
-        <Setter Property="SelectionBrush" Value="{StaticResource NoxAccentBrush}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource NoxAccentBrush}"/>
         <Setter Property="SelectionOpacity" Value="0.35"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
@@ -478,9 +496,9 @@
                         <Border x:Name="Field" CornerRadius="10" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
                         <Border x:Name="HoverBorder" CornerRadius="10" BorderThickness="1" Opacity="0" IsHitTestVisible="False"
-                                BorderBrush="{StaticResource NoxBorderStrongBrush}"/>
+                                BorderBrush="{DynamicResource NoxBorderStrongBrush}"/>
                         <Border x:Name="FocusBorder" CornerRadius="10" BorderThickness="1.5" Opacity="0" IsHitTestVisible="False"
-                                BorderBrush="{StaticResource NoxAccentBrush}"/>
+                                BorderBrush="{DynamicResource NoxAccentInkBrush}"/>
                         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -511,7 +529,7 @@
 
     <!-- ===== CheckBox / RadioButton ===== -->
     <Style TargetType="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="MinHeight" Value="28"/>
@@ -524,17 +542,17 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
                         <Grid Width="20" Height="20" VerticalAlignment="Center">
                             <Border x:Name="Box" CornerRadius="6" BorderThickness="1.5"
-                                    BorderBrush="{StaticResource NoxBorderStrongBrush}" Background="{StaticResource NoxCardBrush}"/>
-                            <Border x:Name="CheckFill" CornerRadius="6" Opacity="0" Background="{StaticResource NoxAccentBrush}"/>
+                                    BorderBrush="{DynamicResource NoxBorderStrongBrush}" Background="{DynamicResource NoxCardBrush}"/>
+                            <Border x:Name="CheckFill" CornerRadius="6" Opacity="0" Background="{DynamicResource NoxAccentBrush}"/>
                             <Path x:Name="CheckMark" Data="M5.5,10.5 L8.6,13.5 L14.5,7" Opacity="0"
-                                  Stroke="{StaticResource NoxAccentForegroundBrush}" StrokeThickness="2.2"
+                                  Stroke="{DynamicResource NoxAccentForegroundBrush}" StrokeThickness="2.2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                         </Grid>
                         <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource NoxTextMutedBrush}"/>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource NoxTextMutedBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="CheckFill" Property="Opacity" Value="1"/>
@@ -558,7 +576,7 @@
     </Style>
 
     <Style TargetType="RadioButton">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="MinHeight" Value="28"/>
@@ -571,17 +589,17 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
                         <Grid Width="20" Height="20" VerticalAlignment="Center">
                             <Ellipse x:Name="Ring" StrokeThickness="1.5"
-                                     Stroke="{StaticResource NoxBorderStrongBrush}" Fill="{StaticResource NoxCardBrush}"/>
-                            <Ellipse x:Name="Dot" Width="10" Height="10" Opacity="0" Fill="{StaticResource NoxAccentBrush}"/>
+                                     Stroke="{DynamicResource NoxBorderStrongBrush}" Fill="{DynamicResource NoxCardBrush}"/>
+                            <Ellipse x:Name="Dot" Width="10" Height="10" Opacity="0" Fill="{DynamicResource NoxAccentBrush}"/>
                         </Grid>
                         <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource NoxTextMutedBrush}"/>
+                            <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource NoxTextMutedBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource NoxAccentBrush}"/>
+                            <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource NoxAccentInkBrush}"/>
                             <Setter TargetName="Dot" Property="Opacity" Value="1"/>
                             <Trigger.EnterActions><BeginStoryboard><Storyboard>
                                 <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
@@ -599,12 +617,43 @@
         </Setter>
     </Style>
 
+    <!-- Theme choice in Settings: a tile with a small preview of the theme, outlined in the accent when chosen. -->
+    <Style x:Key="NoxThemeOptionStyle" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
+        <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Width" Value="176"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource NoxFocusVisual}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Frame" CornerRadius="12" BorderThickness="2" Padding="8"
+                            BorderBrush="{DynamicResource NoxBorderBrush}" Background="{DynamicResource NoxRaisedBrush}">
+                        <ContentPresenter RecognizesAccessKey="True"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource NoxAccentBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Frame" Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ===== ComboBox ===== -->
     <ControlTemplate x:Key="NoxComboBoxToggleTemplate" TargetType="ToggleButton">
         <Grid>
             <Border x:Name="Surface" CornerRadius="10" Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
-            <Border x:Name="HoverLayer" CornerRadius="10" Background="#FFFFFFFF" Opacity="0"/>
+            <Border x:Name="HoverLayer" CornerRadius="10" Background="{DynamicResource NoxHoverOverlayBrush}" Opacity="0"/>
             <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
         </Grid>
         <ControlTemplate.Triggers>
@@ -639,11 +688,11 @@
                 </Viewbox>
             </Grid>
             <Border x:Name="FocusBorder" CornerRadius="10" BorderThickness="1.5" Opacity="0" IsHitTestVisible="False"
-                    BorderBrush="{StaticResource NoxAccentBrush}"/>
+                    BorderBrush="{DynamicResource NoxAccentInkBrush}"/>
             <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False"
                    PopupAnimation="Fade" IsOpen="{TemplateBinding IsDropDownOpen}">
                 <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                        Background="{StaticResource NoxRaisedBrush}" BorderBrush="{StaticResource NoxBorderStrongBrush}"
+                        Background="{DynamicResource NoxRaisedBrush}" BorderBrush="{DynamicResource NoxBorderStrongBrush}"
                         BorderThickness="1" CornerRadius="12" Padding="4">
                     <ScrollViewer CanContentScroll="True">
                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
@@ -668,10 +717,10 @@
     </ControlTemplate>
 
     <Style TargetType="ComboBox">
-        <Setter Property="Background" Value="{StaticResource NoxCardBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="14,0,12,0"/>
@@ -685,7 +734,7 @@
     <Style x:Key="SelectorStyle" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}"/>
 
     <Style TargetType="ComboBoxItem">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Padding" Value="10,8"/>
         <Setter Property="MinHeight" Value="36"/>
@@ -697,12 +746,12 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
                     <Grid x:Name="Root" Background="Transparent">
-                        <Border x:Name="Highlight" CornerRadius="8" Opacity="0" Background="{StaticResource NoxRaisedHoverBrush}"/>
-                        <Border x:Name="Selection" CornerRadius="8" Opacity="0" Background="{StaticResource NoxAccentSubtleBrush}"/>
+                        <Border x:Name="Highlight" CornerRadius="8" Opacity="0" Background="{DynamicResource NoxRaisedHoverBrush}"/>
+                        <Border x:Name="Selection" CornerRadius="8" Opacity="0" Background="{DynamicResource NoxAccentSubtleBrush}"/>
                         <DockPanel Margin="{TemplateBinding Padding}">
                             <Viewbox x:Name="CheckGlyph" DockPanel.Dock="Right" Width="14" Height="14" Margin="12,0,0,0" Visibility="Collapsed">
                                 <Path Style="{StaticResource NoxIconPath}" Data="{StaticResource NoxIconCheck}"
-                                      StrokeThickness="2.5" Stroke="{StaticResource NoxAccentBrush}"/>
+                                      StrokeThickness="2.5" Stroke="{DynamicResource NoxAccentInkBrush}"/>
                             </Viewbox>
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -728,9 +777,9 @@
     <!-- ===== ListBox: items are cards, the selected one has an accent border ===== -->
     <Style TargetType="ListBox">
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="0"/>
@@ -761,7 +810,7 @@
     </Style>
 
     <Style TargetType="ListBoxItem">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="Padding" Value="14,12"/>
         <Setter Property="Margin" Value="0,0,0,8"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -774,11 +823,11 @@
                 <ControlTemplate TargetType="ListBoxItem">
                     <Grid x:Name="Root">
                         <Border x:Name="Card" CornerRadius="12" BorderThickness="1"
-                                Background="{StaticResource NoxCardBrush}" BorderBrush="{StaticResource NoxBorderBrush}"/>
+                                Background="{DynamicResource NoxCardBrush}" BorderBrush="{DynamicResource NoxBorderBrush}"/>
                         <Border x:Name="HoverCard" CornerRadius="12" BorderThickness="1" Opacity="0"
-                                Background="{StaticResource NoxCardHoverBrush}" BorderBrush="{StaticResource NoxBorderStrongBrush}"/>
+                                Background="{DynamicResource NoxCardHoverBrush}" BorderBrush="{DynamicResource NoxBorderStrongBrush}"/>
                         <Border x:Name="SelectedCard" CornerRadius="12" BorderThickness="1.5" Opacity="0"
-                                Background="{StaticResource NoxAccentSubtleBrush}" BorderBrush="{StaticResource NoxAccentBrush}"/>
+                                Background="{DynamicResource NoxAccentSubtleBrush}" BorderBrush="{DynamicResource NoxAccentInkBrush}"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -831,13 +880,13 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
                     <Border x:Name="ThumbSurface" CornerRadius="3" Margin="{TemplateBinding Padding}"
-                            Background="{StaticResource NoxBorderStrongBrush}"/>
+                            Background="{DynamicResource NoxBorderStrongBrush}"/>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ThumbSurface" Property="Background" Value="{StaticResource NoxTextDisabledBrush}"/>
+                            <Setter TargetName="ThumbSurface" Property="Background" Value="{DynamicResource NoxTextDisabledBrush}"/>
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
-                            <Setter TargetName="ThumbSurface" Property="Background" Value="{StaticResource NoxTextMutedBrush}"/>
+                            <Setter TargetName="ThumbSurface" Property="Background" Value="{DynamicResource NoxTextMutedBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -901,8 +950,8 @@
 
     <!-- ===== ProgressBar ===== -->
     <Style TargetType="ProgressBar">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxAccentBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxAccentInkBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -928,7 +977,7 @@
     <Style x:Key="NoxNavIconPath" TargetType="Path" BasedOn="{StaticResource NoxIconPath}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
-                <Setter Property="Stroke" Value="{StaticResource NoxAccentBrush}"/>
+                <Setter Property="Stroke" Value="{DynamicResource NoxAccentInkBrush}"/>
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -937,13 +986,13 @@
     <Style x:Key="NoxDivider" TargetType="Border">
         <Setter Property="Height" Value="1"/>
         <Setter Property="Margin" Value="0,16"/>
-        <Setter Property="Background" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxBorderBrush}"/>
     </Style>
 
     <!-- Side card (summary / settings column). -->
     <Style x:Key="NoxSideCardStyle" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource NoxCardBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="{StaticResource NoxLargeRadius}"/>
         <Setter Property="Padding" Value="22"/>
@@ -953,12 +1002,12 @@
     <!-- Recipient "edit" button: amber surface with a pencil, shown after a successful check. -->
     <ControlTemplate x:Key="NoxEditButtonTemplate" TargetType="Button">
         <Grid x:Name="Root">
-            <Border x:Name="Surface" CornerRadius="10" Background="{StaticResource NoxWarningBrush}"/>
+            <Border x:Name="Surface" CornerRadius="10" Background="{DynamicResource NoxWarningBrush}"/>
             <Border x:Name="HoverLayer" CornerRadius="10" Background="#FFFFFFFF" Opacity="0"/>
             <Border x:Name="PressLayer" CornerRadius="10" Background="#FF000000" Opacity="0"/>
             <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Path Style="{StaticResource NoxIconPath}" Data="{StaticResource NoxIconEdit}" StrokeThickness="2.2"
-                      Stroke="{StaticResource NoxAccentForegroundBrush}"/>
+                      Stroke="{DynamicResource NoxAccentForegroundBrush}"/>
             </Viewbox>
         </Grid>
         <ControlTemplate.Triggers>
@@ -986,14 +1035,14 @@
 
     <!-- ===== ToolTip ===== -->
     <Style TargetType="ToolTip">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="MaxWidth" Value="360"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Border Background="{StaticResource NoxRaisedBrush}" BorderBrush="{StaticResource NoxBorderStrongBrush}"
+                    <Border Background="{DynamicResource NoxRaisedBrush}" BorderBrush="{DynamicResource NoxBorderStrongBrush}"
                             BorderThickness="1" CornerRadius="8" Padding="10,6">
                         <ContentPresenter>
                             <ContentPresenter.Resources>
@@ -1020,18 +1069,19 @@
     <Geometry x:Key="NoxIconExternal">M15,3 H21 V9 M10,14 L21,3 M18,13 V19 A2,2 0 0 1 16,21 H5 A2,2 0 0 1 3,19 V8 A2,2 0 0 1 5,6 H11</Geometry>
     <Geometry x:Key="NoxIconDatabase">M3,5 A9,3 0 1 0 21,5 A9,3 0 1 0 3,5 Z M3,5 V19 A9,3 0 0 0 21,19 V5 M3,12 A9,3 0 0 0 21,12</Geometry>
     <Geometry x:Key="NoxIconMoon">M12,3 A6,6 0 0 0 21,12 A9,9 0 1 1 12,3 Z</Geometry>
+    <Geometry x:Key="NoxIconSun">M8,12 A4,4 0 1 0 16,12 A4,4 0 1 0 8,12 Z M12,2 V4 M12,20 V22 M4.93,4.93 L6.34,6.34 M17.66,17.66 L19.07,19.07 M2,12 H4 M20,12 H22 M6.34,17.66 L4.93,19.07 M19.07,4.93 L17.66,6.34</Geometry>
     <Geometry x:Key="NoxIconRetry">M3,12 A9,9 0 0 1 18.36,5.64 L21,8 M21,3 V8 H16 M21,12 A9,9 0 0 1 5.64,18.36 L3,16 M8,16 H3 V21</Geometry>
 
     <!-- Context menus (conversation "…" menu, tray menu): dark surface like the rest of NOX. -->
     <Style TargetType="ContextMenu">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="HasDropShadow" Value="True"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border Background="{StaticResource NoxRaisedBrush}" BorderBrush="{StaticResource NoxBorderStrongBrush}"
+                    <Border Background="{DynamicResource NoxRaisedBrush}" BorderBrush="{DynamicResource NoxBorderStrongBrush}"
                             BorderThickness="1" CornerRadius="10" Padding="4" MinWidth="200">
                         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
                     </Border>
@@ -1041,13 +1091,13 @@
     </Style>
 
     <Style TargetType="MenuItem">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
                     <Grid x:Name="Root" Height="36" Background="Transparent">
-                        <Border x:Name="Hover" CornerRadius="7" Opacity="0" Background="{StaticResource NoxRaisedHoverBrush}"/>
+                        <Border x:Name="Hover" CornerRadius="7" Opacity="0" Background="{DynamicResource NoxRaisedHoverBrush}"/>
                         <DockPanel Margin="10,0,14,0">
                             <ContentPresenter x:Name="IconHost" ContentSource="Icon" Width="16" Height="16" Margin="0,0,10,0" VerticalAlignment="Center"/>
                             <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
@@ -1073,7 +1123,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Separator">
-                    <Border Height="1" Margin="6,4" Background="{StaticResource NoxBorderBrush}"/>
+                    <Border Height="1" Margin="6,4" Background="{DynamicResource NoxBorderBrush}"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -1081,7 +1131,7 @@
 
     <!-- A conversation of the sidebar: compact row, highlighted like the navigation items. -->
     <Style x:Key="NoxConversationItemStyle" TargetType="ListBoxItem">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="Padding" Value="8,7"/>
         <Setter Property="Margin" Value="0,0,0,2"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -1091,8 +1141,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
                     <Grid>
-                        <Border x:Name="HoverPill" CornerRadius="10" Opacity="0" Background="{StaticResource NoxCardHoverBrush}"/>
-                        <Border x:Name="SelectedPill" CornerRadius="10" Opacity="0" Background="{StaticResource NoxRaisedBrush}"/>
+                        <Border x:Name="HoverPill" CornerRadius="10" Opacity="0" Background="{DynamicResource NoxCardHoverBrush}"/>
+                        <Border x:Name="SelectedPill" CornerRadius="10" Opacity="0" Background="{DynamicResource NoxRaisedBrush}"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -1119,8 +1169,8 @@
         <Setter Property="Padding" Value="0"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
-        <Setter Property="SelectionBrush" Value="{StaticResource NoxAccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource NoxAccentBrush}"/>
         <Setter Property="SelectionOpacity" Value="0.35"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Cursor" Value="IBeam"/>
@@ -1140,8 +1190,8 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,10"/>
         <Setter Property="Margin" Value="0,0,0,8"/>
-        <Setter Property="Background" Value="#1F2A1F"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxWarningBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxBannerBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxWarningBrush}"/>
     </Style>
 
 </ResourceDictionary>

@@ -3,8 +3,8 @@
     <!-- NOX dark theme on top of Fluent: same look as the WPF client (Themes/NoxTheme.xaml). -->
 
     <Style Selector="Window">
-        <Setter Property="Background" Value="{StaticResource NoxWindowBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxWindowBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource NoxFontFamily}"/>
         <Setter Property="FontSize" Value="14"/>
     </Style>
@@ -13,24 +13,24 @@
     <Style Selector="TextBlock.title">
         <Setter Property="FontSize" Value="28"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="TextBlock.section">
         <Setter Property="FontSize" Value="16"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="TextBlock.label">
         <Setter Property="FontSize" Value="12"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
     </Style>
     <Style Selector="TextBlock.muted">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
     </Style>
 
     <!-- Icons: stroked vector paths -->
     <Style Selector="Path.icon">
-        <Setter Property="Stroke" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Stroke" Value="{DynamicResource NoxTextMutedBrush}"/>
         <Setter Property="StrokeThickness" Value="2"/>
         <Setter Property="StrokeLineCap" Value="Round"/>
         <Setter Property="StrokeJoin" Value="Round"/>
@@ -50,10 +50,10 @@
 
     <!-- Buttons: secondary (default) -->
     <Style Selector="Button">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="CornerRadius" Value="10"/>
         <Setter Property="MinHeight" Value="44"/>
         <Setter Property="Padding" Value="16,0"/>
@@ -63,41 +63,41 @@
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedHoverBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderStrongBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxCardHoverBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardHoverBrush}"/>
     </Style>
     <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxCardBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextDisabledBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextDisabledBrush}"/>
     </Style>
     <Style Selector="Button:disabled Path.icon">
-        <Setter Property="Stroke" Value="{StaticResource NoxTextDisabledBrush}"/>
+        <Setter Property="Stroke" Value="{DynamicResource NoxTextDisabledBrush}"/>
     </Style>
 
     <!-- Primary: mint with dark text -->
     <Style Selector="Button.primary">
-        <Setter Property="Background" Value="{StaticResource NoxAccentBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxAccentBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxAccentForegroundBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxAccentBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxAccentInkBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxAccentForegroundBrush}"/>
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxPrimaryHoverBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxPrimaryHoverBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxAccentForegroundBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxPrimaryHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxPrimaryHoverBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxAccentForegroundBrush}"/>
     </Style>
     <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxPrimaryPressedBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxPrimaryPressedBrush}"/>
     </Style>
     <Style Selector="Button.primary Path.icon">
-        <Setter Property="Stroke" Value="{StaticResource NoxAccentForegroundBrush}"/>
+        <Setter Property="Stroke" Value="{DynamicResource NoxAccentForegroundBrush}"/>
     </Style>
     <Style Selector="Button.primary:disabled Path.icon">
-        <Setter Property="Stroke" Value="{StaticResource NoxTextDisabledBrush}"/>
+        <Setter Property="Stroke" Value="{DynamicResource NoxTextDisabledBrush}"/>
     </Style>
 
     <!-- Danger (identity replacement) -->
@@ -114,17 +114,17 @@
 
     <!-- Amber pencil: the recipient is verified and locked -->
     <Style Selector="Button.edit">
-        <Setter Property="Background" Value="{StaticResource NoxCardBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxWarningBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxWarningBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxWarningBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxWarningBrush}"/>
     </Style>
     <Style Selector="Button.edit:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="#2A2416"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxWarningBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxWarningBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxWarningHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxWarningBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxWarningBrush}"/>
     </Style>
     <Style Selector="Button.edit Path.icon">
-        <Setter Property="Stroke" Value="{StaticResource NoxWarningBrush}"/>
+        <Setter Property="Stroke" Value="{DynamicResource NoxWarningBrush}"/>
     </Style>
 
     <!-- Icon-only and link buttons -->
@@ -135,7 +135,7 @@
         <Setter Property="Padding" Value="0"/>
     </Style>
     <Style Selector="Button.iconButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
     </Style>
     <Style Selector="Button.iconButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
@@ -143,7 +143,7 @@
         <Setter Property="BorderBrush" Value="Transparent"/>
     </Style>
     <Style Selector="Button.iconButton:pointerover Path.icon">
-        <Setter Property="Stroke" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Stroke" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="Button.link">
         <Setter Property="Background" Value="Transparent"/>
@@ -152,12 +152,12 @@
         <Setter Property="MinHeight" Value="24"/>
         <Setter Property="Padding" Value="0"/>
         <Setter Property="FontWeight" Value="Normal"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
     </Style>
     <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
 
     <!-- Sidebar navigation and account menu entries -->
@@ -165,7 +165,7 @@
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
         <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -179,37 +179,37 @@
         <Setter Property="CornerRadius" Value="8"/>
     </Style>
     <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.menu:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxCardHoverBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardHoverBrush}"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="Button.nav.selected">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button.nav.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
     </Style>
     <Style Selector="Button.nav Path.icon">
         <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}"/>
     </Style>
     <Style Selector="Button.nav.selected Path.icon">
-        <Setter Property="Stroke" Value="{StaticResource NoxAccentBrush}"/>
+        <Setter Property="Stroke" Value="{DynamicResource NoxAccentInkBrush}"/>
     </Style>
     <Style Selector="Button.menu.selected">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
     <!-- Text boxes -->
     <Style Selector="TextBox">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
-        <Setter Property="CaretBrush" Value="{StaticResource NoxAccentBrush}"/>
-        <Setter Property="SelectionBrush" Value="{StaticResource NoxSelectionBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource NoxAccentBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource NoxSelectionBrush}"/>
         <Setter Property="CornerRadius" Value="10"/>
         <Setter Property="MinHeight" Value="46"/>
         <Setter Property="Padding" Value="14,0"/>
@@ -217,56 +217,56 @@
         <Setter Property="FontSize" Value="14"/>
     </Style>
     <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedHoverBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderStrongBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}"/>
     </Style>
     <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxAccentBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxAccentInkBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
     <Style Selector="TextBox:pointerover, TextBox:focus">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="{StaticResource NoxCardBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
     </Style>
     <Style Selector="TextBox:disabled">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
     </Style>
     <Style Selector="TextBox /template/ TextBlock#PART_Watermark">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextDisabledBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextDisabledBrush}"/>
     </Style>
     <!-- Recipient locked after a successful check: drawn on the sidebar colour. -->
     <Style Selector="TextBox.locked /template/ Border#PART_BorderElement, TextBox.locked:pointerover /template/ Border#PART_BorderElement, TextBox.locked:focus /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="{StaticResource NoxSidebarBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxSidebarBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
     </Style>
 
     <!-- Combo boxes -->
     <Style Selector="ComboBox">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="CornerRadius" Value="10"/>
         <Setter Property="MinHeight" Value="46"/>
         <Setter Property="Padding" Value="14,0,8,0"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="ComboBox:pointerover /template/ Border#Background">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedHoverBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderStrongBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}"/>
     </Style>
 
     <!-- Check boxes -->
     <Style Selector="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="CheckBox:pointerover /template/ ContentPresenter#ContentPresenter">
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="CheckBox /template/ Border#NormalRectangle">
         <Setter Property="CornerRadius" Value="5"/>
@@ -274,8 +274,8 @@
 
     <!-- Progress bars -->
     <Style Selector="ProgressBar">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxAccentBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxAccentInkBrush}"/>
         <Setter Property="MinHeight" Value="6"/>
         <Setter Property="CornerRadius" Value="4"/>
     </Style>
@@ -290,30 +290,52 @@
         <Setter Property="Padding" Value="14,12"/>
         <Setter Property="Margin" Value="0,0,0,8"/>
         <Setter Property="CornerRadius" Value="12"/>
-        <Setter Property="Background" Value="{StaticResource NoxCardBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="ListBox.cards ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxCardHoverBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderStrongBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="ListBox.cards ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.cards ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.cards ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxAccentSubtleBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxAccentBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxAccentSubtleBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxAccentInkBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="ListBox.cards ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxCardHoverBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardHoverBrush}"/>
+    </Style>
+
+    <!-- Theme choice in Settings: a tile with a small preview of the theme, outlined in the accent when chosen. -->
+    <Style Selector="RadioButton.themeOption">
+        <Setter Property="Width" Value="176"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Frame" CornerRadius="12" BorderThickness="2" Padding="8"
+                        BorderBrush="{DynamicResource NoxBorderBrush}" Background="{DynamicResource NoxRaisedBrush}">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="RadioButton.themeOption:pointerover /template/ Border#Frame">
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}"/>
+    </Style>
+    <Style Selector="RadioButton.themeOption:checked /template/ Border#Frame">
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxAccentBrush}"/>
     </Style>
 
     <!-- Cards -->
     <Style Selector="Border.card">
-        <Setter Property="Background" Value="{StaticResource NoxCardBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="14"/>
     </Style>
@@ -332,10 +354,10 @@
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="ListBox.conversations ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxCardHoverBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxCardHoverBrush}"/>
     </Style>
     <Style Selector="ListBox.conversations ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.conversations ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.conversations ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
     </Style>
 
     <!-- Chat: message list without selection. -->
@@ -355,12 +377,12 @@
         <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector="Border.bubble">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
         <Setter Property="CornerRadius" Value="14,14,14,4"/>
         <Setter Property="Padding" Value="12,8,12,6"/>
     </Style>
     <Style Selector="Border.bubble.outgoing">
-        <Setter Property="Background" Value="{StaticResource NoxAccentMutedBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxAccentMutedBrush}"/>
         <Setter Property="CornerRadius" Value="14,14,4,14"/>
     </Style>
     <Style Selector="Border.banner">
@@ -372,8 +394,8 @@
 
     <!-- Tooltips -->
     <Style Selector="ToolTip">
-        <Setter Property="Background" Value="{StaticResource NoxRaisedBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource NoxBorderStrongBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
 </Styles>

@@ -3,6 +3,7 @@
              x:Class="Client.MacOS.App"
              Name="NOX"
              RequestedThemeVariant="Dark">
+    <!-- Dark by default; AppTheme switches to Light when the user chooses the light theme. -->
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

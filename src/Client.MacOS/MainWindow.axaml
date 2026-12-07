@@ -27,48 +27,48 @@
             <Setter Property="HorizontalAlignment" Value="Right"/>
         </Style>
         <Style Selector="Border.bubble.outgoing TextBlock.muted">
-            <Setter Property="Foreground" Value="#B5D8C6"/>
+            <Setter Property="Foreground" Value="{DynamicResource NoxBubbleOutTimeBrush}"/>
         </Style>
         <!-- Drop area states: hover, drag-over (class "dragover"), keyboard focus, enabled. -->
         <Style Selector="Border#DropZoneSurface">
-            <Setter Property="Background" Value="{StaticResource NoxSidebarBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource NoxSidebarBrush}"/>
         </Style>
         <Style Selector="Border#DropZoneBorder:pointerover:not(:disabled) Border#DropZoneSurface">
-            <Setter Property="Background" Value="{StaticResource NoxCardHoverBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource NoxCardHoverBrush}"/>
         </Style>
         <Style Selector="Border#DropZoneBorder.dragover Border#DropZoneSurface">
-            <Setter Property="Background" Value="{StaticResource NoxAccentSubtleBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource NoxAccentSubtleBrush}"/>
         </Style>
         <Style Selector="Rectangle#DropZoneDash">
-            <Setter Property="Stroke" Value="{StaticResource NoxBorderStrongBrush}"/>
+            <Setter Property="Stroke" Value="{DynamicResource NoxBorderStrongBrush}"/>
         </Style>
         <Style Selector="Border#DropZoneBorder:pointerover:not(:disabled) Rectangle#DropZoneDash">
-            <Setter Property="Stroke" Value="{StaticResource NoxTextDisabledBrush}"/>
+            <Setter Property="Stroke" Value="{DynamicResource NoxTextDisabledBrush}"/>
         </Style>
         <Style Selector="Border#DropZoneBorder:focus-visible Rectangle#DropZoneDash, Border#DropZoneBorder.dragover Rectangle#DropZoneDash">
-            <Setter Property="Stroke" Value="{StaticResource NoxAccentBrush}"/>
+            <Setter Property="Stroke" Value="{DynamicResource NoxAccentInkBrush}"/>
         </Style>
         <Style Selector="Border#DropZoneBorder:not(:disabled)">
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style Selector="Path#DropZoneIcon">
-            <Setter Property="Stroke" Value="{StaticResource NoxTextDisabledBrush}"/>
+            <Setter Property="Stroke" Value="{DynamicResource NoxTextDisabledBrush}"/>
         </Style>
         <Style Selector="Border#DropZoneBorder:not(:disabled) Path#DropZoneIcon">
-            <Setter Property="Stroke" Value="{StaticResource NoxAccentBrush}"/>
+            <Setter Property="Stroke" Value="{DynamicResource NoxAccentInkBrush}"/>
         </Style>
         <Style Selector="TextBlock#DropZonePromptTextBlock">
-            <Setter Property="Foreground" Value="{StaticResource NoxTextMutedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NoxTextMutedBrush}"/>
         </Style>
         <Style Selector="Border#DropZoneBorder:not(:disabled) TextBlock#DropZonePromptTextBlock">
-            <Setter Property="Foreground" Value="{StaticResource NoxTextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         </Style>
         <!-- Account card border follows hover / keyboard focus -->
         <Style Selector="Border#AccountCard">
-            <Setter Property="BorderBrush" Value="{StaticResource NoxBorderBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         </Style>
         <Style Selector="Border#AccountCard:pointerover, Border#AccountCard:focus-within">
-            <Setter Property="BorderBrush" Value="{StaticResource NoxBorderStrongBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderStrongBrush}"/>
         </Style>
         <Style Selector="Border#AccountMenu">
             <Setter Property="Transitions">
@@ -95,7 +95,7 @@
                         <TextBlock x:Name="AuthHeading" Classes="title" Text="{DynamicResource NoxText.Server}" Margin="0,0,0,16"/>
 
                         <Grid x:Name="ConnectedServerSummary" IsVisible="False" Height="44" Margin="0,0,0,8" ColumnDefinitions="Auto,*,Auto">
-                            <Ellipse Width="8" Height="8" Fill="{StaticResource NoxAccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource NoxAccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                             <TextBlock x:Name="ConnectedServerUrl" Grid.Column="1" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" Classes="muted"/>
                             <Button x:Name="ChangeServerButton" Grid.Column="2" Classes="iconButton" Width="40" Height="40" Margin="8,0,0,0"
@@ -156,7 +156,7 @@
 
                         <ScrollViewer x:Name="AuthNotice" IsVisible="False" MaxHeight="112" Margin="0,0,0,12"
                                       HorizontalScrollBarVisibility="Disabled">
-                            <TextBlock x:Name="AuthErrorTextBlock" Foreground="#FF6B6B" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="AuthErrorTextBlock" Foreground="{DynamicResource NoxErrorTextBrush}" TextWrapping="Wrap"/>
                         </ScrollViewer>
 
                         <Panel>
@@ -170,21 +170,28 @@
             </StackPanel>
             </ScrollViewer>
 
+            <!-- Dark / light theme: the icon shows the theme a click switches to. -->
+            <Button x:Name="ThemeToggleButton" Classes="iconButton" Grid.Row="1" Width="30" Height="30" CornerRadius="8"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,132,4" Click="ThemeToggle_Click">
+                <Viewbox Width="17" Height="17">
+                    <Path x:Name="ThemeToggleIcon" Classes="icon" Data="{StaticResource NoxIconSun}"/>
+                </Viewbox>
+            </Button>
             <ComboBox x:Name="LoginLanguageBox" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Center"
                       Width="120" MinHeight="30" Height="30" Margin="4,0,8,4" Background="Transparent" BorderThickness="0"
-                      Foreground="{StaticResource NoxTextMutedBrush}" Padding="10,0,4,0" FontSize="13"
+                      Foreground="{DynamicResource NoxTextMutedBrush}" Padding="10,0,4,0" FontSize="13"
                       SelectionChanged="LoginLanguageBox_SelectionChanged">
                 <ComboBoxItem Tag="it" Content="Italiano"/>
                 <ComboBoxItem Tag="en" Content="English"/>
             </ComboBox>
             <TextBlock x:Name="ClientVersionLabel" Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Center"
-                       Margin="16,0,0,4" FontSize="12" Foreground="{StaticResource NoxTextDisabledBrush}"/>
+                       Margin="16,0,0,4" FontSize="12" Foreground="{DynamicResource NoxTextDisabledBrush}"/>
         </Grid>
 
         <!-- ================= DASHBOARD ================= -->
         <Grid x:Name="MainShell" Grid.RowSpan="2" IsVisible="False" ColumnDefinitions="240,*">
             <!-- Sidebar surface, also under the title bar -->
-            <Border Background="{StaticResource NoxSidebarBrush}" BorderBrush="{StaticResource NoxBorderBrush}" BorderThickness="0,0,1,0"/>
+            <Border Background="{DynamicResource NoxSidebarBrush}" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,1,0"/>
 
             <!-- Sidebar: brand, navigation, account -->
             <Grid Margin="0,34,0,0" RowDefinitions="Auto,*,Auto,Auto">
@@ -214,7 +221,7 @@
                         <Path Classes="icon" Data="{StaticResource NoxIconSearch}"/>
                     </Viewbox>
                     <TextBlock x:Name="ConversationListEmpty" Grid.Row="3" Margin="12,4,8,0" TextWrapping="Wrap" FontSize="12"
-                               Foreground="{StaticResource NoxTextDisabledBrush}" Text="{DynamicResource NoxText.ChatNoConversations}"/>
+                               Foreground="{DynamicResource NoxTextDisabledBrush}" Text="{DynamicResource NoxText.ChatNoConversations}"/>
                     <ListBox x:Name="ConversationListBox" Grid.Row="3" Classes="conversations" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="chat:ConversationItem">
@@ -226,7 +233,7 @@
                                     <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
                                         <DockPanel>
                                             <Viewbox DockPanel.Dock="Right" Width="12" Height="12" Margin="4,0,0,0" IsVisible="{Binding IsVerified}">
-                                                <Path Classes="icon" Data="{StaticResource NoxIconShield}" Stroke="{StaticResource NoxAccentBrush}"/>
+                                                <Path Classes="icon" Data="{StaticResource NoxIconShield}" Stroke="{DynamicResource NoxAccentInkBrush}"/>
                                             </Viewbox>
                                             <TextBlock Text="{Binding Username}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
                                         </DockPanel>
@@ -235,11 +242,11 @@
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" MinWidth="28">
                                         <TextBlock Text="{Binding Time}" FontSize="11" HorizontalAlignment="Right" Classes="muted"/>
                                         <Border MinWidth="18" Height="18" CornerRadius="9" Padding="5,0" Margin="0,4,0,0" HorizontalAlignment="Right"
-                                                Background="{StaticResource NoxAccentBrush}" IsVisible="{Binding HasUnread}">
+                                                Background="{DynamicResource NoxAccentBrush}" IsVisible="{Binding HasUnread}">
                                             <TextBlock Text="{Binding UnreadText}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                       Foreground="{StaticResource NoxAccentForegroundBrush}"/>
+                                                       Foreground="{DynamicResource NoxAccentForegroundBrush}"/>
                                         </Border>
-                                        <Ellipse Width="8" Height="8" Margin="0,6,4,0" HorizontalAlignment="Right" Fill="{StaticResource NoxWarningBrush}"
+                                        <Ellipse Width="8" Height="8" Margin="0,6,4,0" HorizontalAlignment="Right" Fill="{DynamicResource NoxWarningBrush}"
                                                  IsVisible="{Binding ShowsAttentionDot}"/>
                                     </StackPanel>
                                 </Grid>
@@ -250,7 +257,7 @@
 
                 <!-- Pages: under the conversations -->
                 <StackPanel Grid.Row="2" Margin="16,8,16,12">
-                    <Border Height="1" Margin="4,0,4,8" Background="{StaticResource NoxBorderBrush}"/>
+                    <Border Height="1" Margin="4,0,4,8" Background="{DynamicResource NoxBorderBrush}"/>
                     <Button x:Name="NavIdentity" Classes="nav" Click="Nav_Click" Tag="2">
                         <StackPanel Orientation="Horizontal">
                             <Viewbox Width="18" Height="18" Margin="0,0,12,0"><Path Classes="icon" Data="{StaticResource NoxIconShield}"/></Viewbox>
@@ -273,7 +280,7 @@
 
                 <!-- Account card: hovering it (or keyboard focus inside) opens the menu above the user name. -->
                 <Border x:Name="AccountCard" Grid.Row="3" Margin="16,0,16,20" Padding="8" CornerRadius="12" BorderThickness="1"
-                        Background="{StaticResource NoxCardHoverBrush}">
+                        Background="{DynamicResource NoxCardHoverBrush}">
                     <StackPanel>
                         <Border x:Name="AccountMenu" IsVisible="False" Opacity="0">
                             <StackPanel>
@@ -289,7 +296,7 @@
                                             <Rectangle Canvas.Left="12" Width="6" Height="12" Fill="#CE2B37"/>
                                         </Canvas>
                                         <Viewbox x:Name="LanguageItCheck" DockPanel.Dock="Right" Width="14" Height="14" Opacity="0" Margin="8,0,0,0">
-                                            <Path Classes="icon" Data="{StaticResource NoxIconCheck}" StrokeThickness="2.5" Stroke="{StaticResource NoxAccentBrush}"/>
+                                            <Path Classes="icon" Data="{StaticResource NoxIconCheck}" StrokeThickness="2.5" Stroke="{DynamicResource NoxAccentInkBrush}"/>
                                         </Viewbox>
                                         <TextBlock Text="Italiano" VerticalAlignment="Center"/>
                                     </DockPanel>
@@ -304,24 +311,24 @@
                                             <Path Data="M9,0 V12 M0,6 H18" Stroke="#C8102E" StrokeThickness="2"/>
                                         </Canvas>
                                         <Viewbox x:Name="LanguageEnCheck" DockPanel.Dock="Right" Width="14" Height="14" Opacity="0" Margin="8,0,0,0">
-                                            <Path Classes="icon" Data="{StaticResource NoxIconCheck}" StrokeThickness="2.5" Stroke="{StaticResource NoxAccentBrush}"/>
+                                            <Path Classes="icon" Data="{StaticResource NoxIconCheck}" StrokeThickness="2.5" Stroke="{DynamicResource NoxAccentInkBrush}"/>
                                         </Viewbox>
                                         <TextBlock Text="English" VerticalAlignment="Center"/>
                                     </DockPanel>
                                 </Button>
-                                <Border Height="1" Margin="0,8" Background="{StaticResource NoxBorderBrush}"/>
+                                <Border Height="1" Margin="0,8" Background="{DynamicResource NoxBorderBrush}"/>
                                 <Button x:Name="LogoutButton" Classes="menu" Height="40" Click="LogoutButton_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <Viewbox Width="18" Height="18"><Path Classes="icon" Data="{StaticResource NoxIconSignOut}"/></Viewbox>
                                         <TextBlock Text="{DynamicResource NoxText.Logout}" VerticalAlignment="Center" Margin="12,0,0,0"/>
                                     </StackPanel>
                                 </Button>
-                                <Border Height="1" Margin="0,8" Background="{StaticResource NoxBorderBrush}"/>
+                                <Border Height="1" Margin="0,8" Background="{DynamicResource NoxBorderBrush}"/>
                             </StackPanel>
                         </Border>
                         <Grid Margin="4" ColumnDefinitions="Auto,*,Auto">
-                            <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource NoxAccentMutedBrush}">
-                                <Viewbox Width="16" Height="16"><Path Classes="icon" Data="{StaticResource NoxIconUser}" Stroke="{StaticResource NoxAccentBrush}"/></Viewbox>
+                            <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource NoxAccentMutedBrush}">
+                                <Viewbox Width="16" Height="16"><Path Classes="icon" Data="{StaticResource NoxIconUser}" Stroke="{DynamicResource NoxAccentInkBrush}"/></Viewbox>
                             </Border>
                             <TextBlock x:Name="SignedInUserTextBlock" Grid.Column="1" Margin="10,0,8,0" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -340,8 +347,8 @@
                 <!-- ===== HOME: no conversation open ===== -->
                 <Grid x:Name="HomePage">
                     <StackPanel x:Name="HomePanel" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440" Margin="0,0,0,40">
-                        <Border Width="76" Height="76" CornerRadius="38" Background="{StaticResource NoxAccentSubtleBrush}" HorizontalAlignment="Center">
-                            <Viewbox Width="34" Height="34"><Path Classes="icon" Data="{StaticResource NoxIconChat}" Stroke="{StaticResource NoxAccentBrush}"/></Viewbox>
+                        <Border Width="76" Height="76" CornerRadius="38" Background="{DynamicResource NoxAccentSubtleBrush}" HorizontalAlignment="Center">
+                            <Viewbox Width="34" Height="34"><Path Classes="icon" Data="{StaticResource NoxIconChat}" Stroke="{DynamicResource NoxAccentInkBrush}"/></Viewbox>
                         </Border>
                         <TextBlock Text="{DynamicResource NoxText.ChatWelcomeTitle}" FontSize="22" FontWeight="SemiBold" Margin="0,20,0,8" HorizontalAlignment="Center"/>
                         <TextBlock Classes="muted" Text="{DynamicResource NoxText.ChatWelcomeText}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="21"/>
@@ -350,15 +357,15 @@
                     </StackPanel>
                     <!-- Shown instead of the welcome when the local chat archive cannot be opened with this account's keys. -->
                     <StackPanel x:Name="HomeArchiveBlockedPanel" IsVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440" Margin="0,0,0,40">
-                        <Border Width="76" Height="76" CornerRadius="38" Background="{StaticResource NoxAccentSubtleBrush}" HorizontalAlignment="Center">
-                            <Viewbox Width="34" Height="34"><Path Classes="icon" Data="{StaticResource NoxIconAlert}" Stroke="{StaticResource NoxDangerBrush}"/></Viewbox>
+                        <Border Width="76" Height="76" CornerRadius="38" Background="{DynamicResource NoxAccentSubtleBrush}" HorizontalAlignment="Center">
+                            <Viewbox Width="34" Height="34"><Path Classes="icon" Data="{StaticResource NoxIconAlert}" Stroke="{DynamicResource NoxDangerBrush}"/></Viewbox>
                         </Border>
                         <TextBlock Text="{DynamicResource NoxText.ChatArchiveBlockedTitle}" FontSize="22" FontWeight="SemiBold" Margin="0,20,0,8"
                                    HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                         <TextBlock Classes="muted" Text="{DynamicResource NoxText.ChatArchiveBlockedText}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="21"/>
                         <Button x:Name="HomeNewArchiveButton" Classes="primary" HorizontalAlignment="Center" Margin="0,22,0,0" Padding="22,0" MinWidth="180"
                                 Click="StartNewChatArchive_Click" Content="{DynamicResource NoxText.ChatArchiveStartOver}"/>
-                        <TextBlock x:Name="HomeArchiveStatus" TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" FontSize="13" Foreground="#F87171"/>
+                        <TextBlock x:Name="HomeArchiveStatus" TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" FontSize="13" Foreground="{DynamicResource NoxErrorTextBrush}"/>
                     </StackPanel>
                 </Grid>
 
@@ -375,7 +382,7 @@
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="{StaticResource NoxWindowBrush}" BorderBrush="{StaticResource NoxBorderBrush}" BorderThickness="1"
+                                        <Border Background="{DynamicResource NoxWindowBrush}" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="1"
                                                 CornerRadius="10" Margin="4" Padding="10" MinWidth="92">
                                             <TextBlock Text="{Binding}" FontFamily="{StaticResource NoxMonoFontFamily}" FontSize="20" HorizontalAlignment="Center"/>
                                         </Border>
@@ -403,7 +410,7 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Grid ColumnDefinitions="Auto,*">
-                                    <Border Width="40" Height="40" CornerRadius="20" VerticalAlignment="Top" Background="{StaticResource NoxRaisedBrush}">
+                                    <Border Width="40" Height="40" CornerRadius="20" VerticalAlignment="Top" Background="{DynamicResource NoxRaisedBrush}">
                                         <Viewbox Width="18" Height="18"><Path Classes="icon" Data="{StaticResource NoxIconUser}"/></Viewbox>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="14,0,0,0">
@@ -412,9 +419,9 @@
                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border Background="{StaticResource NoxWindowBrush}" CornerRadius="6" Margin="2" Padding="4,3" MinWidth="58">
+                                                    <Border Background="{DynamicResource NoxWindowBrush}" CornerRadius="6" Margin="2" Padding="4,3" MinWidth="58">
                                                         <TextBlock Text="{Binding}" FontFamily="{StaticResource NoxMonoFontFamily}" FontSize="13"
-                                                                   HorizontalAlignment="Center" Foreground="{StaticResource NoxTextMutedBrush}"/>
+                                                                   HorizontalAlignment="Center" Foreground="{DynamicResource NoxTextMutedBrush}"/>
                                                     </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -443,12 +450,71 @@
                     <StackPanel>
                         <TextBlock Classes="title" Text="{DynamicResource NoxText.Settings}" Margin="0,0,0,24"/>
 
+                        <!-- Appearance: dark or light theme -->
+                        <Border Classes="card" Padding="22" Margin="0,0,0,16">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <Viewbox Width="20" Height="20" Margin="0,0,12,0">
+                                        <Path x:Name="AppearanceIcon" Classes="icon" Data="{StaticResource NoxIconMoon}" Stroke="{DynamicResource NoxAccentInkBrush}"/>
+                                    </Viewbox>
+                                    <TextBlock Classes="section" Text="{DynamicResource NoxText.Appearance}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock Classes="muted" Text="{DynamicResource NoxText.AppearanceExplanation}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                                <WrapPanel>
+                                <RadioButton x:Name="ThemeDarkOption" Classes="themeOption" GroupName="NoxTheme" Margin="0,0,12,8"
+                                             IsCheckedChanged="ThemeOption_IsCheckedChanged" AutomationProperties.Name="{DynamicResource NoxText.ThemeDark}">
+                                    <StackPanel>
+                                        <!-- Preview of the theme: always in its own colours. -->
+                                        <Border Height="72" CornerRadius="8" Background="#0E1116" ClipToBounds="True">
+                                            <Grid ColumnDefinitions="34,*">
+                                                <Border Background="#12171D" CornerRadius="8,0,0,8"/>
+                                                <StackPanel Grid.Column="1" Margin="10,12,10,0">
+                                                    <Border Height="8" Width="70" CornerRadius="4" Background="#E8ECF2" Opacity="0.55" HorizontalAlignment="Left"/>
+                                                    <Border Height="20" Width="80" CornerRadius="7" Background="#1E2630" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                                                    <Border Height="16" Width="56" CornerRadius="6" Background="#4ADE9A" HorizontalAlignment="Right" Margin="0,6,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal" Margin="2,10,0,2">
+                                            <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                                                <Path Classes="icon" Data="{StaticResource NoxIconMoon}"/>
+                                            </Viewbox>
+                                            <TextBlock Text="{DynamicResource NoxText.ThemeDark}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="ThemeLightOption" Classes="themeOption" GroupName="NoxTheme" Margin="0,0,12,8"
+                                             IsCheckedChanged="ThemeOption_IsCheckedChanged" AutomationProperties.Name="{DynamicResource NoxText.ThemeLight}">
+                                    <StackPanel>
+                                        <!-- Preview of the theme: always in its own colours. -->
+                                        <Border Height="72" CornerRadius="8" Background="#F2EDE3" ClipToBounds="True">
+                                            <Grid ColumnDefinitions="34,*">
+                                                <Border Background="#EAE3D7" CornerRadius="8,0,0,8"/>
+                                                <StackPanel Grid.Column="1" Margin="10,12,10,0">
+                                                    <Border Height="8" Width="70" CornerRadius="4" Background="#2B261F" Opacity="0.55" HorizontalAlignment="Left"/>
+                                                    <Border Height="20" Width="80" CornerRadius="7" Background="#E7E0D3" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                                                    <Border Height="16" Width="56" CornerRadius="6" Background="#4ADE9A" HorizontalAlignment="Right" Margin="0,6,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal" Margin="2,10,0,2">
+                                            <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                                                <Path Classes="icon" Data="{StaticResource NoxIconSun}"/>
+                                            </Viewbox>
+                                            <TextBlock Text="{DynamicResource NoxText.ThemeLight}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Saved password (Keychain), shown only when this account has one -->
                         <Border x:Name="SavedPasswordCard" Classes="card" Padding="22" Margin="0,0,0,16" IsVisible="False">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                                     <Viewbox Width="20" Height="20" Margin="0,0,12,0">
-                                        <Path Classes="icon" Data="{StaticResource NoxIconLock}" Stroke="{StaticResource NoxAccentBrush}"/>
+                                        <Path Classes="icon" Data="{StaticResource NoxIconLock}" Stroke="{DynamicResource NoxAccentInkBrush}"/>
                                     </Viewbox>
                                     <TextBlock Classes="section" Text="{DynamicResource NoxText.SavedPasswordTitle}" VerticalAlignment="Center"/>
                                 </StackPanel>
@@ -466,7 +532,7 @@
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                                     <Viewbox Width="20" Height="20" Margin="0,0,12,0">
-                                        <Path Classes="icon" Data="{StaticResource NoxIconDatabase}" Stroke="{StaticResource NoxAccentBrush}"/>
+                                        <Path Classes="icon" Data="{StaticResource NoxIconDatabase}" Stroke="{DynamicResource NoxAccentInkBrush}"/>
                                     </Viewbox>
                                     <TextBlock Classes="section" Text="{DynamicResource NoxText.ChatArchive}" VerticalAlignment="Center"/>
                                 </StackPanel>
@@ -508,7 +574,7 @@
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                     <Viewbox Width="20" Height="20" Margin="0,0,12,0">
-                                        <Path Classes="icon" Data="{StaticResource NoxIconFolder}" Stroke="{StaticResource NoxAccentBrush}"/>
+                                        <Path Classes="icon" Data="{StaticResource NoxIconFolder}" Stroke="{DynamicResource NoxAccentInkBrush}"/>
                                     </Viewbox>
                                     <TextBlock Classes="section" Text="{DynamicResource NoxText.DefaultFolder}" VerticalAlignment="Center"/>
                                 </StackPanel>
@@ -531,7 +597,7 @@
                             <StackPanel Spacing="8">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                     <Viewbox Width="20" Height="20" Margin="0,0,12,0">
-                                        <Path Classes="icon" Data="{StaticResource NoxIconBell}" Stroke="{StaticResource NoxAccentBrush}"/>
+                                        <Path Classes="icon" Data="{StaticResource NoxIconBell}" Stroke="{DynamicResource NoxAccentInkBrush}"/>
                                     </Viewbox>
                                     <TextBlock Classes="section" Text="{DynamicResource NoxText.Notifications}" VerticalAlignment="Center"/>
                                 </StackPanel>
@@ -545,7 +611,7 @@
                             <StackPanel Spacing="8">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                     <Viewbox Width="20" Height="20" Margin="0,0,12,0">
-                                        <Path Classes="icon" Data="{StaticResource NoxIconMoon}" Stroke="{StaticResource NoxAccentBrush}"/>
+                                        <Path Classes="icon" Data="{StaticResource NoxIconMoon}" Stroke="{DynamicResource NoxAccentInkBrush}"/>
                                     </Viewbox>
                                     <TextBlock Classes="section" Text="{DynamicResource NoxText.RunInBackground}" VerticalAlignment="Center"/>
                                 </StackPanel>
@@ -559,7 +625,7 @@
 
                 <!-- ===== CHAT: one conversation ===== -->
                 <Grid x:Name="ChatPage" IsVisible="False" Margin="-36,-24,-36,-32" RowDefinitions="Auto,Auto,*,Auto" DragDrop.AllowDrop="True">
-                    <Border BorderBrush="{StaticResource NoxBorderBrush}" BorderThickness="0,0,0,1" Padding="24,10,16,10">
+                    <Border BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,0,1" Padding="24,10,16,10">
                         <DockPanel>
                             <Button x:Name="ChatMenuButton" DockPanel.Dock="Right" Classes="iconButton" Width="40" Height="40"
                                     ToolTip.Tip="{DynamicResource NoxText.ChatMoreActions}">
@@ -573,7 +639,7 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                            <Border x:Name="ChatHeaderAvatar" Width="40" Height="40" CornerRadius="20" Background="{StaticResource NoxAccentMutedBrush}">
+                            <Border x:Name="ChatHeaderAvatar" Width="40" Height="40" CornerRadius="20" Background="{DynamicResource NoxAccentMutedBrush}">
                                 <TextBlock x:Name="ChatHeaderInitials" Foreground="White" FontWeight="SemiBold" FontSize="15"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
@@ -592,27 +658,27 @@
                     </Border>
 
                     <StackPanel Grid.Row="1" Margin="24,12,24,0" MaxWidth="980">
-                        <Border x:Name="IdentityChangedBanner" Classes="banner" Background="#2A1715" BorderBrush="{StaticResource NoxDangerBrush}" IsVisible="False">
+                        <Border x:Name="IdentityChangedBanner" Classes="banner" Background="{DynamicResource NoxDangerSubtleBrush}" BorderBrush="{DynamicResource NoxDangerBrush}" IsVisible="False">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
                                     <Button Content="{DynamicResource NoxText.ChatIgnore}" MinHeight="34" Height="34" Click="IgnoreIdentity_Click"/>
                                     <Button Content="{DynamicResource NoxText.ChatVerifyAndAccept}" Classes="primary" MinHeight="34" Height="34" Click="AcceptIdentity_Click"/>
                                 </StackPanel>
-                                <Viewbox Width="18" Height="18" Margin="0,0,10,0"><Path Classes="icon" Data="{StaticResource NoxIconAlert}" Stroke="#F87171"/></Viewbox>
+                                <Viewbox Width="18" Height="18" Margin="0,0,10,0"><Path Classes="icon" Data="{StaticResource NoxIconAlert}" Stroke="{DynamicResource NoxErrorTextBrush}"/></Viewbox>
                                 <TextBlock x:Name="IdentityChangedText" TextWrapping="Wrap" VerticalAlignment="Center"/>
                             </DockPanel>
                         </Border>
-                        <Border x:Name="NewContactBanner" Classes="banner" Background="#1F2A1F" BorderBrush="{StaticResource NoxWarningBrush}" IsVisible="False">
+                        <Border x:Name="NewContactBanner" Classes="banner" Background="{DynamicResource NoxBannerBrush}" BorderBrush="{DynamicResource NoxWarningBrush}" IsVisible="False">
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Content="{DynamicResource NoxText.ChatVerify}" MinHeight="34" Height="34" Margin="12,0,0,0"
                                         VerticalAlignment="Center" Click="VerifyChatFingerprint_Click"/>
-                                <Viewbox Width="18" Height="18" Margin="0,0,10,0"><Path Classes="icon" Data="{StaticResource NoxIconFingerprint}" Stroke="{StaticResource NoxWarningBrush}"/></Viewbox>
+                                <Viewbox Width="18" Height="18" Margin="0,0,10,0"><Path Classes="icon" Data="{StaticResource NoxIconFingerprint}" Stroke="{DynamicResource NoxWarningBrush}"/></Viewbox>
                                 <TextBlock x:Name="NewContactBannerText" Text="{DynamicResource NoxText.ChatNewContactBanner}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                             </DockPanel>
                         </Border>
-                        <Border x:Name="ChatInfoBanner" Classes="banner" Background="{StaticResource NoxCardBrush}" BorderBrush="{StaticResource NoxBorderStrongBrush}" IsVisible="False">
+                        <Border x:Name="ChatInfoBanner" Classes="banner" Background="{DynamicResource NoxCardBrush}" BorderBrush="{DynamicResource NoxBorderStrongBrush}" IsVisible="False">
                             <DockPanel>
-                                <Viewbox Width="18" Height="18" Margin="0,0,10,0"><Path Classes="icon" Data="{StaticResource NoxIconAlert}" Stroke="{StaticResource NoxWarningBrush}"/></Viewbox>
+                                <Viewbox Width="18" Height="18" Margin="0,0,10,0"><Path Classes="icon" Data="{StaticResource NoxIconAlert}" Stroke="{DynamicResource NoxWarningBrush}"/></Viewbox>
                                 <TextBlock x:Name="ChatInfoBannerText" TextWrapping="Wrap" VerticalAlignment="Center"/>
                             </DockPanel>
                         </Border>
@@ -620,8 +686,8 @@
 
                     <Grid Grid.Row="2">
                         <StackPanel x:Name="ChatEmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40,0" MaxWidth="420">
-                            <Border Width="72" Height="72" CornerRadius="36" Background="{StaticResource NoxAccentSubtleBrush}" HorizontalAlignment="Center">
-                                <Viewbox Width="32" Height="32"><Path Classes="icon" Data="{StaticResource NoxIconLock}" Stroke="{StaticResource NoxAccentBrush}" StrokeThickness="1.8"/></Viewbox>
+                            <Border Width="72" Height="72" CornerRadius="36" Background="{DynamicResource NoxAccentSubtleBrush}" HorizontalAlignment="Center">
+                                <Viewbox Width="32" Height="32"><Path Classes="icon" Data="{StaticResource NoxIconLock}" Stroke="{DynamicResource NoxAccentInkBrush}" StrokeThickness="1.8"/></Viewbox>
                             </Border>
                             <TextBlock x:Name="ChatEmptyText" Classes="muted" Margin="0,16,0,0" TextAlignment="Center" TextWrapping="Wrap" FontSize="15"/>
                         </StackPanel>
@@ -631,11 +697,11 @@
                                 <DataTemplate DataType="chat:ChatBubble">
                                     <Panel Margin="0,2">
                                         <Border IsVisible="{Binding IsDaySeparator}" HorizontalAlignment="Center" Padding="12,4" CornerRadius="10" Margin="0,12,0,8"
-                                                Background="{StaticResource NoxRaisedBrush}">
+                                                Background="{DynamicResource NoxRaisedBrush}">
                                             <TextBlock Text="{Binding DayText}" FontSize="12" Classes="muted"/>
                                         </Border>
                                         <Border IsVisible="{Binding IsNotice}" HorizontalAlignment="Center" MaxWidth="560" Padding="12,6" CornerRadius="10" Margin="0,6"
-                                                BorderThickness="1" BorderBrush="{StaticResource NoxWarningBrush}" Background="#1F1B12">
+                                                BorderThickness="1" BorderBrush="{DynamicResource NoxWarningBrush}" Background="{DynamicResource NoxWarningSubtleBrush}">
                                             <TextBlock Text="{Binding NoticeText}" TextWrapping="Wrap" TextAlignment="Center" FontSize="12"/>
                                         </Border>
                                         <StackPanel IsVisible="{Binding IsMessage}" Classes="bubbleHost" Classes.outgoing="{Binding IsOutgoing}"
@@ -643,7 +709,7 @@
                                             <Border Classes="bubble" Classes.outgoing="{Binding IsOutgoing}">
                                                 <StackPanel>
                                                     <SelectableTextBlock IsVisible="{Binding IsText}" Text="{Binding Text}" TextWrapping="Wrap"
-                                                                         SelectionBrush="{StaticResource NoxSelectionBrush}"/>
+                                                                         SelectionBrush="{DynamicResource NoxSelectionBrush}"/>
                                                     <Button Tag="preview" Classes="thumbnail" Padding="0" Margin="-6,-2,-6,8" MinHeight="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                                             Cursor="Hand" Focusable="False" Background="Transparent" BorderThickness="0" ToolTip.Tip="{Binding FileName}">
                                                         <Button.IsVisible>
@@ -664,9 +730,9 @@
                                                         </Border>
                                                     </Button>
                                                     <Grid IsVisible="{Binding IsFile}" MinWidth="240" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-                                                        <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource NoxAccentSubtleBrush}" VerticalAlignment="Top">
+                                                        <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource NoxAccentSubtleBrush}" VerticalAlignment="Top">
                                                             <Viewbox Width="20" Height="20">
-                                                                <Path Classes="icon" Stroke="{StaticResource NoxAccentBrush}"
+                                                                <Path Classes="icon" Stroke="{DynamicResource NoxAccentInkBrush}"
                                                                       Data="{Binding FileIcon, Converter={StaticResource FileIconConverter}}"/>
                                                             </Viewbox>
                                                         </Border>
@@ -678,7 +744,7 @@
                                                             <Button Tag="download" Content="{DynamicResource NoxText.Download}" MinHeight="32" Height="32" FontSize="13"
                                                                     IsVisible="{Binding CanDownload}"/>
                                                             <StackPanel Orientation="Horizontal" IsVisible="{Binding IsTransferring}" VerticalAlignment="Center">
-                                                                <Path Classes="spinner" Width="16" Height="16" Stretch="Uniform" StrokeThickness="2.2" Stroke="{StaticResource NoxAccentBrush}"
+                                                                <Path Classes="spinner" Width="16" Height="16" Stretch="Uniform" StrokeThickness="2.2" Stroke="{DynamicResource NoxAccentInkBrush}"
                                                                       StrokeLineCap="Round" Data="M 12,2 A 10,10 0 1 1 2,12"/>
                                                                 <TextBlock Text="{Binding ProgressText}" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center"/>
                                                             </StackPanel>
@@ -694,19 +760,19 @@
                                                             <Path Classes="icon" Data="{StaticResource NoxIconClock}" StrokeThickness="2.4"/>
                                                         </Viewbox>
                                                         <Viewbox Width="12" Height="12" Margin="5,0,0,0" IsVisible="{Binding IsSent}">
-                                                            <Path Classes="icon" Data="{StaticResource NoxIconCheck}" StrokeThickness="2.8" Stroke="{StaticResource NoxAccentBrush}"/>
+                                                            <Path Classes="icon" Data="{StaticResource NoxIconCheck}" StrokeThickness="2.8" Stroke="{DynamicResource NoxAccentInkBrush}"/>
                                                         </Viewbox>
                                                         <Viewbox Width="12" Height="12" Margin="5,0,0,0" IsVisible="{Binding IsFailed}">
-                                                            <Path Classes="icon" Data="{StaticResource NoxIconAlert}" StrokeThickness="2.6" Stroke="#F87171"/>
+                                                            <Path Classes="icon" Data="{StaticResource NoxIconAlert}" StrokeThickness="2.6" Stroke="{DynamicResource NoxErrorTextBrush}"/>
                                                         </Viewbox>
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Border>
                                             <DockPanel IsVisible="{Binding IsFailed}" HorizontalAlignment="Right" Margin="0,4,2,0">
                                                 <Button DockPanel.Dock="Right" Tag="retry" Classes="link" Padding="0" MinHeight="0" Margin="10,0,0,0">
-                                                    <TextBlock Text="{DynamicResource NoxText.ChatRetry}" FontSize="12" Foreground="{StaticResource NoxAccentBrush}"/>
+                                                    <TextBlock Text="{DynamicResource NoxText.ChatRetry}" FontSize="12" Foreground="{DynamicResource NoxAccentInkBrush}"/>
                                                 </Button>
-                                                <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="#F87171" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource NoxErrorTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                             </DockPanel>
                                         </StackPanel>
                                     </Panel>
@@ -715,9 +781,9 @@
                         </ListBox>
 
                         <Border x:Name="ChatDropOverlay" Margin="16" CornerRadius="16" BorderThickness="2" IsVisible="False" IsHitTestVisible="False"
-                                BorderBrush="{StaticResource NoxAccentBrush}" Background="#CC0E1116">
+                                BorderBrush="{DynamicResource NoxAccentInkBrush}" Background="{DynamicResource NoxOverlayBrush}">
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                <Viewbox Width="36" Height="36"><Path Classes="icon" Data="{StaticResource NoxIconPaperclip}" Stroke="{StaticResource NoxAccentBrush}"/></Viewbox>
+                                <Viewbox Width="36" Height="36"><Path Classes="icon" Data="{StaticResource NoxIconPaperclip}" Stroke="{DynamicResource NoxAccentInkBrush}"/></Viewbox>
                                 <TextBlock Text="{DynamicResource NoxText.ChatDropFiles}" Margin="0,12,0,0" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
@@ -725,13 +791,13 @@
                         <Button x:Name="NewMessagesButton" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12" MinHeight="34" Height="34"
                                 IsVisible="False" Click="NewMessagesButton_Click">
                             <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="14" Height="14" Margin="0,0,6,0"><Path Classes="icon" Data="{StaticResource NoxIconArrowDown}" StrokeThickness="2.4" Stroke="{StaticResource NoxAccentBrush}"/></Viewbox>
+                                <Viewbox Width="14" Height="14" Margin="0,0,6,0"><Path Classes="icon" Data="{StaticResource NoxIconArrowDown}" StrokeThickness="2.4" Stroke="{DynamicResource NoxAccentInkBrush}"/></Viewbox>
                                 <TextBlock Text="{DynamicResource NoxText.ChatNewMessages}" FontSize="13" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </Grid>
 
-                    <Border Grid.Row="3" BorderBrush="{StaticResource NoxBorderBrush}" BorderThickness="0,1,0,0" Padding="14,12,24,14">
+                    <Border Grid.Row="3" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,1,0,0" Padding="14,12,24,14">
                         <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" MaxWidth="980">
                             <Button x:Name="AttachButton" Classes="iconButton" Width="44" Height="44" VerticalAlignment="Bottom" Margin="0,0,6,0"
                                     ToolTip.Tip="{DynamicResource NoxText.ChatAttach}" Click="AttachButton_Click">

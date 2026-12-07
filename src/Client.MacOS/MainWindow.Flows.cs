@@ -23,7 +23,7 @@ namespace Client.MacOS
         private async void SignInButton_Click(object sender, RoutedEventArgs e)
         {
             AuthErrorTextBlock.Text = string.Empty;
-            AuthErrorTextBlock.Foreground = Brushes.IndianRed;
+            SetThemeBrush(AuthErrorTextBlock, TextBlock.ForegroundProperty, "NoxErrorTextBrush");
 
             if (!TryGetServerAddress(out string serverUrl))
             {
@@ -247,9 +247,9 @@ namespace Client.MacOS
                 : mismatch ? Texts.T("PasswordsDoNotMatch")
                 : !valid ? Texts.T("RepeatThePasswordToConfirmIt")
                 : Texts.T("PasswordMeetsTheRequirements");
-            RegistrationPasswordHint.Foreground = valid ? Brushes.LightGreen
-                : missing.Length == 0 && mismatch ? Brushes.IndianRed
-                : Res("TextMutedBrush");
+            SetThemeBrush(RegistrationPasswordHint, TextBlock.ForegroundProperty, valid ? "NoxAccentInkBrush"
+                : missing.Length == 0 && mismatch ? "NoxErrorTextBrush"
+                : "NoxTextMutedBrush");
             RegistrationPasswordHint.IsVisible = true;
             CreateAccountButton.IsEnabled = valid && ServerSchemeBox.IsEnabled;
         }
@@ -291,7 +291,7 @@ namespace Client.MacOS
             catch (Exception ex)
             {
                 ResetServerConnectionState();
-                AuthErrorTextBlock.Foreground = Brushes.IndianRed;
+                SetThemeBrush(AuthErrorTextBlock, TextBlock.ForegroundProperty, "NoxErrorTextBrush");
                 AuthErrorTextBlock.Text = GetUserFacingError(ex);
             }
             finally
@@ -473,14 +473,14 @@ namespace Client.MacOS
 
                 await _apiClient.RegisterAsync(serverUrl, request);
 
-                AuthErrorTextBlock.Foreground = Brushes.LightGreen;
+                SetThemeBrush(AuthErrorTextBlock, TextBlock.ForegroundProperty, "NoxAccentInkBrush");
                 SetUsernameChoice(null);
                 AuthErrorTextBlock.Text = Texts.T("AccountCreatedSelectContinueToSign");
                 UsernameTextBox.Focus();
             }
             catch (Exception ex)
             {
-                AuthErrorTextBlock.Foreground = Brushes.IndianRed;
+                SetThemeBrush(AuthErrorTextBlock, TextBlock.ForegroundProperty, "NoxErrorTextBrush");
                 AuthErrorTextBlock.Text = GetUserFacingError(ex);
             }
             finally

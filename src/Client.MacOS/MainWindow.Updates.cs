@@ -54,7 +54,7 @@ public partial class MainWindow
     private void ShowUpdateOnVersionLabel()
     {
         if (_availableUpdate is null) return;
-        ClientVersionLabel.Foreground = Res("NoxAccentBrush");
+        SetThemeBrush(ClientVersionLabel, TextBlock.ForegroundProperty, "NoxAccentInkBrush");
         ClientVersionLabel.Cursor = new Cursor(StandardCursorType.Hand);
         RefreshUpdateTooltip();
     }

@@ -128,7 +128,7 @@ public partial class MainWindow
 
     private void SetArchiveStatus(string text, bool error)
     {
-        ChatArchiveStatus.Foreground = error ? new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71)) : (Brush)FindResource("NoxAccentBrush");
+        ChatArchiveStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, error ? "NoxErrorTextBrush" : "NoxAccentInkBrush");
         ChatArchiveStatus.Text = text;
     }
 }

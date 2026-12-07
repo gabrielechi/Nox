@@ -347,10 +347,11 @@ public partial class MainWindow
         ChatVerificationText.Text = self ? Texts.T("ChatYourDevicesOnly")
             : conversation.PendingIdentity is not null ? Texts.T("ChatIdentityChangedShort")
             : verified ? Texts.T("ChatVerified") : Texts.T("ChatNotVerified");
-        ChatVerificationText.Foreground = verified ? (Brush)FindResource("NoxAccentBrush")
-            : conversation.PendingIdentity is not null ? new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71))
-            : (Brush)FindResource("NoxWarningBrush");
-        ChatVerificationIcon.Stroke = ChatVerificationText.Foreground;
+        string verificationBrush = verified ? "NoxAccentInkBrush"
+            : conversation.PendingIdentity is not null ? "NoxErrorTextBrush"
+            : "NoxWarningBrush";
+        ChatVerificationText.SetResourceReference(TextBlock.ForegroundProperty, verificationBrush);
+        ChatVerificationIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, verificationBrush);
         ChatVerificationButton.IsEnabled = !self;
 
         IdentityChangedBanner.Visibility = conversation.PendingIdentity is not null ? Visibility.Visible : Visibility.Collapsed;
@@ -448,7 +449,7 @@ public partial class MainWindow
     private void ComposerStatusFor(string text)
     {
         _composerStatusIsLength = false;
-        ComposerStatus.Foreground = new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71));
+        ComposerStatus.SetResourceReference(TextBlock.ForegroundProperty, "NoxErrorTextBrush");
         ComposerStatus.Text = text;
     }
 
@@ -513,7 +514,7 @@ public partial class MainWindow
         }
         else if (length > ChatService.MaximumTextLength - 1000)
         {
-            ComposerStatus.Foreground = (Brush)FindResource("NoxWarningBrush");
+            ComposerStatus.SetResourceReference(TextBlock.ForegroundProperty, "NoxWarningBrush");
             ComposerStatus.Text = Texts.T("ChatCharacterCounter", length, ChatService.MaximumTextLength);
             _composerStatusIsLength = true;
         }
@@ -891,7 +892,7 @@ public partial class MainWindow
         };
         dialog.SourceInitialized += (_, _) => ApplyNativeTitleBarColors(dialog);
         var panel = new StackPanel { Margin = new Thickness(18) };
-        panel.Children.Add(new TextBlock { Text = Texts.T("ChatNew"), FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("AccentBrush") });
+        panel.Children.Add(new TextBlock { Text = Texts.T("ChatNew"), FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("NoxAccentInkBrush") });
         panel.Children.Add(new TextBlock { Text = Texts.T("ChatNewExplanation"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 12),
             Foreground = (Brush)FindResource("TextMutedBrush") });
         var input = new TextBox();

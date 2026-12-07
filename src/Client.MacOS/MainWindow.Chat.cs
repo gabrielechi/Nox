@@ -43,7 +43,6 @@ public partial class MainWindow
     // user sets it aside. Both are null while the chat works.
     private string? _blockedChatArchive;
     private string? _chatRetryPassword;
-    private static readonly IBrush ErrorBrush = new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71));
 
     private void InitializeChatUi()
     {
@@ -353,9 +352,9 @@ public partial class MainWindow
         ChatVerificationText.Text = self ? Texts.T("ChatYourDevicesOnly")
             : conversation.PendingIdentity is not null ? Texts.T("ChatIdentityChangedShort")
             : verified ? Texts.T("ChatVerified") : Texts.T("ChatNotVerified");
-        IBrush color = verified ? Res("NoxAccentBrush") : conversation.PendingIdentity is not null ? ErrorBrush : Res("NoxWarningBrush");
-        ChatVerificationText.Foreground = color;
-        ChatVerificationIcon.Stroke = color;
+        string color = verified ? "NoxAccentInkBrush" : conversation.PendingIdentity is not null ? "NoxErrorTextBrush" : "NoxWarningBrush";
+        SetThemeBrush(ChatVerificationText, TextBlock.ForegroundProperty, color);
+        SetThemeBrush(ChatVerificationIcon, Avalonia.Controls.Shapes.Shape.StrokeProperty, color);
         ChatVerificationButton.IsEnabled = !self;
 
         IdentityChangedBanner.IsVisible = conversation.PendingIdentity is not null;
@@ -446,17 +445,17 @@ public partial class MainWindow
         QueueConversationListRefresh();
     }
 
-    private void SetComposerStatus(string text, IBrush? color)
+    private void SetComposerStatus(string text, string? brushKey)
     {
         ComposerStatus.Text = text;
-        if (color is not null) ComposerStatus.Foreground = color;
+        if (brushKey is not null) SetThemeBrush(ComposerStatus, TextBlock.ForegroundProperty, brushKey);
         ComposerStatus.IsVisible = text.Length > 0;
     }
 
     private void ComposerStatusFor(string text)
     {
         _composerStatusIsLength = false;
-        SetComposerStatus(text, ErrorBrush);
+        SetComposerStatus(text, "NoxErrorTextBrush");
     }
 
     // ------------------------------------------------------------------ scrolling
@@ -504,7 +503,7 @@ public partial class MainWindow
         }
         else if (length > ChatService.MaximumTextLength - 1000)
         {
-            SetComposerStatus(Texts.T("ChatCharacterCounter", length, ChatService.MaximumTextLength), Res("NoxWarningBrush"));
+            SetComposerStatus(Texts.T("ChatCharacterCounter", length, ChatService.MaximumTextLength), "NoxWarningBrush");
             _composerStatusIsLength = true;
         }
         else if (_composerStatusIsLength)
@@ -882,7 +881,7 @@ public partial class MainWindow
             Background = Res("NoxWindowBrush")
         };
         var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
-        panel.Children.Add(new TextBlock { Text = Texts.T("ChatNew"), FontSize = 20, FontWeight = FontWeight.SemiBold, Foreground = Res("NoxAccentBrush") });
+        panel.Children.Add(new TextBlock { Text = Texts.T("ChatNew"), FontSize = 20, FontWeight = FontWeight.SemiBold, Foreground = Res("NoxAccentInkBrush") });
         panel.Children.Add(new TextBlock { Text = Texts.T("ChatNewExplanation"), TextWrapping = TextWrapping.Wrap, Foreground = Res("NoxTextMutedBrush") });
         var input = new TextBox { Watermark = Texts.T("Username") };
         input.TextChanged += (_, _) =>

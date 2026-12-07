@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Client.Core;
+using Client.Core.Models;
 using Client.Core.Services;
 
 namespace Client.MacOS;
@@ -25,7 +26,9 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         Texts.LanguageChanged += PublishTexts;
-        Texts.Apply(new ClientAppSettingsService().Load().Language);
+        ClientAppSettings settings = new ClientAppSettingsService().Load();
+        Texts.Apply(settings.Language);
+        AppTheme.Apply(settings.Theme);
         PublishTexts();
     }
 
