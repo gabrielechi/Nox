@@ -98,6 +98,8 @@ enum MobileStrings {
         "AndroidNotificationsBlocked": "Le notifiche di NOX sono disattivate nelle impostazioni di Android.",
         "AndroidOpenSettings": "Apri impostazioni",
         "AndroidLegacyFingerprint": "Fingerprint precedente a NOX 5.0: verificalo di nuovo.",
+        "IosLoading": "Caricamento…",
+        "IosLastFourCharacters": "Ultimi quattro caratteri dell'impronta",
     ]
 
     static let english: [String: String] = [
@@ -196,5 +198,7 @@ enum MobileStrings {
         "AndroidNotificationsBlocked": "NOX notifications are turned off in the Android settings.",
         "AndroidOpenSettings": "Open settings",
         "AndroidLegacyFingerprint": "Fingerprint older than NOX 5.0: verify it again.",
+        "IosLoading": "Loading…",
+        "IosLastFourCharacters": "Last four characters of the fingerprint",
     ]
 }
