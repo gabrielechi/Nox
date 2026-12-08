@@ -275,7 +275,7 @@ private struct SignInStep: View {
                          onSubmit: actions.signIn)
                 .accessibilityIdentifier("password")
             if state.canRemember && !state.hasSavedPassword {
-                Toggle(isOn: Binding(get: { state.remember }, set: actions.rememberChanged)) {
+                Toggle(isOn: Binding(get: { state.remember }, set: { actions.rememberChanged($0) })) {
                     Text(tr("AndroidRememberPasswordBiometric")).noxText(.bodySmall).foregroundStyle(palette.onSurfaceVariant)
                 }
                 .tint(palette.primary)
