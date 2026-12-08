@@ -101,8 +101,8 @@ public final class VaultSession: @unchecked Sendable {
     public func markKemPreKeyConsumed(_ keyId: Int) { mutable.withLock { _ = $0.consumedKem.insert(keyId) } }
 
     /// Runs `block` with exclusive access to the vault; re-entrant within the same task tree.
-    public func edit<T>(isolation: isolated (any Actor)? = #isolation,
-                        _ block: (UserKeyPayload) async throws -> sending T) async throws -> sending T {
+    public func edit<T: Sendable>(isolation: isolated (any Actor)? = #isolation,
+                                  _ block: (UserKeyPayload) async throws -> T) async throws -> T {
         if Self.owner == ObjectIdentifier(self) { return try await block(vault) }
         await lock.lock()
         defer { lock.unlock() }

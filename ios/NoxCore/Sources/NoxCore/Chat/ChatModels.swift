@@ -3,7 +3,6 @@ import Foundation
 // The chat history as stored in the local archive. Names and JSON shape are those of the desktop clients and of
 // Android, so an archive exported on another platform opens here and the other way round. Enums by name.
 
-private let epoch = Date(timeIntervalSince1970: 0)
 
 public enum ChatDirection: String, Sendable, CaseIterable { case incoming = "Incoming", outgoing = "Outgoing" }
 
