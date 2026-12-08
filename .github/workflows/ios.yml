@@ -1,0 +1,126 @@
+name: iOS
+
+# The iOS app (ios/): protocol tests of NoxCore, interop with the real server and with the desktop client, unit tests
+# of the app and its first launch on a simulator, plus an unsigned simulator build.
+# It produces workflow artifacts only: no tag, no GitHub release and no signing, because the v.* tags and the releases
+# belong to the Windows and macOS clients (release.yml) and the distribution of the iOS app is not decided yet.
+
+on:
+  push:
+    branches: ['ios', 'ios-*', 'ios/**']
+    paths:
+      - 'ios/**'
+      - 'src/Server/**'
+      - 'src/Shared/**'
+      - 'src/Client.Core/**'
+      - 'src/CryptoEngine/**'
+      - 'android/interop/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NOX_PORT: 5080
+
+jobs:
+  build:
+    name: Tests, interop and simulator build
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache of SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/NoxCore/.build
+            ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('ios/NoxCore/Package.swift') }}
+
+      - name: Tools
+        run: |
+          brew install xcodegen
+          xcodebuild -version
+          swift --version
+
+      - name: Start the NOX server of this repository
+        run: android/interop/start-server.sh "$NOX_PORT" "$RUNNER_TEMP/nox"
+
+      - name: Build the desktop peer (src/Client.Core from the command line)
+        run: dotnet build android/interop/DesktopPeer --configuration Release --output "$RUNNER_TEMP/desktop-peer" --nologo
+
+      - name: NoxCore tests and interop
+        working-directory: ios/NoxCore
+        env:
+          NOX_SERVER: http://127.0.0.1:${{ env.NOX_PORT }}
+          NOX_DESKTOP_PEER: dotnet ${{ runner.temp }}/desktop-peer/DesktopPeer.dll
+        run: swift test --xunit-output "$RUNNER_TEMP/noxcore.xml"
+
+      - name: Interop tests really ran
+        run: |
+          for suite in RealServerInteropTests DesktopInteropTests; do
+            grep -q "$suite" "$RUNNER_TEMP"/noxcore*.xml || { echo "::error::$suite did not run"; exit 1; }
+          done
+          if grep -q '<skipped' "$RUNNER_TEMP"/noxcore*.xml; then echo "::error::some tests were skipped"; exit 1; fi
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen
+
+      - name: Pick a simulator
+        id: simulator
+        run: |
+          id=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, reverse=True):
+              if "iOS" not in runtime: continue
+              for d in devices[runtime]:
+                  if d["name"].startswith("iPhone"):
+                      print(d["udid"]); sys.exit(0)
+          sys.exit(1)')
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: App tests on the simulator
+        working-directory: ios
+        run: >
+          xcodebuild test -project Nox.xcodeproj -scheme Nox
+          -destination "id=${{ steps.simulator.outputs.id }}"
+          -resultBundlePath "$RUNNER_TEMP/NoxApp.xcresult"
+          CODE_SIGNING_ALLOWED=NO
+
+      - name: Simulator build
+        working-directory: ios
+        run: >
+          xcodebuild build -project Nox.xcodeproj -scheme Nox -configuration Release
+          -sdk iphonesimulator -derivedDataPath "$RUNNER_TEMP/derived"
+          CODE_SIGNING_ALLOWED=NO
+
+      - name: Server log
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/nox/server.log" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: nox-ios-test-results
+          path: |
+            ${{ runner.temp }}/NoxApp.xcresult
+            ${{ runner.temp }}/noxcore*.xml
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nox-ios-simulator-app
+          path: ${{ runner.temp }}/derived/Build/Products/Release-iphonesimulator/Nox.app

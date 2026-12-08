@@ -1,0 +1,90 @@
+# XcodeGen: `xcodegen` in this folder writes Nox.xcodeproj (not in git).
+name: Nox
+options:
+  bundleIdPrefix: com.gabrielechi
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: it
+  defaultConfig: Debug
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "5.2.0"
+    CURRENT_PROJECT_VERSION: "50200"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+packages:
+  NoxCore:
+    path: NoxCore
+targets:
+  Nox:
+    type: application
+    platform: iOS
+    sources:
+      - path: NoxApp
+    dependencies:
+      - package: NoxCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gabrielechi.nox
+        PRODUCT_NAME: Nox
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: NoxApp/Info.plist
+      properties:
+        CFBundleDisplayName: NOX
+        CFBundleDevelopmentRegion: it
+        CFBundleLocalizations: [it, en]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSFaceIDUsageDescription: "NOX usa Face ID per sbloccare l'app con la password salvata in questo iPhone."
+        NSLocalNetworkUsageDescription: "NOX si collega al server NOX della tua rete locale per inviare e ricevere messaggi cifrati."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  NoxAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: NoxAppTests
+    dependencies:
+      - target: Nox
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  NoxAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: NoxAppUITests
+    dependencies:
+      - target: Nox
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Nox
+schemes:
+  Nox:
+    build:
+      targets:
+        Nox: all
+        NoxAppTests: [test]
+        NoxAppUITests: [test]
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - NoxAppTests
+        - NoxAppUITests
+    run:
+      config: Debug
