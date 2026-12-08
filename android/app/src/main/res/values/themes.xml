@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The interface is Compose: the window theme only sets the background behind it and the splash screen. -->
+    <style name="Theme.Nox" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/nox_window</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.Nox.Starting" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenBackground">@color/nox_window</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/nox_owl_navy</item>
+        <item name="postSplashScreenTheme">@style/Theme.Nox</item>
+    </style>
+</resources>
