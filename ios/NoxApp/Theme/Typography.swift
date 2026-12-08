@@ -42,9 +42,16 @@ enum NoxFonts {
     }
 
     /// The value of the weight axis of `font` (to check that the instance is really the one asked for).
+    /// Core Text leaves out of the variation the axes at their default value: then the default of the axis is the
+    /// weight (200 for Manrope).
     static func weight(of font: CTFont) -> Int? {
-        guard let variation = CTFontCopyVariation(font) as? [UInt32: Any] else { return nil }
-        return (variation[weightAxis] as? NSNumber)?.intValue
+        if let variation = CTFontCopyVariation(font) as? [NSNumber: NSNumber],
+           let value = variation[NSNumber(value: weightAxis)] {
+            return value.intValue
+        }
+        guard let axes = CTFontCopyVariationAxes(font) as? [[CFString: Any]] else { return nil }
+        let axis = axes.first { ($0[kCTFontVariationAxisIdentifierKey] as? NSNumber)?.uint32Value == weightAxis }
+        return (axis?[kCTFontVariationAxisDefaultValueKey] as? NSNumber)?.intValue
     }
 }
 
