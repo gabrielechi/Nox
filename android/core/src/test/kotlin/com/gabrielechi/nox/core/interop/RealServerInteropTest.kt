@@ -32,6 +32,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -71,8 +72,10 @@ class RealServerInteropTest {
         val directory: File = folder.newFolder(name)
 
         suspend fun join(): Client {
+            // The app's first run: connection check and username check without a sign-in, then registration.
+            account.connect(serverUrl)
+            assertFalse(account.usernameExists(name))
             account.register(serverUrl, name, password)
-            api.configureServer(serverUrl)
             vault = account.signIn(serverUrl, name, password) { IdentityChoice.Cancel }.vault
             val storeKey = ChatStore.deriveStoreKey(vault.payloadKey)
             val store = ChatStore.open(ChatStore.defaultFile(directory, serverUrl, name), storeKey)

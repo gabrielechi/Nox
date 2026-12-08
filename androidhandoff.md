@@ -144,7 +144,10 @@ artefatti (`nox-android-apk`, `nox-android-screenshots`) e il test sull'emulator
   l'app non si collegava a un server in rete locale. Ora è consentito come sui client desktop, con l'avviso già
   presente nella schermata di accesso.
 - `FirstRunTest` (strumentato, sull'emulatore): primo avvio, nuovo account, accesso, primo messaggio a se stessi
-  dall'interfaccia vera.
+  dall'interfaccia vera. Al primo giro ha trovato un difetto vero: il controllo del server e quello del nome utente
+  chiedevano un accesso già fatto ("Non hai effettuato l'accesso"), quindi dall'app non si poteva entrare. Corretto in
+  `ApiClient` (le due chiamate sono anonime, come sul server) e coperto ora anche dai test JVM, che ripetono il primo
+  avvio dell'app (controllo server → nome utente → registrazione).
 - Workflow `android.yml` (nessun tag, nessuna release).
 - Test: `:core` 38 + 6 interop, `:app` 27 (26 screenshot + chiavi di testo); APK debug 48 MB, release 8 MB.
 

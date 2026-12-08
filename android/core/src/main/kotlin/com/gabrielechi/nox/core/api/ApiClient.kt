@@ -99,11 +99,11 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
 
     suspend fun checkHealth(serverUrl: String) {
         configureServer(serverUrl)
-        send(get("api/health"), Operation.ConnectionCheck).close()
+        send(get("api/health", auth = false), Operation.ConnectionCheck).close()
     }
 
     suspend fun usernameExists(username: String): Boolean {
-        val response = send(post("api/auth/username-exists", UsernameLookupRequest.serializer(), UsernameLookupRequest(username)),
+        val response = send(post("api/auth/username-exists", UsernameLookupRequest.serializer(), UsernameLookupRequest(username), auth = false),
             Operation.UsernameLookup, notFoundKey = "ThisServerDoesNotSupportUsername")
         return read(response, Boolean.serializer())
     }

@@ -52,7 +52,13 @@ class ChatEndToEndTest {
         val directory: File = folder.newFolder("$name-${clients.size}")
         val downloads = File(directory, "downloads")
 
-        suspend fun register() = account.register(server.url, name, password)
+        /** As the app's first run does: connection check and username check (both before signing in), then registration. */
+        suspend fun register() {
+            account.connect(server.url)
+            assertFalse(account.usernameExists(name), "$name is new")
+            account.register(server.url, name, password)
+            assertTrue(account.usernameExists(name))
+        }
 
         suspend fun signIn(choice: IdentityChoice = IdentityChoice.Cancel): Client {
             api.configureServer(server.url)
