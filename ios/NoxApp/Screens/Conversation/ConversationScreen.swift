@@ -83,7 +83,7 @@ struct ConversationScreen: View {
                     }
                     .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
                     .padding(.trailing, 16)
-                    .alignmentGuide(.top) { $0[.bottom] + 12 }
+                    .offset(y: -(44 + 12))
                     .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -137,7 +137,11 @@ struct ConversationScreen: View {
                             .noxText(.titleMedium).foregroundStyle(palette.onSurface).lineLimit(1)
                         statusLine
                     }
+                    .frame(maxWidth: 210, alignment: .leading)
                 }
+                // A leading bar item is offered only its compressed width: ask for the ideal one (the name and the
+                // status line, at most 210 pt, beyond which the name truncates) so it is not squeezed to "…".
+                .fixedSize()
             }
             .buttonStyle(PressScaleStyle(scale: 0.97))
             .disabled(state.isSelf)
