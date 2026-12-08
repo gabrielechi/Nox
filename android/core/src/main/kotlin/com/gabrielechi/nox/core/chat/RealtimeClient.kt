@@ -3,6 +3,8 @@ package com.gabrielechi.nox.core.chat
 import com.gabrielechi.nox.core.api.ApiClient
 import com.gabrielechi.nox.core.json.NoxJson
 import com.gabrielechi.nox.core.json.parseGuid
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -218,7 +220,8 @@ class RealtimeClient(private val api: ApiClient, private val scope: CoroutineSco
             .post(ByteArray(0).toRequestBody(null))
             .build()
         val response = api.httpClient.newCall(request).await()
-        response.use {
+        // Reading and closing the body touch the socket: never on the caller's thread, which can be the main one.
+        return withContext(Dispatchers.IO) { response.use {
             if (!it.isSuccessful) throw IOException("Negotiate failed: ${it.code}")
             val json = NoxJson.parseToJsonElement(it.body.string()).jsonObject
             json["error"]?.jsonPrimitive?.contentOrNull?.let { error -> throw IOException(error) }
@@ -226,10 +229,10 @@ class RealtimeClient(private val api: ApiClient, private val scope: CoroutineSco
                 transport.jsonObject["transport"]?.jsonPrimitive?.contentOrNull
             }.orEmpty()
             if (transports.isNotEmpty() && "WebSockets" !in transports) throw IOException("WebSockets not available.")
-            return json["connectionToken"]?.jsonPrimitive?.contentOrNull
+            json["connectionToken"]?.jsonPrimitive?.contentOrNull
                 ?: json["connectionId"]?.jsonPrimitive?.contentOrNull
                 ?: throw IOException("Negotiate without connection id.")
-        }
+        } }
     }
 
     private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->

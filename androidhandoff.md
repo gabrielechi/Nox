@@ -148,8 +148,12 @@ artefatti (`nox-android-apk`, `nox-android-screenshots`) e il test sull'emulator
   chiedevano un accesso già fatto ("Non hai effettuato l'accesso"), quindi dall'app non si poteva entrare. Corretto in
   `ApiClient` (le due chiamate sono anonime, come sul server) e coperto ora anche dai test JVM, che ripetono il primo
   avvio dell'app (controllo server → nome utente → registrazione).
+  Al secondo giro un altro difetto vero: chiudere una risposta HTTP o leggerne il corpo d'errore avveniva sul thread
+  chiamante, che nell'app è il thread principale, e Android lo vieta (NetworkOnMainThreadException → "errore
+  imprevisto"). Ora `ApiClient` e `RealtimeClient` gestiscono le risposte sempre sul dispatcher I/O;
+  `MainThreadSafetyTest` sorveglia le letture dal socket su un finto thread principale (fallisce senza la correzione).
 - Workflow `android.yml` (nessun tag, nessuna release).
-- Test: `:core` 38 + 6 interop, `:app` 27 (26 screenshot + chiavi di testo); APK debug 48 MB, release 8 MB.
+- Test: `:core` 39 + 6 interop, `:app` 27 (26 screenshot + chiavi di testo); APK debug 48 MB, release 8 MB.
 
 ## Prossimi passi
 

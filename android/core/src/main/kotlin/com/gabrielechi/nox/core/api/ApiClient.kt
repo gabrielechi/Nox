@@ -99,7 +99,7 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
 
     suspend fun checkHealth(serverUrl: String) {
         configureServer(serverUrl)
-        send(get("api/health", auth = false), Operation.ConnectionCheck).close()
+        send(get("api/health", auth = false), Operation.ConnectionCheck).discard()
     }
 
     suspend fun usernameExists(username: String): Boolean {
@@ -124,20 +124,19 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
 
     suspend fun register(serverUrl: String, request: RegisterRequest) {
         configureServer(serverUrl)
-        send(post("api/auth/register", RegisterRequest.serializer(), request, auth = false), Operation.Registration).close()
+        send(post("api/auth/register", RegisterRequest.serializer(), request, auth = false), Operation.Registration).discard()
     }
 
     suspend fun currentUser(): CurrentUserResponse =
         read(send(get("api/auth/me"), Operation.CurrentUser), CurrentUserResponse.serializer())
 
-    suspend fun updateVault(request: UpdateVaultRequest): VaultSaveResult {
-        val response = await(put("api/auth/vault", UpdateVaultRequest.serializer(), request))
-        response.use {
+    suspend fun updateVault(request: UpdateVaultRequest): VaultSaveResult = withContext(Dispatchers.IO) {
+        await(put("api/auth/vault", UpdateVaultRequest.serializer(), request)).use {
             if (it.code == 409 && request.expectedVaultVersion != null) {
                 val text = it.body.string()
                 val conflict = runCatching { NoxJson.decodeFromString(VaultConflictResponse.serializer(), text) }.getOrNull()
                 if (conflict != null && conflict.encryptedKeyPayload.isNotEmpty())
-                    return VaultSaveResult(false, conflict.vaultVersion, conflict)
+                    return@withContext VaultSaveResult(false, conflict.vaultVersion, conflict)
                 throw error(it.code, text, Operation.VaultUpdate)
             }
             ensureSuccess(it, Operation.VaultUpdate)
@@ -146,7 +145,7 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
             } else {
                 null
             }
-            return VaultSaveResult(true, version, null)
+            VaultSaveResult(true, version, null)
         }
     }
 
@@ -156,26 +155,26 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
         read(send(get("api/prekeys/status"), Operation.PreKeyStatus), PreKeyStatusResponse.serializer())
 
     suspend fun uploadSignedPreKey(request: UploadSignedPreKeyRequest) =
-        send(post("api/prekeys/signed", UploadSignedPreKeyRequest.serializer(), request), Operation.PreKeyUpload).close()
+        send(post("api/prekeys/signed", UploadSignedPreKeyRequest.serializer(), request), Operation.PreKeyUpload).discard()
 
     suspend fun uploadOneTimePreKeys(request: UploadOneTimePreKeysRequest) =
-        send(post("api/prekeys/one-time", UploadOneTimePreKeysRequest.serializer(), request), Operation.PreKeyUpload).close()
+        send(post("api/prekeys/one-time", UploadOneTimePreKeysRequest.serializer(), request), Operation.PreKeyUpload).discard()
 
     suspend fun uploadKemOneTimePreKeys(request: UploadKemOneTimePreKeysRequest) =
-        send(post("api/prekeys/kem/one-time", UploadKemOneTimePreKeysRequest.serializer(), request), Operation.KemPreKeyUpload).close()
+        send(post("api/prekeys/kem/one-time", UploadKemOneTimePreKeysRequest.serializer(), request), Operation.KemPreKeyUpload).discard()
 
     suspend fun uploadKemLastResortPreKey(request: KemPreKeyDto) =
-        send(put("api/prekeys/kem/last-resort", KemPreKeyDto.serializer(), request), Operation.KemPreKeyUpload).close()
+        send(put("api/prekeys/kem/last-resort", KemPreKeyDto.serializer(), request), Operation.KemPreKeyUpload).discard()
 
     suspend fun setMlDsaIdentityKey(publicKey: ByteArray) =
         send(put("api/prekeys/mldsa-identity", SetMlDsaIdentityKeyRequest.serializer(), SetMlDsaIdentityKeyRequest(publicKey)),
-            Operation.PreKeyUpload).close()
+            Operation.PreKeyUpload).discard()
 
     suspend fun resetKemPreKeys(request: ResetKemPreKeysRequest) =
-        send(put("api/prekeys/kem/reset", ResetKemPreKeysRequest.serializer(), request), Operation.KemPreKeyUpload).close()
+        send(put("api/prekeys/kem/reset", ResetKemPreKeysRequest.serializer(), request), Operation.KemPreKeyUpload).discard()
 
     suspend fun recoverIdentityBundle(request: RecoverIdentityBundleRequest) =
-        send(put("api/prekeys/recover-bundle", RecoverIdentityBundleRequest.serializer(), request), Operation.IdentityRecovery).close()
+        send(put("api/prekeys/recover-bundle", RecoverIdentityBundleRequest.serializer(), request), Operation.IdentityRecovery).discard()
 
     /** Bundle of a chat recipient: ML-KEM prekey and ML-DSA signatures included. */
     suspend fun preKeyBundle(username: String): PreKeyBundleResponse {
@@ -198,7 +197,7 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
     suspend fun acknowledgeMessages(ids: Collection<UUID>) {
         if (ids.isEmpty()) return
         send(post("api/messages/ack", AckChatMessagesRequest.serializer(), AckChatMessagesRequest(ids.toList())),
-            Operation.MessageAck).close()
+            Operation.MessageAck).discard()
     }
 
     // ------------------------------------------------------------ transfers
@@ -211,7 +210,7 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
     suspend fun uploadTransferFile(transferId: UUID, fileId: UUID, length: Long, open: () -> InputStream, onBytes: (Long) -> Unit) {
         val body = StreamingBody(length, open, onBytes)
         val call = longCall(request(base.resolve("api/transfers/$transferId/files/$fileId/content")!!).post(body).build())
-        ensureSuccess(await(call), Operation.FileUpload).close()
+        withContext(Dispatchers.IO) { ensureSuccess(await(call), Operation.FileUpload).close() }
     }
 
     suspend fun inbox(): List<TransferSummaryResponse> =
@@ -223,9 +222,8 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
     /** Streams the content of a file of a transfer into [process], on an I/O thread. */
     suspend fun <T> downloadTransferFile(transferId: UUID, fileId: UUID, process: (InputStream) -> T): T {
         val call = longCall(request(base.resolve("api/transfers/$transferId/files/$fileId/content")!!).get().build())
-        val response = ensureSuccess(await(call), Operation.FileDownload)
-        return response.use {
-            withContext(Dispatchers.IO) {
+        return withContext(Dispatchers.IO) {
+            ensureSuccess(await(call), Operation.FileDownload).use {
                 try {
                     process(it.body.byteStream())
                 } catch (e: IOException) {
@@ -238,10 +236,10 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
     }
 
     suspend fun markTransferDownloaded(transferId: UUID) =
-        send(post("api/transfers/$transferId/downloaded"), Operation.TransferCompletion).close()
+        send(post("api/transfers/$transferId/downloaded"), Operation.TransferCompletion).discard()
 
     suspend fun reportTransferTampered(transferId: UUID) =
-        send(post("api/transfers/$transferId/tampered"), Operation.TamperingReport).close()
+        send(post("api/transfers/$transferId/tampered"), Operation.TamperingReport).discard()
 
     // ------------------------------------------------------------ plumbing
 
@@ -270,14 +268,22 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
         http.newBuilder().readTimeout(5, TimeUnit.MINUTES).writeTimeout(5, TimeUnit.MINUTES)
             .callTimeout(2, TimeUnit.HOURS).build().newCall(request)
 
-    private suspend fun send(request: Request, operation: Operation, notFoundKey: String? = null): Response {
+    /**
+     * Sends [request] and checks the answer. Everything that touches the response (an error body, closing it, which
+     * reads what is left from the socket) happens on the I/O dispatcher: the callers can be on the main thread, where
+     * Android forbids network reads (NetworkOnMainThreadException).
+     */
+    private suspend fun send(request: Request, operation: Operation, notFoundKey: String? = null): Response = withContext(Dispatchers.IO) {
         val response = await(http.newCall(request))
         if (notFoundKey != null && response.code == 404) {
             response.close()
             throw NoxException(notFoundKey)
         }
-        return ensureSuccess(response, operation)
+        ensureSuccess(response, operation)
     }
+
+    /** Closes a response whose body is not needed, off the caller's thread (see [send]). */
+    private suspend fun Response.discard() = withContext(Dispatchers.IO) { close() }
 
     private suspend fun await(request: Request): Response = await(http.newCall(request))
 
@@ -296,8 +302,8 @@ class ApiClient(private val http: OkHttpClient = defaultHttpClient()) {
         throw NetworkException(e is InterruptedIOException, e)
     }
 
-    private suspend fun <T> read(response: Response, serializer: KSerializer<T>): T = response.use {
-        val text = withContext(Dispatchers.IO) {
+    private suspend fun <T> read(response: Response, serializer: KSerializer<T>): T = withContext(Dispatchers.IO) {
+        val text = response.use {
             try {
                 it.body.string()
             } catch (e: IOException) {
