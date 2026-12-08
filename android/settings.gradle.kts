@@ -18,6 +18,9 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        // Maven Central through Google's mirror first, then directly: Maven Central answers 429 (too many requests)
+        // to busy CI runners, which failed builds while downloading test libraries.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralGoogleMirror" }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -32,6 +35,8 @@ dependencyResolutionManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        // As above: Google's mirror of Maven Central first.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralGoogleMirror" }
         mavenCentral()
     }
 }
