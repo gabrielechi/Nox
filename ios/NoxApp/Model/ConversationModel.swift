@@ -36,6 +36,7 @@ final class ConversationModel {
     /// The first unread message when the conversation was opened: the "new messages" line stays there.
     @ObservationIgnored private let firstUnread: UUID?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var verifiedWhenFingerprintRead: Bool??
 
     init(session: ActiveSession, username: String, drafts: Drafts) {
         self.session = session
@@ -79,16 +80,23 @@ final class ConversationModel {
         let session = self.session, username = self.username, firstUnread = self.firstUnread
         tasks.append(Task { [weak self] in
             for await _ in session.store.revision.values() {
-                let fingerprint = try? await session.service.contacts()
-                    .first { $0.username.caseInsensitiveCompare(username) == .orderedSame }?.fingerprint
+                // The archive first and at once (a message being sent shows as "sending" right away); the contact's
+                // fingerprint after, since reading the vault waits while a send holds it.
                 let conversation = session.store.find(username)
                 let items = ChatItems.build(session.store.messages(username), firstUnread: firstUnread)
                 guard let self, !Task.isCancelled else { return }
                 let grew = items.count != self.items.count
                 self.conversation = conversation
                 self.items = items
-                self.fingerprint = fingerprint
                 if grew { try? session.service.markRead(username) }
+                if self.fingerprint == nil || conversation?.verified != self.verifiedWhenFingerprintRead {
+                    self.verifiedWhenFingerprintRead = conversation?.verified
+                    Task { [weak self] in
+                        let fingerprint = try? await session.service.contacts()
+                            .first { $0.username.caseInsensitiveCompare(username) == .orderedSame }?.fingerprint
+                        self?.fingerprint = fingerprint
+                    }
+                }
             }
         })
         // Progress of uploads and downloads, read a few times a second while something moves.

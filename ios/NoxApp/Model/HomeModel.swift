@@ -26,11 +26,13 @@ final class HomeModel {
         let session = self.session
         tasks.append(Task { [weak self] in
             for await _ in session.store.revision.values() {
-                let (rows, contacts) = await Self.load(session)
+                // The rows at once with the fingerprints known so far; the contacts after, since reading the vault
+                // waits while a send holds it.
                 guard let self, !Task.isCancelled else { return }
-                self.rows = rows
-                self.contacts = contacts
-                self.loading = false
+                let fingerprints = Dictionary(contacts.map { ($0.id, $0.fingerprint) }, uniquingKeysWith: { a, _ in a })
+                rows = session.store.conversations().map { ConversationRow.from($0, me: session.username, fingerprints: fingerprints) }
+                loading = false
+                refreshContacts()
             }
         })
         tasks.append(Task { [weak self] in
@@ -42,16 +44,25 @@ final class HomeModel {
     }
 
     func stop() {
+        contactsTask?.cancel()
         for task in tasks { task.cancel() }
         tasks = []
     }
 
-    /// Reads the archive away from the main actor.
-    private nonisolated static func load(_ session: ActiveSession) async -> ([ConversationRow], [ContactRow]) {
-        let infos = (try? await session.service.contacts()) ?? []
-        let fingerprints = Dictionary(infos.map { ($0.username.lowercased(), $0.fingerprint) }, uniquingKeysWith: { a, _ in a })
-        let rows = session.store.conversations().map { ConversationRow.from($0, me: session.username, fingerprints: fingerprints) }
-        let contacts = infos.map(ContactRow.from).sorted { $0.username.localizedCaseInsensitiveCompare($1.username) == .orderedAscending }
-        return (rows, contacts)
+    @ObservationIgnored private var contactsTask: Task<Void, Never>?
+
+    /// Reads the trusted contacts of the vault, then gives the rows their fingerprints (avatar colours).
+    private func refreshContacts() {
+        contactsTask?.cancel()
+        let session = self.session
+        contactsTask = Task { [weak self] in
+            guard let infos = try? await session.service.contacts(), !Task.isCancelled, let self else { return }
+            let contacts = infos.map(ContactRow.from)
+                .sorted { $0.username.localizedCaseInsensitiveCompare($1.username) == .orderedAscending }
+            guard contacts != self.contacts else { return }
+            self.contacts = contacts
+            let fingerprints = Dictionary(contacts.map { ($0.id, $0.fingerprint) }, uniquingKeysWith: { a, _ in a })
+            rows = session.store.conversations().map { ConversationRow.from($0, me: session.username, fingerprints: fingerprints) }
+        }
     }
 }

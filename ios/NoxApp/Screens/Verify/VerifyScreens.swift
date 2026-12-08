@@ -121,7 +121,7 @@ struct NewChatSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .animation(NoxMotion.smooth, value: state.target)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(palette.surfaceContainerLow)
         .presentationCornerRadius(NoxRadius.extraLarge)

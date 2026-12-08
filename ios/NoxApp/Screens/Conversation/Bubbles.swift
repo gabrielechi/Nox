@@ -111,7 +111,9 @@ private struct TextContent: View {
 
     var body: some View {
         var shown = AttributedString(text)
-        var reserve = AttributedString("\u{2003}" + item.time + (item.outgoing ? "\u{2003}\u{2002}" : ""))
+        // The reserve must end with glyphs, not spaces: spaces at the end of a line hang outside it and would reserve
+        // nothing for the status icon (the time was drawn over the last letter). Two clear "M" hold its 17 pt.
+        var reserve = AttributedString("\u{2003}" + item.time + (item.outgoing ? "\u{2004}MM" : ""))
         reserve.foregroundColor = .clear
         reserve.font = Font(NoxFonts.ctFont(.manrope, size: 11, weight: 700))
         shown.append(reserve)
