@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The texts of the interface are in :core (Texts), shared with the desktop catalogs; only the launcher needs these. -->
+    <string name="app_name" translatable="false">NOX</string>
+    <string name="share_label">Invia con NOX</string>
+</resources>

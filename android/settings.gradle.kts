@@ -2,12 +2,11 @@
 //
 // Modules
 //   :core     pure Kotlin/JVM: cryptography, protocol, API, vault, chat (no Android dependency, tested on the JVM)
-//   :ui       Compose Multiplatform UI shared by the Android app and the desktop preview
-//   :app      the Android application (needs the Android Gradle plugin from Google Maven)
-//   :desktop  desktop preview of the UI and screenshot rendering (JVM only)
+//   :app      the Android application: Jetpack Compose UI, background service, notifications (screenshot tests
+//             rendered on the JVM with Robolectric + Roborazzi)
 //
-// `nox.android=false` (for example in ~/.gradle/gradle.properties) builds only the JVM modules: useful where
-// Google Maven is not reachable.
+// `nox.android=false` (for example in ~/.gradle/gradle.properties) builds only :core: useful where Google Maven is
+// not reachable.
 
 pluginManagement {
     repositories {
@@ -41,6 +40,4 @@ rootProject.name = "nox-android"
 val androidEnabled = providers.gradleProperty("nox.android").orNull?.toBoolean() ?: true
 
 include(":core")
-include(":ui")
-include(":desktop")
 if (androidEnabled) include(":app")
