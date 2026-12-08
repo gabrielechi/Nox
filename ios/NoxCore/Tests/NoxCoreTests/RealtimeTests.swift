@@ -152,7 +152,8 @@ func eventually(within timeout: Duration = .seconds(10), _ condition: @escaping 
         _ = await first(revisions, where: { _ in bobSession.store.messages("alice").count == 1 })
         #expect(bobSession.store.messages("alice").map(\.text) == ["live"])
         // The confirmation follows the save of archive and vault.
-        #expect(await eventually { server.pendingCount("bob") == 0 })
+        let fake = server
+        #expect(await eventually { fake.pendingCount("bob") == 0 })
     }
 
     @Test func anExpiredTokenIsRenewedSilently() async throws {
