@@ -114,7 +114,7 @@ func temporaryDirectory() throws -> URL {
 
     @Test func wrongPasswordIsRefused() async throws {
         try await client("carol").register()
-        let error = await #expect(throws: NoxError.self) {
+        let error = await #expect(throws: ApiError.self) {
             _ = try await AccountService(api: ApiClient()).signIn(serverUrl: self.server.url, username: "carol",
                                                                   password: "Wrong-password-1!") { _ in .cancel }
         }
@@ -175,7 +175,7 @@ func temporaryDirectory() throws -> URL {
         let second = root.appendingPathComponent("notes.txt")
         try Data("Second file".utf8).write(to: second)
         let sent = try await alice.chat.sendFiles("bob", [OutgoingFile(url: original), OutgoingFile(url: second)])
-        #expect(sent.status == .sent)
+        #expect(sent.status == .sent, "notice: \(sent.noticeKey ?? "none")")
         #expect(sent.attachment?.fileCount == 2)
 
         #expect(try await bob.chat.receivePending() == 1)
@@ -207,6 +207,7 @@ func temporaryDirectory() throws -> URL {
         let file = root.appendingPathComponent("contract.pdf")
         try Bytes.random(300_000).write(to: file)
         let sent = try await alice.chat.sendFiles("bob", [OutgoingFile(url: file)])
+        #expect(sent.status == .sent, "notice: \(sent.noticeKey ?? "none")")
         _ = try await bob.chat.receivePending()
         let transferId = try #require(sent.attachment?.transferId)
         server.corruptTransfer(transferId)

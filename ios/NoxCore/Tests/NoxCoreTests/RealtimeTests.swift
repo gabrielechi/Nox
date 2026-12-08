@@ -11,6 +11,16 @@ func first<T: Sendable>(_ stream: AsyncStream<T>, within timeout: Duration = .se
     }
 }
 
+/// Polls `condition` every 50 ms until it holds, at most `timeout`.
+func eventually(within timeout: Duration = .seconds(10), _ condition: @escaping @Sendable () -> Bool) async -> Bool {
+    let deadline = ContinuousClock.now + timeout
+    while ContinuousClock.now < deadline {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+    return condition()
+}
+
 /// The hand-written SignalR client against a hub that speaks the JSON protocol as ASP.NET Core does.
 @Suite struct RealtimeClientTests {
     @Test func negotiatesHandshakesAndDeliversSignals() async throws {
@@ -141,7 +151,8 @@ func first<T: Sendable>(_ stream: AsyncStream<T>, within timeout: Duration = .se
         // No polling within 10 s (it runs every 30 s): the signal of the hub brings the message.
         _ = await first(revisions, where: { _ in bobSession.store.messages("alice").count == 1 })
         #expect(bobSession.store.messages("alice").map(\.text) == ["live"])
-        #expect(server.pendingCount("bob") == 0)
+        // The confirmation follows the save of archive and vault.
+        #expect(await eventually { server.pendingCount("bob") == 0 })
     }
 
     @Test func anExpiredTokenIsRenewedSilently() async throws {

@@ -203,7 +203,8 @@ final class FakeNoxServer: Sendable {
         let path = request.path.hasSuffix("/") ? String(request.path.dropLast()) : request.path
         let segments = path.split(separator: "/").map(String.init)
         let method = request.method
-        let body = request.body.isEmpty ? JSONObject() : (try JSON.parse(request.body).objectValue ?? JSONObject())
+        // File contents are not JSON: only JSON bodies are parsed.
+        let body = (try? JSON.parse(request.body))?.objectValue ?? JSONObject()
 
         if path == "/api/health" { return .ok }
         if path == "/api/auth/username-exists" && method == "POST" {
