@@ -97,7 +97,7 @@ import Testing
     func conversation(theme: ThemeMode) throws {
         try shoot("07_conversation", theme: theme) {
             ConversationPreview(state: ConversationUiState(
-                username: "giulia", title: "giulia", verified: true, fingerprint: "A1",
+                username: "giulia", title: "giulia", verified: true, fingerprint: Samples.fingerprint,
                 items: ChatItems.build(Samples.conversation(), firstUnread: Samples.unreadId)))
         }
     }
@@ -106,7 +106,7 @@ import Testing
     func identityChanged(theme: ThemeMode) throws {
         try shoot("09_conversation_identity_changed", theme: theme) {
             ConversationPreview(state: ConversationUiState(
-                username: "elena_b", title: "elena_b", fingerprint: "C3", banner: .identityChanged, canWrite: false,
+                username: "elena_b", title: "elena_b", fingerprint: Samples.elenaFingerprint, banner: .identityChanged, canWrite: false,
                 items: ChatItems.build(Array(Samples.conversation().prefix(5)), firstUnread: nil)))
         }
     }
@@ -115,7 +115,7 @@ import Testing
     func conversationComposing(theme: ThemeMode) throws {
         try shoot("08_conversation_composing", theme: theme) {
             ConversationPreview(state: ConversationUiState(
-                username: "marco.rossi", title: "marco.rossi", fingerprint: "B2", banner: .newContact,
+                username: "marco.rossi", title: "marco.rossi", fingerprint: Samples.marcoFingerprint, banner: .newContact,
                 items: ChatItems.build(Array(Samples.conversation().prefix(3)), firstUnread: nil),
                 staged: [StagedFile(id: "1", name: "Presentazione Q1.pptx", size: 18_400_000),
                          StagedFile(id: "2", name: "logo.png", size: 120_000)]),
@@ -174,7 +174,7 @@ private struct VerifyPreview: View {
         ChatListScreen(state: ChatListUiState(username: "gabriele", rows: Samples.rows))
             .sheet(isPresented: .constant(true)) {
                 ScrollView {
-                    VerifyContent(target: VerifyTarget(username: "marco.rossi", fingerprint: Samples.fingerprint, kind: .firstUse),
+                    VerifyContent(target: VerifyTarget(username: "elena_b", fingerprint: Samples.elenaFingerprint, kind: .keysChanged),
                                   code: $code, autoFocus: false)
                         .padding(.horizontal, 24).padding(.top, 28).padding(.bottom, 24)
                 }
@@ -197,7 +197,7 @@ private struct HomePreview: View {
             ContactsScreen(contacts: Samples.contacts)
         } settings: {
             SettingsScreen(state: SettingsUiState(
-                username: "gabriele", server: "nox.example.com", fingerprint: Samples.ownFingerprint,
+                username: "gabriele", server: "nox.example.org", fingerprint: Samples.ownFingerprint,
                 settings: AppSettings(theme: theme, appLock: true), version: "5.2.0",
                 archiveStats: "1,2 MB · 6 conversazioni · 418 messaggi", hasSavedPassword: true))
         }

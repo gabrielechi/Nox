@@ -56,7 +56,12 @@ struct ConversationScreen: View {
         .defaultScrollAnchor(.bottom)
         .scrollDismissesKeyboard(.interactively)
         .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 80
+            // At the bottom when the last 80 pt are in view, or when everything fits: a short conversation anchored
+            // at the bottom sits at a negative offset, which the first test alone reads as "scrolled up".
+            let insets = geometry.contentInsets.top + geometry.contentInsets.bottom
+            let fits = geometry.contentSize.height <= geometry.containerSize.height - insets
+            return fits || geometry.contentOffset.y + geometry.containerSize.height - geometry.contentInsets.bottom
+                >= geometry.contentSize.height - 80
         } action: { _, value in atBottom = value }
         .overlay {
             if state.items.isEmpty {
