@@ -1016,4 +1016,8 @@ Una voce per passo, con data, cosa è stato fatto, come è stato verificato (tes
 - `NoxAppUITests/FirstRunTests`: primo avvio → server → nuovo account → chat con se stessi → invio → bolla e
   composer sopra la tastiera → elenco → riapertura, con uno screenshot per passo; gira se c'è `NOX_SERVER` (in CI
   `TEST_RUNNER_NOX_SERVER`).
+- Decisione di Gabriele (2026-12-08): niente notifiche push APNs per ora, come Android; nessuna modifica al server.
+- Verifica sul Mac (82dac33, build firmata, server vero): `FirstRunTests` verde (bolla e composer sopra la tastiera),
+  notifiche locali con l'app aperta, blocco dopo 2 minuti con Face ID. Con l'app sospesa sul simulatore non arriva
+  nulla finché non torna attiva: atteso senza push.
 
