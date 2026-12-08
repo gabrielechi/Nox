@@ -142,6 +142,7 @@ struct CodeInput: View {
     var length = 4
     var error = false
     var success = false
+    var autoFocus = true
     var onDone: () -> Void = {}
     @FocusState private var focused: Bool
     @State private var shake: CGFloat = 0
@@ -174,7 +175,7 @@ struct CodeInput: View {
             .contentShape(Rectangle())
             .onTapGesture { focused = true }
         }
-        .onAppear { focused = true }
+        .onAppear { if autoFocus { focused = true } }
         .animation(NoxMotion.bouncy, value: success)
         .sensoryFeedback(.error, trigger: error) { _, new in new }
         .sensoryFeedback(.success, trigger: success) { _, new in new }

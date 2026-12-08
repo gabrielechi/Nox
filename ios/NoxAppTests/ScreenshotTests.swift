@@ -110,17 +110,96 @@ import Testing
                 items: ChatItems.build(Array(Samples.conversation().prefix(5)), firstUnread: nil)))
         }
     }
+
+    @Test(arguments: [ThemeMode.night, .paper])
+    func conversationComposing(theme: ThemeMode) throws {
+        try shoot("08_conversation_composing", theme: theme) {
+            ConversationPreview(state: ConversationUiState(
+                username: "marco.rossi", title: "marco.rossi", fingerprint: "B2", banner: .newContact,
+                items: ChatItems.build(Array(Samples.conversation().prefix(3)), firstUnread: nil),
+                staged: [StagedFile(id: "1", name: "Presentazione Q1.pptx", size: 18_400_000),
+                         StagedFile(id: "2", name: "logo.png", size: 120_000)]),
+                text: "Ti giro anche la presentazione, è un po' pesante")
+        }
+    }
+
+    @Test(arguments: [ThemeMode.night, .paper])
+    func verify(theme: ThemeMode) throws {
+        try shoot("10_verify", theme: theme) {
+            VerifyPreview()
+        }
+    }
+
+    @Test(arguments: [ThemeMode.night, .paper])
+    func contacts(theme: ThemeMode) throws {
+        try shoot("11_contacts", theme: theme) {
+            HomePreview(tab: .contacts)
+        }
+    }
+
+    @Test(arguments: [ThemeMode.night, .paper])
+    func settings(theme: ThemeMode) throws {
+        try shoot("12_settings", theme: theme) {
+            HomePreview(tab: .settings, theme: theme)
+        }
+    }
+
+    @Test(arguments: [ThemeMode.night, .paper])
+    func lock(theme: ThemeMode) throws {
+        try shoot("13_lock", theme: theme) {
+            LockScreen(username: "gabriele")
+        }
+    }
 }
 
 /// A conversation pushed on its navigation stack, as in the app, so the bar has its back button.
 private struct ConversationPreview: View {
     let state: ConversationUiState
-    @State private var text = ""
+    @State var text = ""
     @State private var path = [1]
 
     var body: some View {
         NavigationStack(path: $path) {
             Color.clear.navigationDestination(for: Int.self) { _ in ConversationScreen(state: state, text: $text) }
+        }
+    }
+}
+
+/// The fingerprint check of a new contact, in its sheet over the chat list.
+private struct VerifyPreview: View {
+    @State private var code = "E6"
+    @Environment(\.noxPalette) private var palette
+
+    var body: some View {
+        ChatListScreen(state: ChatListUiState(username: "gabriele", rows: Samples.rows))
+            .sheet(isPresented: .constant(true)) {
+                ScrollView {
+                    VerifyContent(target: VerifyTarget(username: "marco.rossi", fingerprint: Samples.fingerprint, kind: .firstUse),
+                                  code: $code, autoFocus: false)
+                        .padding(.horizontal, 24).padding(.top, 28).padding(.bottom, 24)
+                }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(palette.surfaceContainerLow)
+            }
+    }
+}
+
+/// The signed-in tabs with sample data, as Android's `Home` of the screenshot tests.
+private struct HomePreview: View {
+    @State var tab: HomeTab
+    var theme = ThemeMode.night
+
+    var body: some View {
+        HomeTabs(selection: $tab, unread: 3) {
+            ChatListScreen(state: ChatListUiState(username: "gabriele", rows: Samples.rows))
+        } contacts: {
+            ContactsScreen(contacts: Samples.contacts)
+        } settings: {
+            SettingsScreen(state: SettingsUiState(
+                username: "gabriele", server: "nox.example.com", fingerprint: Samples.ownFingerprint,
+                settings: AppSettings(theme: theme, appLock: true), version: "5.2.0",
+                archiveStats: "1,2 MB · 6 conversazioni · 418 messaggi", hasSavedPassword: true))
         }
     }
 }

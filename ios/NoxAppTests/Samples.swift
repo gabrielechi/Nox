@@ -7,6 +7,17 @@ enum Samples {
     static let fingerprint = "3F9A C21E 77B0 5D4E A1C8 09F3 6E2B D45A 8C17 F0E9 2B6D 93A4 5E08 C7D1 4FA2 B9E6"
     static let ownFingerprint = "C04D 19E8 A7F2 63B5 0E9C D84A 2F71 B6C3 59AE 07D2 E31B 8F46 A90C 5D27 6BE1 F348"
 
+    static func day(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
+
+    static let contacts = [
+        ContactRow(username: "giulia", fingerprint: fingerprint, trustedAt: day("2026-10-02T10:00:00Z"), postQuantum: true),
+        ContactRow(username: "lucab", fingerprint: ownFingerprint, trustedAt: day("2026-11-12T10:00:00Z"), postQuantum: true),
+        ContactRow(username: "marco.rossi", fingerprint: "A4C1 0E9B 77D2 5F10 C3A8 E4B6 1D09 F27C",
+                   trustedAt: day("2025-03-02T10:00:00Z"), postQuantum: false),
+        ContactRow(username: "team-ops", fingerprint: "9B2E 4C7A D1F0 63E8 B5A2 0C9D 7E41 F8B3 26AD 5C0E 91F7 B3D4 E8A6 2C15 7F09 D4B1",
+                   trustedAt: day("2026-12-01T10:00:00Z"), postQuantum: true),
+    ]
+
     static func at(daysAgo: Int, _ hour: Int, _ minute: Int) -> Date {
         let calendar = Calendar.current
         let day = calendar.date(byAdding: .day, value: -daysAgo, to: calendar.startOfDay(for: Date()))!
