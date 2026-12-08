@@ -38,23 +38,23 @@ struct AuthUiState: Equatable {
 }
 
 struct AuthActions {
-    var serverChanged: (String) -> Void = { _ in }
-    var usernameChanged: (String) -> Void = { _ in }
-    var passwordChanged: (String) -> Void = { _ in }
-    var confirmChanged: (String) -> Void = { _ in }
-    var rememberChanged: (Bool) -> Void = { _ in }
-    var connect: () -> Void = {}
-    var changeServer: () -> Void = {}
-    var submitUsername: () -> Void = {}
-    var signIn: () -> Void = {}
-    var unlockWithBiometrics: () -> Void = {}
-    var register: () -> Void = {}
-    var back: () -> Void = {}
-    var otherAccount: () -> Void = {}
-    var resolveMismatch: (IdentityChoice) -> Void = { _ in }
-    var confirmReplacement: (Bool) -> Void = { _ in }
-    var resolveArchive: (Bool) -> Void = { _ in }
-    var language: () -> Void = {}
+    var serverChanged: @MainActor (String) -> Void = { _ in }
+    var usernameChanged: @MainActor (String) -> Void = { _ in }
+    var passwordChanged: @MainActor (String) -> Void = { _ in }
+    var confirmChanged: @MainActor (String) -> Void = { _ in }
+    var rememberChanged: @MainActor (Bool) -> Void = { _ in }
+    var connect: @MainActor () -> Void = {}
+    var changeServer: @MainActor () -> Void = {}
+    var submitUsername: @MainActor () -> Void = {}
+    var signIn: @MainActor () -> Void = {}
+    var unlockWithBiometrics: @MainActor () -> Void = {}
+    var register: @MainActor () -> Void = {}
+    var back: @MainActor () -> Void = {}
+    var otherAccount: @MainActor () -> Void = {}
+    var resolveMismatch: @MainActor (IdentityChoice) -> Void = { _ in }
+    var confirmReplacement: @MainActor (Bool) -> Void = { _ in }
+    var resolveArchive: @MainActor (Bool) -> Void = { _ in }
+    var language: @MainActor () -> Void = {}
 }
 
 /// The sign-in screen: the owl, a card that changes with the step (server → username → sign in or registration),
@@ -128,7 +128,7 @@ struct AuthScreen: View {
     }
 }
 
-private func binding(_ value: String, _ set: @escaping (String) -> Void) -> Binding<String> {
+@MainActor private func binding(_ value: String, _ set: @escaping @MainActor (String) -> Void) -> Binding<String> {
     Binding(get: { value }, set: set)
 }
 

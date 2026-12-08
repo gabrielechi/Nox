@@ -32,11 +32,19 @@ enum NoxFonts {
 
     static func isAvailable(_ family: NoxFontFamily) -> Bool { descriptors[family] != nil }
 
+    nonisolated(unsafe) private static let cascade: CFArray = {
+        let system = UIFont.systemFont(ofSize: 16) as CTFont
+        return CTFontCopyDefaultCascadeListForLanguages(system, nil) ?? ([] as CFArray)
+    }()
+
     static func ctFont(_ family: NoxFontFamily, size: CGFloat, weight: Int) -> CTFont {
         guard let base = descriptors[family] else {
             return UIFont.systemFont(ofSize: size, weight: UIFont.Weight(CGFloat(weight - 400) / 400)) as CTFont
         }
-        let attributes = [kCTFontVariationAttribute: [weightAxis: weight]] as CFDictionary
+        // A font made from a file's descriptor has no fallback list of its own: without one, glyphs Manrope lacks
+        // (emoji such as the 📎 of a file preview, other scripts) draw as a missing-glyph box. Borrow the system's.
+        let attributes = [kCTFontVariationAttribute: [weightAxis: weight],
+                          kCTFontCascadeListAttribute: cascade] as CFDictionary
         let descriptor = CTFontDescriptorCreateCopyWithAttributes(base, attributes)
         return CTFontCreateWithFontDescriptor(descriptor, size, nil)
     }

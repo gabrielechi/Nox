@@ -1,12 +1,11 @@
 import NoxCore
-import SnapshotTesting
 import SwiftUI
 import Testing
 @testable import Nox
 
 /// Screenshots of every screen in Notte and Carta, drawn in a real window of the simulator with the bundled fonts
 /// and icons. They are written to ios/docs/screenshots (`<screen>.<theme>.png`) to be reviewed next to the Android
-/// ones; they are pictures to look at, not a pixel comparison, so every run records them again.
+/// ones; they are pictures to look at, not a pixel comparison, so every run draws them again.
 @MainActor
 @Suite(.serialized) struct ScreenshotTests {
     static let directory: String = {
@@ -14,34 +13,48 @@ import Testing
             .appendingPathComponent("docs/screenshots").path
     }()
 
-    func shoot<V: View>(_ name: String, theme: ThemeMode, @ViewBuilder _ view: @escaping () -> V) {
+    /// Logical size of the shots: an iPhone 13/14/15/16 at 3x (1170 × 2532 pixels), the size of the Android ones.
+    static let size = CGSize(width: 390, height: 844)
+
+    /// Draws the screen in a real key window of the host app and lets the run loop turn for a moment before taking
+    /// the picture: a NavigationStack, its toolbar and a lazy scroll view only lay out once they are in a window
+    /// and the first transaction has been committed, so a view drawn off-screen comes out empty.
+    func shoot<V: View>(_ name: String, theme: ThemeMode, @ViewBuilder _ view: @escaping () -> V) throws {
         Texts.apply(Texts.italian)
-        let root = ThemedRoot(theme: theme) { view() }
-        let controller = UIHostingController(rootView: root)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: Self.size)
         let style: UIUserInterfaceStyle = theme == .paper ? .light : .dark
-        controller.overrideUserInterfaceStyle = style
-        let failure = verifySnapshot(
-            of: controller,
-            as: .image(on: .iPhone13Pro, precision: 1, traits: UITraitCollection(userInterfaceStyle: style)),
-            named: theme == .paper ? "carta" : "notte",
-            record: true,
-            snapshotDirectory: Self.directory,
-            testName: name)
-        // With `record: true` the library reports every write as a failure: only a missing file is a problem.
+        window.overrideUserInterfaceStyle = style
+        window.rootViewController = UIHostingController(rootView: ThemedRoot(theme: theme) { view() })
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        for _ in 0..<6 {
+            window.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: Self.size, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        try FileManager.default.createDirectory(atPath: Self.directory, withIntermediateDirectories: true)
         let file = "\(Self.directory)/\(name).\(theme == .paper ? "carta" : "notte").png"
-        #expect(FileManager.default.fileExists(atPath: file), "\(failure ?? "")")
+        try #require(image.pngData()).write(to: URL(fileURLWithPath: file))
+        #expect(FileManager.default.fileExists(atPath: file))
     }
 
     @Test(arguments: [ThemeMode.night, .paper])
-    func authServer(theme: ThemeMode) {
-        shoot("01_auth_server", theme: theme) {
+    func authServer(theme: ThemeMode) throws {
+        try shoot("01_auth_server", theme: theme) {
             AuthScreen(state: AuthUiState(step: .server, server: "nox.example.org"))
         }
     }
 
     @Test(arguments: [ThemeMode.night, .paper])
-    func authSignIn(theme: ThemeMode) {
-        shoot("02_auth_sign_in", theme: theme) {
+    func authSignIn(theme: ThemeMode) throws {
+        try shoot("02_auth_sign_in", theme: theme) {
             AuthScreen(state: AuthUiState(
                 step: .signIn, server: "nox.example.org", serverUrl: "https://nox.example.org",
                 username: "gabriele", password: "secret-pass", canRemember: true, hasSavedPassword: true))
@@ -49,8 +62,8 @@ import Testing
     }
 
     @Test(arguments: [ThemeMode.night, .paper])
-    func authRegister(theme: ThemeMode) {
-        shoot("03_auth_register", theme: theme) {
+    func authRegister(theme: ThemeMode) throws {
+        try shoot("03_auth_register", theme: theme) {
             AuthScreen(state: AuthUiState(
                 step: .register, server: "nox.example.org", serverUrl: "https://nox.example.org",
                 username: "gabriele", password: "Notte-di-luna-7", confirm: "Notte-di-luna-7", strength: 3))
@@ -58,8 +71,8 @@ import Testing
     }
 
     @Test(arguments: [ThemeMode.night, .paper])
-    func authUnlocking(theme: ThemeMode) {
-        shoot("04_auth_unlocking", theme: theme) {
+    func authUnlocking(theme: ThemeMode) throws {
+        try shoot("04_auth_unlocking", theme: theme) {
             AuthScreen(state: AuthUiState(
                 step: .signIn, server: "nox.example.org", serverUrl: "https://nox.example.org",
                 username: "gabriele", password: "secret-pass", busy: .signingIn))
@@ -67,22 +80,22 @@ import Testing
     }
 
     @Test(arguments: [ThemeMode.night, .paper])
-    func chats(theme: ThemeMode) {
-        shoot("05_chats", theme: theme) {
+    func chats(theme: ThemeMode) throws {
+        try shoot("05_chats", theme: theme) {
             ChatListScreen(state: ChatListUiState(username: "gabriele", rows: Samples.rows))
         }
     }
 
     @Test(arguments: [ThemeMode.night, .paper])
-    func chatsEmpty(theme: ThemeMode) {
-        shoot("06_chats_empty", theme: theme) {
+    func chatsEmpty(theme: ThemeMode) throws {
+        try shoot("06_chats_empty", theme: theme) {
             ChatListScreen(state: ChatListUiState(username: "gabriele", rows: []))
         }
     }
 
     @Test(arguments: [ThemeMode.night, .paper])
-    func conversation(theme: ThemeMode) {
-        shoot("07_conversation", theme: theme) {
+    func conversation(theme: ThemeMode) throws {
+        try shoot("07_conversation", theme: theme) {
             ConversationPreview(state: ConversationUiState(
                 username: "giulia", title: "giulia", verified: true, fingerprint: "A1",
                 items: ChatItems.build(Samples.conversation(), firstUnread: Samples.unreadId)))
@@ -90,8 +103,8 @@ import Testing
     }
 
     @Test(arguments: [ThemeMode.night, .paper])
-    func identityChanged(theme: ThemeMode) {
-        shoot("09_conversation_identity_changed", theme: theme) {
+    func identityChanged(theme: ThemeMode) throws {
+        try shoot("09_conversation_identity_changed", theme: theme) {
             ConversationPreview(state: ConversationUiState(
                 username: "elena_b", title: "elena_b", fingerprint: "C3", banner: .identityChanged, canWrite: false,
                 items: ChatItems.build(Array(Samples.conversation().prefix(5)), firstUnread: nil)))
