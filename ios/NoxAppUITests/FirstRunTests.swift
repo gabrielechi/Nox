@@ -21,12 +21,28 @@ final class FirstRunTests: XCTestCase {
         add(attachment)
     }
 
+    /// The editable element with `identifier`: the identifier of a NOX field is also on its label and icon, so the
+    /// text field itself is looked up by type.
+    @MainActor
+    private func field(_ identifier: String) -> XCUIElement {
+        for query in [app.textFields, app.secureTextFields, app.textViews] {
+            let element = query[identifier].firstMatch
+            if element.exists { return element }
+        }
+        let any = app.textFields[identifier].firstMatch
+        _ = any.waitForExistence(timeout: 10)
+        if any.exists { return any }
+        let secure = app.secureTextFields[identifier].firstMatch
+        if secure.waitForExistence(timeout: 2) { return secure }
+        return app.textViews[identifier].firstMatch
+    }
+
     @MainActor
     private func type(_ text: String, into identifier: String) {
-        let field = app.descendants(matching: .any)[identifier].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "\(identifier) not found")
-        field.tap()
-        field.typeText(text)
+        let element = field(identifier)
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(identifier) not found")
+        element.tap()
+        element.typeText(text)
     }
 
     @MainActor
@@ -66,8 +82,8 @@ final class FirstRunTests: XCTestCase {
         shot("04-chat-list")
         tap("yourDevices")
 
-        let composer = app.descendants(matching: .any)["composer"].firstMatch
-        XCTAssertTrue(composer.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["composer"].firstMatch.waitForExistence(timeout: 20))
+        let composer = field("composer")
         composer.tap()
         composer.typeText("Prima nota da iPhone: la bolla resta sopra la tastiera")
         tap("send")

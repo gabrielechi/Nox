@@ -6,7 +6,7 @@ import UserNotifications
 /// server never sends pushes (no APNs): messages are fetched while the app runs or in a background refresh.
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
-    static let conversationKey = "conversation"
+    nonisolated static let conversationKey = "conversation"
     private let center = UNUserNotificationCenter.current()
     /// A tapped notification: the conversation to open.
     var onOpen: (@MainActor (String) -> Void)?
