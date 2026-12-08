@@ -31,7 +31,7 @@ public final class ChatStore: Sendable {
 
     public let file: URL
     private let readOnly: Bool
-    private let state: Mutex<State>
+    private let state: Locked<State>
     /// Incremented after every change (once per batch).
     public let revision = Broadcast(0)
 
@@ -58,7 +58,7 @@ public final class ChatStore: Sendable {
     private init(file: URL, storeKey: Data, readOnly: Bool) {
         self.file = file
         self.readOnly = readOnly
-        state = Mutex(State(key: storeKey))
+        state = Locked(State(key: storeKey))
     }
 
     public static func deriveStoreKey(payloadKey: Data) -> Data { Hkdf.derive(payloadKey, info: storeKeyInfo) }

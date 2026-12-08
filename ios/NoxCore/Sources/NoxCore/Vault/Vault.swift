@@ -4,7 +4,7 @@ import Foundation
 // mutable object shared by the chat, the prekey refresh and the screens, and every change goes through
 // `VaultSession.edit`, which serializes access. Hence `@unchecked Sendable`: the lock of the session is the guard.
 
-private let epoch = Date(timeIntervalSince1970: 0)
+@usableFromInline let epoch = Date(timeIntervalSince1970: 0)
 
 /// X25519 signed prekey kept in the vault.
 public final class SignedPreKeyState: @unchecked Sendable {

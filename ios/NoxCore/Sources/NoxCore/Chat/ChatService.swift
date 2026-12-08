@@ -638,7 +638,7 @@ public final class ChatService: Sendable {
 
     private static func isOwnIdentity(_ keys: UserKeyPayload, _ x25519: Data, _ ed25519: Data, _ mlDsa: Data?) throws -> Bool {
         guard let mlDsa else { return false }
-        return x25519 == keys.x25519IdentityPublicKey && ed25519 == keys.ed25519IdentityPublicKey &&
+        return try x25519 == keys.x25519IdentityPublicKey && ed25519 == keys.ed25519IdentityPublicKey &&
             mlDsa == (try IdentityKeys.mlDsaPublicKey(keys))
     }
 
