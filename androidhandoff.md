@@ -15,10 +15,13 @@ solo come riferimento: tutto è riscritto.
 | Tema | Scelta | Perché |
 | --- | --- | --- |
 | Linguaggio/UI | Kotlin, Jetpack Compose, Material 3 | Toolkit nativo moderno, animazioni e temi dinamici |
-| Struttura | `android/` con moduli `:core` (JVM puro), `:ui` (Compose Multiplatform: Android + desktop), `:desktop` (anteprima e screenshot), `:app` (APK) | Il protocollo si testa sulla JVM senza emulatore; le schermate si renderizzano anche senza SDK Android |
+| Struttura | `android/` con due moduli: `:core` (JVM puro: protocollo) e `:app` (Android, Compose). Le schermate sono composable senza stato (`UiState` + `Actions`) | Il protocollo si testa sulla JVM senza emulatore; le schermate si fotografano con Roborazzi/Robolectric senza dispositivo. Il piano iniziale con Compose Multiplatform e un modulo desktop è caduto quando Google Maven è diventato raggiungibile |
+| Toolchain | AGP 9.5.3 (Kotlin integrato), Gradle 9.6.1, Kotlin 2.5.0, Compose BOM 2026.12.00 (Material 3 1.5), `compileSdk` 37.2, `targetSdk` 36, `minSdk` 29 | Compose di dicembre 2026 richiede di compilare con Android 17 QPR2 (API 37.2) |
+| Design | Tema "Notte" (scuro, menta `#4ADE9A`) e "Carta" (chiaro, come il tema chiaro desktop), colori Material You opzionali, Manrope + JetBrains Mono, icone Lucide come i client desktop, logo gufo del client macOS | Stessa identità dei client desktop, aspetto Android moderno |
+| Rete in chiaro | HTTP consentito (`network_security_config.xml`), con avviso nella schermata di accesso; certificati utente accettati | Il server di default ascolta in HTTP sulla rete locale, come accettano i client desktop |
 | Crittografia | BouncyCastle 1.87 (X25519, Ed25519, Argon2id, HKDF, ML-KEM-768, ML-DSA-65), AES-GCM della piattaforma (JCA) | Stesse primitive del CryptoEngine .NET; AES-GCM hardware su Android |
 | Rete | OkHttp 5 + kotlinx.serialization; client SignalR minimale su WebSocket | Nessuna dipendenza da librerie Microsoft per Java |
-| Build lunghe | GitHub Actions sul branch (scelta di Gabriele) | L'ambiente cloud non raggiunge `dl.google.com` |
+| Build lunghe | GitHub Actions sul branch (scelta di Gabriele), workflow `.github/workflows/android.yml` | Emulatore e build complete; in locale si può fare tutto tranne l'emulatore |
 | Release | **Nessun tag e nessuna release** per Android: i tag `v.*` sono riservati a Windows e macOS. Il workflow Android pubblica solo artefatti dell'esecuzione | Richiesta di Gabriele |
 
 ## Compatibilità di protocollo (verificata)
@@ -40,13 +43,26 @@ Vettori di test in `android/core/src/test/resources/vectors/`:
 
 ```bash
 cd android
-./gradlew :core:test                       # protocollo e crittografia (solo JVM)
-./gradlew -Pnox.android=false :desktop:run # anteprima desktop delle schermate (quando esiste)
-./gradlew :app:assembleDebug               # APK (richiede Android SDK e Google Maven)
+./gradlew :core:test                    # protocollo e crittografia (solo JVM)
+./gradlew :app:recordRoborazziDebug     # screenshot di tutte le schermate in app/screenshots (tema scuro e chiaro)
+./gradlew :app:assembleDebug            # APK di debug (com.gabrielechi.nox.debug, convive con la release)
+./gradlew :app:assembleRelease          # APK ottimizzato (R8); senza NOX_KEYSTORE è firmato con la chiave di debug
+
+# Interop con il server vero e con il client desktop (serve .NET 10):
+interop/start-server.sh 5080 /tmp/nox-interop
+dotnet build interop/DesktopPeer -c Release -o /tmp/desktop-peer
+./gradlew :core:test -Dnox.server=http://127.0.0.1:5080 "-Dnox.desktopPeer=dotnet /tmp/desktop-peer/DesktopPeer.dll"
+
+# Sull'emulatore (il server del PC è 10.0.2.2 visto dall'emulatore):
+./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.noxServer=http://10.0.2.2:5080
 ```
 
-`nox.android=false` esclude il modulo `:app` e il target Android di `:ui` dove l'SDK o Google Maven non sono
-disponibili.
+Firma della release per la distribuzione: variabili d'ambiente `NOX_KEYSTORE`, `NOX_KEYSTORE_PASSWORD`,
+`NOX_KEY_ALIAS`, `NOX_KEY_PASSWORD` (mai nel repository).
+
+Il workflow **Android** (`.github/workflows/android.yml`) parte a ogni push che tocca `android/` o il codice .NET
+condiviso: test di `:core`, interop col server vero e col client desktop, screenshot, APK di debug e release come
+artefatti (`nox-android-apk`, `nox-android-screenshots`) e il test sull'emulatore Android 16. Non crea tag né release.
 
 ## Diario
 
@@ -89,8 +105,53 @@ disponibili.
   server diversa dal vault, archivio dopo riavvio, vault salvato da due dispositivi), `RealtimeClientTest` (hub
   SignalR simulato), `ChatFormatsTest` (JSON del messaggio compatibile col desktop, emoji non escapate, formati).
 
+### 2026-12-08: passo 3, l'app
+
+- Toolchain aggiornata (vedi Decisioni). Google Maven ora è raggiungibile dal cloud: SDK in `/opt/android-sdk`,
+  APK compilato qui. Maven Central a volte risponde 429 dietro il proxy: `./gradlew --stop`, attendere un minuto,
+  riprovare con `--max-workers=1`.
+- `ui/theme`: palette Notte/Carta, tipografia Manrope (font variabile) e JetBrains Mono per le impronte, forme delle
+  bolle, curve e molle delle animazioni (`NoxMotion`). `ui/icons`: 72 icone Lucide generate da
+  `android/tools/generate_icons.py`. `ui/components`: sfondo "aurora" animato, pulsanti con pressione a molla, campi,
+  avatar con colore dall'impronta, card, banner, blocco impronta e inserimento delle ultime 4 cifre con vibrazione,
+  barra di navigazione a pillola flottante, dialoghi e fogli.
+- Schermate: accesso a passi (server → utente → accesso o registrazione) con misuratore di robustezza e regole,
+  sblocco con impronta digitale (password salvata nel Keystore, legata alla biometria), identità del vault diversa
+  dal server, archivio illeggibile; elenco chat con ricerca e badge; conversazione (bolle raggruppate, orario
+  dentro la bolla, allegati con anteprima e progresso, messaggi non inviati con "Riprova", banner di verifica e
+  identità cambiata, compositore con foto/documenti); verifica delle impronte; contatti; impostazioni (tema, lingua,
+  colori del dispositivo, notifiche, connessione in background, blocco app, password salvata, esporta/importa
+  archivio `.noxchat`, licenze, esci); schermata di blocco.
+- Navigazione propria con `AnimatedContent` e transizione condivisa dell'avatar elenco → conversazione; l'Activity
+  gestisce da sé rotazione e cambi di configurazione, quindi lo stato non si perde.
+- Piattaforma: notifiche per conversazione (MessagingStyle, anteprima nascondibile), servizio in primo piano
+  facoltativo per il tempo reale, WorkManager ogni 15 minuti finché il processo è vivo, file salvati in
+  `Download/NOX` con MediaStore, condivisione verso NOX da altre app, blocco dopo 2 minuti in background.
+- Screenshot: 13 schermate × 2 temi con Roborazzi (`app/src/test/.../ScreenshotTest.kt`), anteprime in
+  `android/docs/screenshots/`. Revisione del design fatta su queste: occhi e becco del gufo riempiti di blu notte,
+  barra superiore della conversazione opaca con sfumatura, sfumatura sotto la barra di navigazione.
+- `TextKeysTest`: ogni chiave di testo usata nell'app esiste nei cataloghi.
+
+### 2026-12-08: passo 4, verifiche contro il server e il client desktop veri
+
+- `RealServerInteropTest` (3 test): due utenti Android contro il server ASP.NET Core di `src/Server`: registrazione,
+  messaggi nei due sensi, allegati da 3 MB in due file, segnale SignalR di nuovo messaggio. Verdi.
+- `DesktopInteropTest` (3 test): un utente Android e un utente desktop (`android/interop/DesktopPeer`, riga di comando
+  attorno a `src/Client.Core`, il codice di chat di Windows e macOS) attraverso il server vero: stessa impronta sui due
+  lati, primo messaggio da Android e da desktop con verifica del primo contatto, emoji e caratteri speciali,
+  allegati nei due sensi con SHA-256 identici. Verdi.
+- Corretto un difetto trovato preparando il test sull'emulatore: Android blocca l'HTTP in chiaro per default, quindi
+  l'app non si collegava a un server in rete locale. Ora è consentito come sui client desktop, con l'avviso già
+  presente nella schermata di accesso.
+- `FirstRunTest` (strumentato, sull'emulatore): primo avvio, nuovo account, accesso, primo messaggio a se stessi
+  dall'interfaccia vera.
+- Workflow `android.yml` (nessun tag, nessuna release).
+- Test: `:core` 38 + 6 interop, `:app` 27 (26 screenshot + chiavi di testo); APK debug 48 MB, release 8 MB.
+
 ## Prossimi passi
 
-1. Design system e schermate in `:ui` (Compose Multiplatform), anteprima desktop e screenshot.
-2. `:app`: Activity, servizio in primo piano, notifiche, selezione/salvataggio file, condivisione, sblocco biometrico.
-3. Workflow GitHub Actions: test, APK di debug come artefatto, interop con il server .NET vero e il CryptoEngine.
+1. Guardare l'esito del workflow sull'emulatore e correggere quello che emerge.
+2. Provare l'APK su un telefono vero (notifiche, biometria, condivisione, file grandi, rotazione).
+3. Chiave di firma vera per la distribuzione (Play Store o installazione diretta) quando servirà.
+4. Facoltativo: migrazione dei campi di testo a `TextFieldState` (le API basate su `value` sono deprecate ma
+   funzionano).

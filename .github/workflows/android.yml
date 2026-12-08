@@ -1,0 +1,163 @@
+name: Android
+
+# The Android app (android/): protocol tests, interop with the real server and with the desktop client, screenshots
+# of every screen, the APKs, and the app itself on an emulator.
+# It produces workflow artifacts only: no tag and no GitHub release, because the v.* tags and the releases belong to
+# the Windows and macOS clients (release.yml).
+
+on:
+  push:
+    paths:
+      - 'android/**'
+      - 'src/Server/**'
+      - 'src/Client.Core/**'
+      - 'src/CryptoEngine/**'
+      - 'src/Shared/**'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'src/Server/**'
+      - 'src/Client.Core/**'
+      - 'src/CryptoEngine/**'
+      - 'src/Shared/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NOX_PORT: 5080
+
+jobs:
+  build:
+    name: Tests, interop and APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Android SDK (Compose needs API 37.2 to compile)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
+
+      - name: Start the NOX server of this repository
+        run: android/interop/start-server.sh "$NOX_PORT" "$RUNNER_TEMP/nox"
+
+      - name: Build the desktop peer (src/Client.Core from the command line)
+        run: dotnet build android/interop/DesktopPeer --configuration Release --output "$RUNNER_TEMP/desktop-peer" --nologo
+
+      - name: Tests, interop, screenshots and APKs
+        working-directory: android
+        run: >
+          ./gradlew --stacktrace
+          :core:test :app:recordRoborazziDebug :app:assembleDebug :app:assembleRelease
+          "-Dnox.server=http://127.0.0.1:$NOX_PORT"
+          "-Dnox.desktopPeer=dotnet $RUNNER_TEMP/desktop-peer/DesktopPeer.dll"
+
+      - name: Interop tests really ran
+        working-directory: android/core/build/test-results/test
+        run: |
+          for suite in RealServerInteropTest DesktopInteropTest; do
+            file="TEST-com.gabrielechi.nox.core.interop.$suite.xml"
+            grep -q 'skipped="0"' "$file" || { echo "::error::$suite was skipped"; exit 1; }
+          done
+
+      - name: Rename the APKs
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apk/nox-android-debug.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/nox-android-release.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nox-android-apk
+          path: ${{ runner.temp }}/apk/*.apk
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nox-android-screenshots
+          path: android/app/screenshots/*.png
+          retention-days: 30
+
+      - name: Reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-reports
+          path: |
+            android/*/build/reports/tests/
+            ${{ runner.temp }}/nox/server.log
+          retention-days: 14
+
+  emulator:
+    name: The app on an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Android SDK (Compose needs API 37.2 to compile)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
+
+      - name: Start the NOX server of this repository
+        run: android/interop/start-server.sh "$NOX_PORT" "$RUNNER_TEMP/nox"
+
+      - name: Build the app and its test
+        working-directory: android
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: First run on Android 16 (register, sign in, first message)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          working-directory: android
+          # The emulator reaches the server on the runner through 10.0.2.2.
+          script: ./gradlew :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.noxServer=http://10.0.2.2:${{ env.NOX_PORT }}"
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-emulator-reports
+          path: |
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+            ${{ runner.temp }}/nox/server.log
+          retention-days: 14
