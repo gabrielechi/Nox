@@ -82,13 +82,16 @@ jobs:
         id: simulator
         run: |
           id=$(xcrun simctl list devices available --json | python3 -c '
-          import json, sys
+          import json, re, sys
           devices = json.load(sys.stdin)["devices"]
-          for runtime in sorted(devices, reverse=True):
-              if "iOS" not in runtime: continue
-              for d in devices[runtime]:
-                  if d["name"].startswith("iPhone"):
-                      print(d["udid"]); sys.exit(0)
+          # A plain "iPhone NN Pro" first (the UI test was written on one; new form factors behave differently),
+          # then any iPhone, on the newest iOS runtime.
+          for pattern in (r"iPhone \d+ Pro$", r"iPhone"):
+              for runtime in sorted(devices, reverse=True):
+                  if "iOS" not in runtime: continue
+                  for d in devices[runtime]:
+                      if re.match(pattern, d["name"]):
+                          print(d["udid"], d["name"], file=sys.stderr); print(d["udid"]); sys.exit(0)
           sys.exit(1)')
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
