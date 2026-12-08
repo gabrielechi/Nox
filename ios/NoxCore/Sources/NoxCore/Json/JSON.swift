@@ -329,3 +329,17 @@ public struct JSONObject: Sendable, Equatable {
 
     public func date(_ key: String) -> Date? { string(key).flatMap(NoxDate.parse) }
 }
+
+extension JSON {
+    /// The same value with null members removed from every object (kotlinx `explicitNulls = false`).
+    public func droppingNulls() -> JSON {
+        switch self {
+        case .object(let object):
+            var result = JSONObject()
+            for (key, value) in object.members where !value.isNull { result[key] = value.droppingNulls() }
+            return .object(result)
+        case .array(let items): return .array(items.map { $0.droppingNulls() })
+        default: return self
+        }
+    }
+}
