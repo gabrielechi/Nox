@@ -94,6 +94,9 @@ jobs:
 
       - name: App tests on the simulator
         working-directory: ios
+        env:
+          # The first-run UI test talks to the server started above (the simulator shares the runner's network).
+          TEST_RUNNER_NOX_SERVER: http://127.0.0.1:${{ env.NOX_PORT }}
         run: >
           xcodebuild test -project Nox.xcodeproj -scheme Nox
           -destination "id=${{ steps.simulator.outputs.id }}"
