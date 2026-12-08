@@ -32,8 +32,10 @@ dependencies {
 
 tasks.test {
     useJUnit()
-    // Integration tests against a real NOX server run only when its address is given (see InteropTest).
+    // Integration tests against a real NOX server run only when its address is given (RealServerInteropTest), and
+    // against the desktop client only when its command line is given too (DesktopInteropTest).
     systemProperty("nox.server", System.getProperty("nox.server") ?: "")
+    systemProperty("nox.desktopPeer", System.getProperty("nox.desktopPeer") ?: "")
     testLogging {
         events("failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
