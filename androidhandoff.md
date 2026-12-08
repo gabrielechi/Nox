@@ -171,6 +171,12 @@ provato sull'emulatore), `nox-android-debug-apk`, `nox-android-screenshots`. Non
   accessibilità, l'APK di release così come viene pubblicato (ridotto da R8), con lo stesso percorso di
   `FirstRunTest`. Il workflow lo esegue sull'emulatore dopo `FirstRunTest` e carica proprio quell'APK
   nell'artifact `nox-android-apk`; l'APK di debug è ora in `nox-android-debug-apk`.
+- Le schermate di quella prova hanno trovato un difetto vero, corretto: la conversazione misurava la barra in basso
+  senza tastiera e barra di navigazione, quindi un messaggio inviato con la tastiera aperta finiva sotto la tastiera.
+  Ora `PublishedApkTest` esige il nuovo messaggio sopra la tastiera, poi lo ritrova nell'elenco e riaprendo la chat;
+  ogni azione si ripete su un nodo letto di nuovo finché viene accettata (mentre la tastiera si apre può rifiutarla).
+- Pubblicato su noxft.it il 2026-12-08: l'APK della run 48069673161 (verde), firmato di nuovo con la chiave NOX
+  (stesso contenuto, solo la firma cambia; schemi v2 e v3).
 - Se il repository ha i segreti `NOX_KEYSTORE_BASE64` e `NOX_KEYSTORE_PASSWORD`, il workflow firma già con la chiave
   NOX; altrimenti l'APK dell'artifact ha la chiave di debug del runner e va firmato di nuovo prima di pubblicarlo.
 
@@ -180,7 +186,7 @@ Pubblicare una nuova versione:
 2. Workflow Android verde → scaricare `nox-android-release.apk` dall'artifact `nox-android-apk` (è quello provato
    sull'emulatore).
 3. Firmarlo con la chiave NOX (se non lo è già) e controllare l'impronta:
-   `apksigner sign --ks nox-release.jks --ks-pass file:password.txt --ks-key-alias nox --out NOX-Android-X.Y.Z.apk nox-android-release.apk`
+   `apksigner sign --ks nox-release.jks --ks-pass file:password.txt --ks-key-alias nox --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out NOX-Android-X.Y.Z.apk nox-android-release.apk`
    `apksigner verify --print-certs NOX-Android-X.Y.Z.apk`
 4. Nei sorgenti del sito: il nuovo file in `public/download/` al posto del vecchio, `androidApk` aggiornato,
    `npm test`, poi `scripts/deploy-pages.ps1`.
