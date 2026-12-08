@@ -22,6 +22,10 @@ struct NoxApp: App {
             }
             .onChange(of: language, initial: true) { _, value in Texts.apply(value) }
         }
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { [sessions] in
+            await sessions.refreshInBackground()
+            await MainActor.run { if sessions.active != nil { BackgroundRefresh.schedule() } }
+        }
     }
 }
 

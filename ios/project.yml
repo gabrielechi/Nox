@@ -53,6 +53,8 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UIFileSharingEnabled: true
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.gabrielechi.nox.refresh]
         LSSupportsOpeningDocumentsInPlace: false
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.gabrielechi.nox.noxchat

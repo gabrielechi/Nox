@@ -101,6 +101,9 @@ enum MobileStrings {
         "IosLoading": "Caricamento…",
         "IosLastFourCharacters": "Ultimi quattro caratteri dell'impronta",
         "IosUnlockWithFaceID": "Sblocca con Face ID",
+        "IosSavedPasswordBiometric": "La password di questo account è salvata nel Portachiavi di questo iPhone e si sblocca solo con Face ID o Touch ID.",
+        "IosPasswordNotSaved": "Non è stato possibile salvare la password: {0}",
+        "IosNewMessage": "Nuovo messaggio cifrato",
     ]
 
     static let english: [String: String] = [
@@ -202,5 +205,8 @@ enum MobileStrings {
         "IosLoading": "Loading…",
         "IosLastFourCharacters": "Last four characters of the fingerprint",
         "IosUnlockWithFaceID": "Unlock with Face ID",
+        "IosSavedPasswordBiometric": "The password of this account is saved in this iPhone's Keychain and unlocks only with Face ID or Touch ID.",
+        "IosPasswordNotSaved": "The password could not be saved: {0}",
+        "IosNewMessage": "New encrypted message",
     ]
 }

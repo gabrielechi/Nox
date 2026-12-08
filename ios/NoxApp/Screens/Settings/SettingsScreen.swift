@@ -127,7 +127,7 @@ struct SettingsScreen: View {
             }
             if state.hasSavedPassword {
                 SettingsDivider()
-                SettingsRow(icon: .key, title: tr("SavedPasswordTitle"), subtitle: tr("AndroidSavedPasswordBiometric"),
+                SettingsRow(icon: .key, title: tr("SavedPasswordTitle"), subtitle: tr("IosSavedPasswordBiometric"),
                             tint: palette.secondary) {
                     TextAction(title: tr("ForgetPassword"), color: palette.error) { actions.forgetPassword() }
                 }
@@ -170,7 +170,7 @@ private struct ProfileCard: View {
     var body: some View {
         NoxCard(elevated: true) {
             HStack(spacing: 14) {
-                Avatar(username: state.username, size: 60, verified: true)
+                Avatar(username: state.username, size: 60, fingerprint: state.fingerprint, verified: true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(state.username).noxText(.titleLarge).foregroundStyle(palette.onSurface).lineLimit(1)
                     HStack(spacing: 5) {

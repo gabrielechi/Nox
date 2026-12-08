@@ -40,15 +40,22 @@ final class SessionManager {
     /// The sign-in screen's model: kept here, so a change of language (which redraws the screens) keeps what was typed.
     var auth: AuthModel?
     /// Conversation on screen: its messages do not raise a notification.
-    var visibleConversation: String?
+    var visibleConversation: String? {
+        didSet { if let visibleConversation { notifier.cancel(conversation: visibleConversation) } }
+    }
+    /// A conversation to open (a tapped notification); the signed-in screens take it and set it back to nil.
+    var openRequest: String?
+    /// True while the app is on screen.
+    var isInForeground = true
+    @ObservationIgnored let notifier = Notifier()
     @ObservationIgnored private var watchers: [Task<Void, Never>] = []
     /// Called for messages that should raise a notification (set by the notifier, step 4).
-    @ObservationIgnored var onMessages: (@MainActor (ActiveSession, [ChatMessage]) -> Void)?
 
     init(settings: SettingsStore, api: ApiClient = ApiClient()) {
         self.settings = settings
         self.api = api
         accounts = AccountService(api: api)
+        notifier.onOpen = { [weak self] name in self?.openRequest = name }
     }
 
     static var archiveDirectory: URL {
@@ -117,6 +124,32 @@ final class SessionManager {
         session.chat.close()
         session.chat.vault.close()
         api.clearAuthentication()
+        notifier.cancelAll()
+    }
+
+    /// A background refresh (BGAppRefreshTask): fetch what arrived, so the notifications go out.
+    func refreshInBackground() async {
+        guard let chat = active?.chat else { return }
+        _ = await chat.receive()
+    }
+
+    /// First sign-in: ask once to show notifications.
+    func askNotificationPermissionOnce() async {
+        guard !settings.notificationPermissionAsked else { return }
+        settings.notificationPermissionAsked = true
+        _ = await notifier.requestPermission()
+    }
+
+    private func notify(_ session: ActiveSession, _ messages: [ChatMessage]) {
+        let current = settings.values
+        guard current.notifications else { return }
+        let incoming = messages.filter { $0.direction == .incoming && $0.isVisible && $0.kind != .notice }
+        for (conversation, group) in Dictionary(grouping: incoming, by: { $0.conversation.lowercased() }) {
+            let onScreen = isInForeground && visibleConversation?.lowercased() == conversation
+            if onScreen || session.service.isSelf(conversation) { continue }
+            let name = session.store.find(conversation)?.displayName ?? group[0].conversation
+            notifier.show(conversation: group[0].conversation, title: name, messages: group, preview: current.notificationPreview)
+        }
     }
 
     /// Back on screen: fetch what arrived while iOS kept the app asleep.
@@ -143,7 +176,7 @@ final class SessionManager {
             Task { [weak self] in
                 for await event in session.service.events.events() {
                     switch event {
-                    case .messagesReceived(let messages): self?.onMessages?(session, messages)
+                    case .messagesReceived(let messages): self?.notify(session, messages)
                     case .messageRejected(let name): self?.show(tr("ChatMessageRejected", name))
                     case .deliveryFailed, .identityChanged: break
                     }

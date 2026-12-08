@@ -67,7 +67,7 @@ final class ConversationModel {
             title: conversation?.displayName ?? username,
             isSelf: isSelf,
             verified: conversation?.verified == true,
-            fingerprint: fingerprint,
+            fingerprint: isSelf ? session.fingerprint : fingerprint,
             banner: conversation?.banner(isSelf: isSelf),
             canWrite: conversation.map { isSelf || (!$0.awaitsVerification && $0.pendingIdentity == nil) } ?? true,
             items: items,

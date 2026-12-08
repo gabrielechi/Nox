@@ -29,7 +29,7 @@ final class HomeModel {
                 // The rows at once with the fingerprints known so far; the contacts after, since reading the vault
                 // waits while a send holds it.
                 guard let self, !Task.isCancelled else { return }
-                let fingerprints = Dictionary(contacts.map { ($0.id, $0.fingerprint) }, uniquingKeysWith: { a, _ in a })
+                let fingerprints = Dictionary(contacts.map { ($0.id, $0.fingerprint) } + [(session.username.lowercased(), session.fingerprint)], uniquingKeysWith: { a, _ in a })
                 rows = session.store.conversations().map { ConversationRow.from($0, me: session.username, fingerprints: fingerprints) }
                 loading = false
                 refreshContacts()
@@ -61,7 +61,7 @@ final class HomeModel {
                 .sorted { $0.username.localizedCaseInsensitiveCompare($1.username) == .orderedAscending }
             guard contacts != self.contacts else { return }
             self.contacts = contacts
-            let fingerprints = Dictionary(contacts.map { ($0.id, $0.fingerprint) }, uniquingKeysWith: { a, _ in a })
+            let fingerprints = Dictionary(contacts.map { ($0.id, $0.fingerprint) } + [(session.username.lowercased(), session.fingerprint)], uniquingKeysWith: { a, _ in a })
             rows = session.store.conversations().map { ConversationRow.from($0, me: session.username, fingerprints: fingerprints) }
         }
     }

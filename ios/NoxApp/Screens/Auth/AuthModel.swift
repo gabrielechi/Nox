@@ -168,7 +168,11 @@ final class AuthModel {
             confirmNewArchive: { [weak self] in await self?.askArchive() ?? false })
         state.password = ""
         state.confirm = ""
-        if remember { try? sessions.savedPasswords.save(server, username, password: password) }
+        if remember {
+            do { try sessions.savedPasswords.save(server, username, password: password) } catch {
+                sessions.show(tr("IosPasswordNotSaved", userFacingError(error)))
+            }
+        }
     }
 
     private func askMismatch(_ mismatch: IdentityMismatch) async -> IdentityChoice {

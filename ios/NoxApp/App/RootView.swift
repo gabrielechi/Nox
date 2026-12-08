@@ -23,7 +23,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
             if locked, let session = sessions.active {
-                LockScreen(username: session.username, biometryIcon: Biometrics.icon) { unlock() }
+                LockScreen(username: session.username, fingerprint: session.fingerprint, biometryIcon: Biometrics.icon) { unlock() }
                     .transition(.opacity)
                     .zIndex(2)
             }
@@ -42,9 +42,11 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            sessions.isInForeground = phase == .active
             switch phase {
             case .background:
                 backgroundAt = backgroundAt ?? Date()
+                if sessions.active != nil { BackgroundRefresh.schedule() }
             case .active:
                 if let since = backgroundAt, sessions.active != nil, sessions.settings.values.appLock, Biometrics.canLock,
                    Date().timeIntervalSince(since) >= Self.lockAfter {

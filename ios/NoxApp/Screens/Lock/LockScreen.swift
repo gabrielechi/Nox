@@ -3,6 +3,7 @@ import SwiftUI
 /// Covers the app until the user authenticates (app lock): the owl, who is signed in and "Unlock".
 struct LockScreen: View {
     let username: String
+    var fingerprint: String?
     var biometryIcon: NoxIcon = .scanFace
     var unlock: @MainActor () -> Void = {}
     @Environment(\.noxPalette) private var palette
@@ -18,7 +19,7 @@ struct LockScreen: View {
             }
             Text(tr("AndroidLockedTitle")).noxText(.headlineMedium).foregroundStyle(palette.onSurface)
                 .multilineTextAlignment(.center).padding(.top, 20).padding(.bottom, 12)
-            Avatar(username: username, size: 36).padding(.bottom, 6)
+            Avatar(username: username, size: 36, fingerprint: fingerprint).padding(.bottom, 6)
             Text(tr("AndroidSignedInAs", username)).noxText(.bodyMedium).foregroundStyle(palette.onSurfaceVariant)
             Spacer()
             PrimaryButton(title: tr("AndroidUnlock"), icon: biometryIcon) { unlock() }

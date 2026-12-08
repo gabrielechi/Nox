@@ -33,6 +33,7 @@ struct ConversationRow: Identifiable, Equatable, Sendable {
 
 struct ChatListUiState: Equatable {
     var username: String
+    var fingerprint: String?
     var rows: [ConversationRow]
     var connected = true
     var serverWithoutChat = false
@@ -92,7 +93,7 @@ struct ChatListScreen: View {
             } actions: {
                 HStack(spacing: 4) {
                     IconCircleButton(icon: .messagePlus, label: tr("ChatNew"), action: actions.newChat)
-                    Button(action: actions.profile) { Avatar(username: state.username, size: 40).padding(4) }
+                    Button(action: actions.profile) { Avatar(username: state.username, size: 40, fingerprint: state.fingerprint).padding(4) }
                         .buttonStyle(PressScaleStyle(scale: 0.92))
                         .accessibilityLabel(tr("Settings"))
                 }

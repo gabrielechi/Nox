@@ -29,7 +29,7 @@ struct SignedInView: View {
         HomeTabs(selection: $tab, unread: home.unread) {
             NavigationStack(path: $path) {
                 ChatListScreen(
-                    state: ChatListUiState(username: session.username, rows: home.rows, connected: home.connected,
+                    state: ChatListUiState(username: session.username, fingerprint: session.fingerprint, rows: home.rows, connected: home.connected,
                                            serverWithoutChat: home.serverWithoutChat, loading: home.loading),
                     actions: ChatListActions(open: open, newChat: { newChatOpen = true }, profile: { tab = .settings }))
                 .toolbar(.hidden, for: .navigationBar)
@@ -46,6 +46,14 @@ struct SignedInView: View {
         .task {
             home.start()
             try? session.service.failInterruptedSends()
+            await sessions.askNotificationPermissionOnce()
+        }
+        .onChange(of: sessions.openRequest, initial: true) { _, name in
+            guard let name else { return }
+            sessions.openRequest = nil
+            newChatOpen = false
+            contact = nil
+            open(name)
         }
         .onDisappear { home.stop() }
         .sheet(isPresented: $newChatOpen, onDismiss: {
@@ -96,6 +104,9 @@ private struct SettingsTab: View {
     @State private var importing = false
     @State private var licenses = false
     @State private var passwordForgotten = false
+    @State private var notificationsAllowed = true
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let settings = sessions.settings
@@ -109,12 +120,22 @@ private struct SettingsTab: View {
                 archiveStats: archiveStats,
                 canLock: Biometrics.canLock,
                 biometryIcon: Biometrics.icon,
-                hasSavedPassword: !passwordForgotten && sessions.savedPasswords.has(session.serverUrl, session.username)),
+                hasSavedPassword: !passwordForgotten && sessions.savedPasswords.has(session.serverUrl, session.username),
+                notificationsAllowed: notificationsAllowed),
             actions: SettingsActions(
                 update: { settings.update($0) },
                 copyFingerprint: {
                     UIPasteboard.general.string = session.fingerprint
                     sessions.show(tr("AndroidCopied"))
+                },
+                allowNotifications: {
+                    Task {
+                        if await sessions.notifier.requestPermission() {
+                            notificationsAllowed = true
+                        } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
                 },
                 forgetPassword: {
                     sessions.savedPasswords.forget(session.serverUrl, session.username)
@@ -135,6 +156,7 @@ private struct SettingsTab: View {
             }
         }
         .sheet(isPresented: $licenses) { LicensesSheet() }
+        .task(id: scenePhase) { notificationsAllowed = await sessions.notifier.isAllowed() }
     }
 
     private var archiveStats: String {
