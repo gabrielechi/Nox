@@ -69,6 +69,8 @@ struct SettingsScreen: View {
         .background(AuroraBackground(strength: 0.55))
         .confirmationDialog(tr("Logout"), isPresented: $confirmLogout, titleVisibility: .visible) {
             Button(tr("Logout"), role: .destructive) { actions.logout() }
+        } message: {
+            Text(tr("LogOutOfThisSession"))
         }
     }
 

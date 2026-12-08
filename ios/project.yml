@@ -52,6 +52,14 @@ targets:
         NSLocalNetworkUsageDescription: "NOX si collega al server NOX della tua rete locale per inviare e ricevere messaggi cifrati."
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: false
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.gabrielechi.nox.noxchat
+            UTTypeDescription: NOX chat archive
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [noxchat]
   NoxAppTests:
     type: bundle.unit-test
     platform: iOS

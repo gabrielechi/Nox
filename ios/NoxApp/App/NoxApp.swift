@@ -4,16 +4,21 @@ import SwiftUI
 @main
 struct NoxApp: App {
     @AppStorage(DeviceSettings.themeKey) private var theme = ThemeMode.system
-    @AppStorage(DeviceSettings.languageKey) private var language = Texts.italian
+    @AppStorage(DeviceSettings.languageKey) private var language = SettingsStore.systemLanguage
+    @State private var sessions: SessionManager
 
     init() {
-        Texts.apply(UserDefaults.standard.string(forKey: DeviceSettings.languageKey) ?? Texts.italian)
+        let settings = SettingsStore()
+        Texts.apply(settings.values.language)
+        _sessions = State(initialValue: SessionManager(settings: settings))
     }
 
     var body: some Scene {
         WindowGroup {
             ThemedRoot(theme: theme) {
-                RootView()
+                RootView(sessions: sessions)
+                    // A change of language redraws every screen with the new texts.
+                    .id(language)
             }
             .onChange(of: language, initial: true) { _, value in Texts.apply(value) }
         }
@@ -41,33 +46,3 @@ struct ThemedRoot<Content: View>: View {
     }
 }
 
-/// Step 0 of the plan: the empty app with theme, fonts and owl. The screens replace it in step 3.
-struct RootView: View {
-    @Environment(\.noxPalette) private var palette
-
-    var body: some View {
-        ZStack {
-            AuroraBackground()
-            VStack(spacing: 20) {
-                Image("Owl")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 160)
-                    .accessibilityHidden(true)
-                Text("NOX")
-                    .noxText(.displayLarge)
-                    .foregroundStyle(palette.onSurface)
-                HStack(spacing: 8) {
-                    Circle().fill(palette.primary).frame(width: 8, height: 8)
-                    Text(verbatim: "PQXDH + ML-DSA")
-                        .noxText(.labelMedium)
-                        .foregroundStyle(palette.onSurfaceVariant)
-                }
-                Text(verbatim: "3F2A 91C0 77DE 0B14")
-                    .noxText(.fingerprint)
-                    .foregroundStyle(palette.onSurface)
-            }
-            .padding(32)
-        }
-    }
-}

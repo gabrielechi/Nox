@@ -2,7 +2,7 @@ import NoxCore
 import SwiftUI
 
 /// A trusted contact as the screens show it (a copy: the vault object is changed only inside the vault lock).
-struct ContactRow: Identifiable, Equatable {
+struct ContactRow: Identifiable, Equatable, Sendable {
     var username: String
     var fingerprint: String
     var trustedAt: Date
@@ -10,9 +10,9 @@ struct ContactRow: Identifiable, Equatable {
 
     var id: String { username.lowercased() }
 
-    static func from(_ contact: TrustedContact) -> ContactRow {
+    static func from(_ contact: ContactInfo) -> ContactRow {
         ContactRow(username: contact.username, fingerprint: contact.fingerprint, trustedAt: contact.trustedAtUtc,
-                   postQuantum: contact.mlDsaIdentityPublicKey != nil)
+                   postQuantum: contact.postQuantum)
     }
 }
 
