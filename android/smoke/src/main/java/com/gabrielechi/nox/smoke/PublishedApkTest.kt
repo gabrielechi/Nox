@@ -29,6 +29,8 @@ import java.util.UUID
  * Arguments: `noxServer` (the server address as the device sees it) and `appPackage` (default com.gabrielechi.nox).
  * The app must be installed and freshly started from nothing: android/smoke/run-on-device.sh does that.
  */
+private typealias Finder = (List<AccessibilityNodeInfo>) -> AccessibilityNodeInfo?
+
 @RunWith(AndroidJUnit4::class)
 class PublishedApkTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -56,25 +58,19 @@ class PublishedApkTest {
 
         // Server. Only what is on screen is in the accessibility tree: the title, not the Connect button below it.
         waitForText(t("AndroidServerTitle"), 60_000)
-        fields(1)[0].run {
-            type(server)
-            submit()
-        }
+        type("the server field", onlyField, server)
+        submit("the server field", onlyField)
 
         // Username: new, so the app offers to create the account.
         waitForText(t("AndroidAccountTitle"), 30_000)
-        fields(1)[0].run {
-            type(username)
-            submit()
-        }
+        type("the username field", onlyField, username)
+        submit("the username field", onlyField)
 
         // On a phone screen the second field is below the visible area: each field is found under its label.
         waitForText(t("AndroidCreateAccountTitle", username), 30_000)
-        fieldUnder(t("Password")).type(password)
-        fieldUnder(t("ConfirmPassword")).run {
-            type(password)
-            submit()
-        }
+        type("the password field", fieldUnder(t("Password")), password)
+        type("the repeated password field", fieldUnder(t("ConfirmPassword")), password)
+        submit("the repeated password field", fieldUnder(t("ConfirmPassword")))
 
         // Registration, sign-in, Argon2id and the prekeys: then the empty chat list.
         waitForText(t("ChatNew"), 180_000)
@@ -82,11 +78,11 @@ class PublishedApkTest {
         press(t("ChatYourDevicesOnly"))
 
         // The conversation with oneself: write and send.
-        fun sendButton() = waitFor("the ${t("Send")} button", 30_000) { all -> all.firstOrNull { it.contentDescription?.toString() == t("Send") } }
-        sendButton()
+        val sendButton: Finder = { all -> all.firstOrNull { it.contentDescription?.toString() == t("Send") }?.clickable() }
+        waitFor("the ${t("Send")} button", 30_000, sendButton)
         val text = "Primo messaggio dall'APK pubblicato 🔐"
-        fields(1)[0].type(text)
-        sendButton().clickable().perform(AccessibilityAction.ACTION_CLICK)
+        type("the composer", onlyField, text)
+        act("the ${t("Send")} button", AccessibilityAction.ACTION_CLICK, find = sendButton)
 
         // The composer empties and the bubble appears, on screen.
         waitFor("the message sent", 30_000) { all ->
@@ -149,8 +145,8 @@ class PublishedApkTest {
             find(nodes())?.let { return it }
             if (SystemClock.uptimeMillis() > end) {
                 val screen = dump()
-                Log.e(TAG, "Not on screen after ${timeoutMs / 1000} s: $what\n$screen")
-                fail("Not on screen after ${timeoutMs / 1000} s: $what\n$screen")
+                Log.e(TAG, "Not done after ${timeoutMs / 1000} s: $what\n$screen")
+                fail("Not done after ${timeoutMs / 1000} s: $what\n$screen")
             }
             SystemClock.sleep(250)
         }
@@ -159,12 +155,11 @@ class PublishedApkTest {
     private fun waitForText(text: String, timeoutMs: Long) =
         waitFor("\"$text\"", timeoutMs) { all -> all.firstOrNull { label(it).contains(text) } }
 
-    /** Waits for the step's animation to end: then only its own text fields are on screen. */
-    private fun fields(count: Int) =
-        waitFor("$count text fields", 15_000) { all -> all.filter { it.isEditable }.takeIf { it.size == count } }
+    /** The screen's only text field: found once the step's animation has ended and the previous step's are gone. */
+    private val onlyField: Finder = { all -> all.filter { it.isEditable }.singleOrNull() }
 
     /** The text field under the label [text], scrolling down to it if it is below the visible area. */
-    private fun fieldUnder(text: String) = waitFor("the field \"$text\"", 15_000) { all ->
+    private fun fieldUnder(text: String): Finder = { all ->
         val at = all.indexOfFirst { label(it) == text }
         val field = if (at < 0) null else all.drop(at + 1).firstOrNull { it.isEditable }
         if (field == null) scrollDown(all)
@@ -179,31 +174,39 @@ class PublishedApkTest {
      * Presses a button by its text: the accessibility click, not a touch, so the keyboard cannot cover it. A button
      * below the visible area is not in the tree yet: the screen is scrolled down until it shows, as a person would.
      */
-    private fun press(text: String) = waitFor("\"$text\"", 15_000) { all ->
+    private fun press(text: String) = act("\"$text\"", AccessibilityAction.ACTION_CLICK) { all ->
         val node = all.firstOrNull { label(it).contains(text) }
         if (node == null) scrollDown(all)
-        node
-    }.clickable().perform(AccessibilityAction.ACTION_CLICK)
+        node?.clickable()
+    }
 
     private fun AccessibilityNodeInfo.clickable(): AccessibilityNodeInfo =
         generateSequence(this) { it.parent }.firstOrNull { it.isClickable } ?: this
 
     /** Taps the field (focus and keyboard, as a person would), then writes in it. */
-    private fun AccessibilityNodeInfo.type(text: String) {
-        perform(AccessibilityAction.ACTION_CLICK)
-        perform(
-            AccessibilityAction.ACTION_SET_TEXT,
-            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
-        )
+    private fun type(what: String, field: Finder, text: String) {
+        act(what, AccessibilityAction.ACTION_CLICK, find = field)
+        act(what, AccessibilityAction.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }, find = field)
     }
 
-    /** The keyboard's action key (Next, Go, Done) on this field. */
-    private fun AccessibilityNodeInfo.submit() = perform(AccessibilityAction.ACTION_IME_ENTER)
+    /** The keyboard's action key (Next, Go, Done) on the field. */
+    private fun submit(what: String, field: Finder) = act(what, AccessibilityAction.ACTION_IME_ENTER, find = field)
 
-    private fun AccessibilityNodeInfo.perform(action: AccessibilityAction, arguments: Bundle? = null) {
-        assertTrue("${action.label ?: action.id} refused by \"${label(this)}\" (${className})\n${dump()}", performAction(action.id, arguments))
+    /**
+     * Performs [action] on the node that [find] gives, looked up afresh until it accepts: while the keyboard opens or
+     * a step animates, the screen is laid out again and a node can refuse an action for a moment.
+     */
+    private fun act(what: String, action: AccessibilityAction, arguments: Bundle? = null, find: Finder) {
+        val name = action.label ?: actionNames[action.id] ?: action.id.toString()
+        waitFor("$what accepting $name", 15_000) { all -> find(all)?.takeIf { it.performAction(action.id, arguments) } }
         SystemClock.sleep(300)
     }
+
+    private val actionNames = mapOf(
+        AccessibilityAction.ACTION_CLICK.id to "click",
+        AccessibilityAction.ACTION_SET_TEXT.id to "text",
+        AccessibilityAction.ACTION_IME_ENTER.id to "keyboard action",
+    )
 
     private fun dump() = nodes().joinToString("\n") { node ->
         val flags = listOfNotNull("editable".takeIf { node.isEditable }, "clickable".takeIf { node.isClickable })
