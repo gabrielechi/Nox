@@ -1,0 +1,199 @@
+# NOX per Android: diario di lavoro
+
+Registro del lavoro sull'app Android di NOX (branch `android`). Ogni passo aggiunge una voce in
+fondo: cosa è stato fatto, come è stato verificato, cosa resta.
+
+## Obiettivo
+
+Un client Android con le stesse funzioni dei client Windows/macOS di NOX 5.x, compatibile al byte con il protocollo
+(stesso server, stessi vault, stessi messaggi), con un'interfaccia moderna in Jetpack Compose + Material 3 e
+animazioni fluide. Il vecchio branch `android` di zk-e2ee (app .NET MAUI, protocollo 3.x, solo trasferimenti) è usato
+solo come riferimento: tutto è riscritto.
+
+## Decisioni
+
+| Tema | Scelta | Perché |
+| --- | --- | --- |
+| Linguaggio/UI | Kotlin, Jetpack Compose, Material 3 | Toolkit nativo moderno, animazioni e temi dinamici |
+| Struttura | `android/` con due moduli: `:core` (JVM puro: protocollo) e `:app` (Android, Compose). Le schermate sono composable senza stato (`UiState` + `Actions`) | Il protocollo si testa sulla JVM senza emulatore; le schermate si fotografano con Roborazzi/Robolectric senza dispositivo. Il piano iniziale con Compose Multiplatform e un modulo desktop è caduto quando Google Maven è diventato raggiungibile |
+| Toolchain | AGP 9.5.3 (Kotlin integrato), Gradle 9.6.1, Kotlin 2.5.0, Compose BOM 2026.12.00 (Material 3 1.5), `compileSdk` 37.2, `targetSdk` 36, `minSdk` 29 | Compose di dicembre 2026 richiede di compilare con Android 17 QPR2 (API 37.2) |
+| Design | Tema "Notte" (scuro, menta `#4ADE9A`) e "Carta" (chiaro, come il tema chiaro desktop), colori Material You opzionali, Manrope + JetBrains Mono, icone Lucide come i client desktop, logo gufo del client macOS | Stessa identità dei client desktop, aspetto Android moderno |
+| Rete in chiaro | HTTP consentito (`network_security_config.xml`), con avviso nella schermata di accesso; certificati utente accettati | Il server di default ascolta in HTTP sulla rete locale, come accettano i client desktop |
+| Crittografia | BouncyCastle 1.87 (X25519, Ed25519, Argon2id, HKDF, ML-KEM-768, ML-DSA-65), AES-GCM della piattaforma (JCA) | Stesse primitive del CryptoEngine .NET; AES-GCM hardware su Android |
+| Rete | OkHttp 5 + kotlinx.serialization; client SignalR minimale su WebSocket | Nessuna dipendenza da librerie Microsoft per Java |
+| Build lunghe | GitHub Actions sul branch (scelta di Gabriele), workflow `.github/workflows/android.yml` | Emulatore e build complete; in locale si può fare tutto tranne l'emulatore |
+| Release | **Nessun tag e nessuna release** per Android: i tag `v.*` sono riservati a Windows e macOS. Il workflow Android pubblica solo artefatti dell'esecuzione | Richiesta di Gabriele |
+
+## Compatibilità di protocollo (verificata)
+
+- AES-256-GCM: `nonce(12) ‖ tag(16) ‖ ciphertext`, come `AesGcmSymmetricService`.
+- Argon2id del vault: forza "Interactive" di Sodium.Core = **4 passaggi, 32 MiB**, 1 corsia, chiave 32 byte, sale 16
+  byte (confermato dal vettore di test).
+- Ed25519 nel formato libsodium (privata 64 byte = seme ‖ pubblica): firme identiche byte per byte.
+- ML-KEM-768: privata salvata come seme di 64 byte `d ‖ z`. ML-DSA-65 deterministico con contesto `NOX-MLDSA-V1`,
+  seme = HKDF(seme Ed25519, "NOX-MLDSA-IDENTITY-SEED-V1").
+- PQXDH v2/v3, X3DH v1 (solo ricezione), impronte V1/V2, chiavi dei file, contenitore ZKTF, metadati dei file.
+
+Vettori di test in `android/core/src/test/resources/vectors/`:
+- `zk-e2ee-v3.json`: valori prodotti dal CryptoEngine .NET (libsodium, BouncyCastle C#, AES-GCM/HKDF di .NET).
+- `fips-reference.json`: ML-KEM/ML-DSA calcolati con implementazioni Python indipendenti di FIPS 203/204
+  (kyber-py, dilithium-py), compresa la derivazione del seme ML-DSA dall'identità Ed25519.
+
+## Come si compila
+
+```bash
+cd android
+./gradlew :core:test                    # protocollo e crittografia (solo JVM)
+./gradlew :app:recordRoborazziDebug     # screenshot di tutte le schermate in app/screenshots (tema scuro e chiaro)
+./gradlew :app:assembleDebug            # APK di debug (com.gabrielechi.nox.debug, convive con la release)
+./gradlew :app:assembleRelease          # APK ottimizzato (R8); senza NOX_KEYSTORE è firmato con la chiave di debug
+
+# Interop con il server vero e con il client desktop (serve .NET 10):
+interop/start-server.sh 5080 /tmp/nox-interop
+dotnet build interop/DesktopPeer -c Release -o /tmp/desktop-peer
+./gradlew :core:test -Dnox.server=http://127.0.0.1:5080 "-Dnox.desktopPeer=dotnet /tmp/desktop-peer/DesktopPeer.dll"
+
+# Sull'emulatore (il server del PC è 10.0.2.2 visto dall'emulatore):
+./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.noxServer=http://10.0.2.2:5080
+```
+
+Firma della release per la distribuzione: variabili d'ambiente `NOX_KEYSTORE`, `NOX_KEYSTORE_PASSWORD`,
+`NOX_KEY_ALIAS`, `NOX_KEY_PASSWORD` (mai nel repository).
+
+Il workflow **Android** (`.github/workflows/android.yml`) parte a ogni push che tocca `android/` o il codice .NET
+condiviso: test di `:core`, interop col server vero e col client desktop, screenshot, e sull'emulatore Android 16 il
+test della build di debug e poi quello dell'APK di release da pubblicare. Artefatti: `nox-android-apk` (release,
+provato sull'emulatore), `nox-android-debug-apk`, `nox-android-screenshots`. Non crea tag né release.
+
+## Diario
+
+### 2026-12-08: passo 1, scheletro e nucleo crittografico
+
+- Letti Nox (CryptoEngine, Client.Core, Shared DTO, server, client macOS per i flussi e lo stile) e il branch
+  `android` di zk-e2ee (dal PC di Gabriele: il repo non è accessibile da GitHub in questa sessione).
+- Creato il progetto Gradle (`android/`, Gradle 8.14.3, Kotlin 2.5.0, catalogo versioni in
+  `gradle/libs.versions.toml`).
+- `:core` → `crypto/`: `Bytes`, `Primitives` (X25519, Ed25519, HKDF, AES-GCM, Argon2id, padding ISO 7816-4),
+  `PostQuantum` (ML-KEM-768, ML-DSA-65), `Fingerprints`, `KeyAgreement` (PQXDH v2/v3, X3DH v1, header JSON),
+  `FileCrypto` (chiavi dei file, ZKTF, metadati). `json/NoxJson`: Base64, Guid, date .NET.
+- Test: 21/21 verdi (`CryptoVectorsTest`, `PqxdhTest`), compreso il vault cifrato dal client desktop.
+- Non disponibile qui: `zktf-vector.bin` (1,5 MiB, solo sul PC); ZKTF è coperto da round-trip e controllo di
+  manomissione, e lo sarà dall'interop con il CryptoEngine .NET su GitHub Actions.
+
+### 2026-12-08: passo 2, protocollo client completo
+
+- `i18n/`: tutte le stringhe dei client desktop (350 chiavi, italiano e inglese) generate da
+  `src/Client.Core/Localization/Strings*.resx` con `android/tools/generate_strings.py`, più le stringhe solo Android.
+  Segnaposto `.NET` (`{0}`, `{{ }}`) gestiti da `Texts`.
+- `api/`: DTO e `ApiClient` (stesse rotte, stessi testi d'errore del client desktop, upload/download in streaming).
+- `vault/`: `UserKeyPayload` (conserva i campi sconosciuti), `VaultSession` con lock rientrante `edit {}` (tutto ciò
+  che tocca il vault passa da lì) e merge automatico sui conflitti 409, `PreKeyManager` (SPK 48 h, OPK/KEM a 50,
+  firme Ed25519 + ML-DSA-65), `IdentityKeys`.
+- `chat/`: `ChatStore` (archivio `.noxchat` identico al desktop: export/import tra Windows, macOS e Android),
+  `ChatService` (invio/ricezione PQXDH v3, verifica delle identità, messaggi trattenuti, allegati, trasferimenti
+  della casella), `ChatTransfers` (ZKTF su file temporanei, verifica di lunghezza prima di pubblicare il file,
+  segnalazione di manomissione), `RealtimeClient` (client SignalR JSON su WebSocket scritto a mano: negotiate,
+  handshake, ping ogni 15 s, riconnessione 0/2/5/10/30 s), `ChatSession` (polling di riserva, rinnovo del token,
+  controllo chiavi ogni 30 min), `ChatFormat`.
+- `account/`: `AccountService` (accesso, registrazione, identità diversa dal vault → scelta dell'utente,
+  ripristino/nuova identità), regole password e robustezza (zxcvbn, come il desktop).
+- Differenze volute rispetto al desktop: i messaggi rimasti "in invio" dopo una chiusura dell'app diventano "non
+  inviato" (si possono riprovare); gli errori "verifica prima il destinatario" e "chiavi del tuo account cambiate"
+  restano visibili sotto il messaggio invece del generico "Messaggio non inviato".
+- Test: **38/38 verdi**. Nuovi: `ChatEndToEndTest` (10 scenari con due client veri contro un server NOX finto in
+  memoria: registrazione e chiavi, password errata, primo messaggio da sconosciuto e verifica, allegati da 2 MB in due
+  file, allegato manomesso, consegna ripetuta dopo un crash, chiavi cambiate con messaggi trattenuti, identità del
+  server diversa dal vault, archivio dopo riavvio, vault salvato da due dispositivi), `RealtimeClientTest` (hub
+  SignalR simulato), `ChatFormatsTest` (JSON del messaggio compatibile col desktop, emoji non escapate, formati).
+
+### 2026-12-08: passo 3, l'app
+
+- Toolchain aggiornata (vedi Decisioni). Google Maven ora è raggiungibile dal cloud: SDK in `/opt/android-sdk`,
+  APK compilato qui. Maven Central a volte risponde 429 dietro il proxy: `./gradlew --stop`, attendere un minuto,
+  riprovare con `--max-workers=1`.
+- `ui/theme`: palette Notte/Carta, tipografia Manrope (font variabile) e JetBrains Mono per le impronte, forme delle
+  bolle, curve e molle delle animazioni (`NoxMotion`). `ui/icons`: 72 icone Lucide generate da
+  `android/tools/generate_icons.py`. `ui/components`: sfondo "aurora" animato, pulsanti con pressione a molla, campi,
+  avatar con colore dall'impronta, card, banner, blocco impronta e inserimento delle ultime 4 cifre con vibrazione,
+  barra di navigazione a pillola flottante, dialoghi e fogli.
+- Schermate: accesso a passi (server → utente → accesso o registrazione) con misuratore di robustezza e regole,
+  sblocco con impronta digitale (password salvata nel Keystore, legata alla biometria), identità del vault diversa
+  dal server, archivio illeggibile; elenco chat con ricerca e badge; conversazione (bolle raggruppate, orario
+  dentro la bolla, allegati con anteprima e progresso, messaggi non inviati con "Riprova", banner di verifica e
+  identità cambiata, compositore con foto/documenti); verifica delle impronte; contatti; impostazioni (tema, lingua,
+  colori del dispositivo, notifiche, connessione in background, blocco app, password salvata, esporta/importa
+  archivio `.noxchat`, licenze, esci); schermata di blocco.
+- Navigazione propria con `AnimatedContent` e transizione condivisa dell'avatar elenco → conversazione; l'Activity
+  gestisce da sé rotazione e cambi di configurazione, quindi lo stato non si perde.
+- Piattaforma: notifiche per conversazione (MessagingStyle, anteprima nascondibile), servizio in primo piano
+  facoltativo per il tempo reale, WorkManager ogni 15 minuti finché il processo è vivo, file salvati in
+  `Download/NOX` con MediaStore, condivisione verso NOX da altre app, blocco dopo 2 minuti in background.
+- Screenshot: 13 schermate × 2 temi con Roborazzi (`app/src/test/.../ScreenshotTest.kt`), anteprime in
+  `android/docs/screenshots/`. Revisione del design fatta su queste: occhi e becco del gufo riempiti di blu notte,
+  barra superiore della conversazione opaca con sfumatura, sfumatura sotto la barra di navigazione.
+- `TextKeysTest`: ogni chiave di testo usata nell'app esiste nei cataloghi.
+
+### 2026-12-08: passo 4, verifiche contro il server e il client desktop veri
+
+- `RealServerInteropTest` (3 test): due utenti Android contro il server ASP.NET Core di `src/Server`: registrazione,
+  messaggi nei due sensi, allegati da 3 MB in due file, segnale SignalR di nuovo messaggio. Verdi.
+- `DesktopInteropTest` (3 test): un utente Android e un utente desktop (`android/interop/DesktopPeer`, riga di comando
+  attorno a `src/Client.Core`, il codice di chat di Windows e macOS) attraverso il server vero: stessa impronta sui due
+  lati, primo messaggio da Android e da desktop con verifica del primo contatto, emoji e caratteri speciali,
+  allegati nei due sensi con SHA-256 identici. Verdi.
+- Corretto un difetto trovato preparando il test sull'emulatore: Android blocca l'HTTP in chiaro per default, quindi
+  l'app non si collegava a un server in rete locale. Ora è consentito come sui client desktop, con l'avviso già
+  presente nella schermata di accesso.
+- `FirstRunTest` (strumentato, sull'emulatore): primo avvio, nuovo account, accesso, primo messaggio a se stessi
+  dall'interfaccia vera. Al primo giro ha trovato un difetto vero: il controllo del server e quello del nome utente
+  chiedevano un accesso già fatto ("Non hai effettuato l'accesso"), quindi dall'app non si poteva entrare. Corretto in
+  `ApiClient` (le due chiamate sono anonime, come sul server) e coperto ora anche dai test JVM, che ripetono il primo
+  avvio dell'app (controllo server → nome utente → registrazione).
+  Al secondo giro un altro difetto vero: chiudere una risposta HTTP o leggerne il corpo d'errore avveniva sul thread
+  chiamante, che nell'app è il thread principale, e Android lo vieta (NetworkOnMainThreadException → "errore
+  imprevisto"). Ora `ApiClient` e `RealtimeClient` gestiscono le risposte sempre sul dispatcher I/O;
+  `MainThreadSafetyTest` sorveglia le letture dal socket su un finto thread principale (fallisce senza la correzione).
+- Workflow `android.yml` (nessun tag, nessuna release): tutto verde dalla run 48001742781, emulatore compreso
+  (registrazione, accesso e primo messaggio passano dal server vero).
+- Test: `:core` 39 + 6 interop, `:app` 27 (26 screenshot + chiavi di testo); APK debug 48 MB, release 8 MB.
+
+### 2026-12-08: passo 5, l'APK pubblicato su noxft.it
+
+- Distribuzione: il sito noxft.it serve l'APK da sé (`public/download/NOX-Android-<versione>.apk` nei sorgenti del
+  sito, costante `androidApk` in `src/lib/nox.ts`), bottone "Android" accanto a Windows e macOS. Nessun tag e
+  nessuna release GitHub: quelli restano dei client Windows e macOS.
+- Firma: chiave dedicata, alias `nox`, RSA 4096, valida fino al 2056, impronta SHA-256 del certificato
+  `FF:37:73:E5:35:96:1A:F9:95:CA:32:76:00:71:BC:78:5B:73:1A:1C:B4:F1:28:EE:FC:DC:DF:AA:6D:C7:3A:48`.
+  Creata sul PC del manutentore (cartella `_chiave-firma-android` dei sorgenti del sito, fuori da ogni repository)
+  e mai uscita da lì. Ogni aggiornamento va firmato con questa chiave, altrimenti Android non lo installa sopra.
+  La vecchia app MAUI (stesso applicationId, altra chiave) va disinstallata una volta.
+- Nuovo modulo `:smoke` (`PublishedApkTest` + `smoke/run-on-device.sh`): guida dall'esterno, attraverso l'albero di
+  accessibilità, l'APK di release così come viene pubblicato (ridotto da R8), con lo stesso percorso di
+  `FirstRunTest`. Il workflow lo esegue sull'emulatore dopo `FirstRunTest` e carica proprio quell'APK
+  nell'artifact `nox-android-apk`; l'APK di debug è ora in `nox-android-debug-apk`.
+- Le schermate di quella prova hanno trovato un difetto vero, corretto: la conversazione misurava la barra in basso
+  senza tastiera e barra di navigazione, quindi un messaggio inviato con la tastiera aperta finiva sotto la tastiera.
+  Ora `PublishedApkTest` esige il nuovo messaggio sopra la tastiera, poi lo ritrova nell'elenco e riaprendo la chat;
+  ogni azione si ripete su un nodo letto di nuovo finché viene accettata (mentre la tastiera si apre può rifiutarla).
+- Pubblicato su noxft.it il 2026-12-08: l'APK della run 48069673161 (verde), firmato di nuovo con la chiave NOX
+  (stesso contenuto, solo la firma cambia; schemi v2 e v3).
+- Se il repository ha i segreti `NOX_KEYSTORE_BASE64` e `NOX_KEYSTORE_PASSWORD`, il workflow firma già con la chiave
+  NOX; altrimenti l'APK dell'artifact ha la chiave di debug del runner e va firmato di nuovo prima di pubblicarlo.
+
+Pubblicare una nuova versione:
+
+1. Alzare `versionCode` e `versionName` in `android/app/build.gradle.kts`, fare push sul ramo.
+2. Workflow Android verde → scaricare `nox-android-release.apk` dall'artifact `nox-android-apk` (è quello provato
+   sull'emulatore).
+3. Firmarlo con la chiave NOX (se non lo è già) e controllare l'impronta:
+   `apksigner sign --ks nox-release.jks --ks-pass file:password.txt --ks-key-alias nox --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out NOX-Android-X.Y.Z.apk nox-android-release.apk`
+   `apksigner verify --print-certs NOX-Android-X.Y.Z.apk`
+4. Nei sorgenti del sito: il nuovo file in `public/download/` al posto del vecchio, `androidApk` aggiornato,
+   `npm test`, poi `scripts/deploy-pages.ps1`.
+
+## Prossimi passi
+
+1. Provare l'APK su un telefono vero (notifiche, biometria, condivisione, file grandi, rotazione).
+2. Facoltativo: i due segreti della chiave su GitHub, così l'artifact esce già firmato.
+3. Facoltativo: migrazione dei campi di testo a `TextFieldState` (le API basate su `value` sono deprecate ma
+   funzionano).

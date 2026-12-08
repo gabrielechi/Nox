@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NOX servers are often on a home or office network and speak plain HTTP (Server:HttpPort, the default of the
+  server), exactly as the Windows and macOS clients allow: messages, files and keys are end-to-end encrypted anyway,
+  and the sign-in screen warns when the address is not HTTPS. Certificates installed by the user are trusted too, as
+  on the desktop, for servers that use HTTPS with their own certificate (Server:CertificatePath).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

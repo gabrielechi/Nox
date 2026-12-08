@@ -1,0 +1,100 @@
+package com.gabrielechi.nox.screenshots
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import com.gabrielechi.nox.core.chat.ChatAttachment
+import com.gabrielechi.nox.core.chat.ChatDirection
+import com.gabrielechi.nox.core.chat.ChatMessage
+import com.gabrielechi.nox.core.chat.ChatMessageKind
+import com.gabrielechi.nox.core.chat.ChatMessageStatus
+import com.gabrielechi.nox.ui.chats.ConversationRow
+import java.io.ByteArrayOutputStream
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.UUID
+
+/** Realistic data for the screenshots (no server, no keys). */
+object Samples {
+    const val FINGERPRINT = "3F9A C21E 77B0 5D4E A1C8 09F3 6E2B D45A 8C17 F0E9 2B6D 93A4 5E08 C7D1 4FA2 B9E6"
+    const val OWN_FINGERPRINT = "C04D 19E8 A7F2 63B5 0E9C D84A 2F71 B6C3 59AE 07D2 E31B 8F46 A90C 5D27 6BE1 F348"
+
+    private val zone = ZoneId.systemDefault()
+    private val today: LocalDate = LocalDate.now(zone)
+
+    fun at(daysAgo: Long, hour: Int, minute: Int): Instant = today.minusDays(daysAgo).atTime(LocalTime.of(hour, minute)).atZone(zone).toInstant()
+
+    val rows = listOf(
+        ConversationRow("giulia", "giulia", "Perfetto, ci vediamo alle 19 al solito posto 🌙", "21:14", 2, verified = true, attention = false, isSelf = false, fingerprint = "A1"),
+        ConversationRow("marco.rossi", "marco.rossi", "📎 Contratto_firmato.pdf", "18:02", 0, verified = true, attention = false, isSelf = false, fingerprint = "B2"),
+        ConversationRow("gabriele", "gabriele", "Tu: Password del Wi-Fi dell'ufficio", "Ieri", 0, verified = false, attention = false, isSelf = true, fingerprint = null),
+        ConversationRow("elena_b", "elena_b", "Ti ho mandato le foto della gita!", "Lun", 5, verified = false, attention = true, isSelf = false, fingerprint = "C3"),
+        ConversationRow("team-ops", "team-ops", "Tu: Il deploy di stasera è confermato", "Dom", 0, verified = true, attention = false, isSelf = false, fingerprint = "D4"),
+        ConversationRow("lucab", "lucab", "Grazie mille, davvero 🙏", "02/12/26", 0, verified = true, attention = false, isSelf = false, fingerprint = "E5"),
+    )
+
+    fun thumbnail(): ByteArray {
+        val bitmap = Bitmap.createBitmap(320, 220, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val sky = Paint().apply { shader = LinearGradient(0f, 0f, 0f, 220f, 0xFF1E3A8A.toInt(), 0xFFF59E0B.toInt(), Shader.TileMode.CLAMP) }
+        canvas.drawRect(0f, 0f, 320f, 220f, sky)
+        val sun = Paint().apply { shader = RadialGradient(220f, 150f, 60f, 0xFFFDE68A.toInt(), 0x00FDE68A, Shader.TileMode.CLAMP) }
+        canvas.drawCircle(220f, 150f, 60f, sun)
+        val hills = Paint().apply { color = 0xFF0F172A.toInt(); isAntiAlias = true }
+        canvas.drawCircle(60f, 260f, 120f, hills)
+        canvas.drawCircle(260f, 290f, 140f, hills)
+        val output = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 80, output)
+        return output.toByteArray()
+    }
+
+    private fun message(
+        direction: ChatDirection,
+        text: String?,
+        time: Instant,
+        status: ChatMessageStatus = if (direction == ChatDirection.Outgoing) ChatMessageStatus.Sent else ChatMessageStatus.Received,
+        attachment: ChatAttachment? = null,
+        kind: ChatMessageKind = if (attachment != null) ChatMessageKind.File else ChatMessageKind.Text,
+        noticeKey: String? = null,
+        id: UUID = UUID.nameUUIDFromBytes((text + time + direction).toByteArray()),
+    ) = ChatMessage(
+        localId = id,
+        conversation = "giulia",
+        direction = direction,
+        kind = kind,
+        text = text,
+        attachment = attachment,
+        sentAtUtc = time,
+        receivedAtUtc = if (direction == ChatDirection.Incoming) time else null,
+        status = status,
+        noticeKey = noticeKey,
+    )
+
+    val unreadId: UUID = UUID.nameUUIDFromBytes("unread".toByteArray())
+
+    fun conversation(): List<ChatMessage> = listOf(
+        message(ChatDirection.Incoming, "Ciao! Hai visto il nuovo NOX per Android? 👀", at(1, 20, 41)),
+        message(ChatDirection.Outgoing, "Sì, l'ho appena installato. Le chiavi sono post-quantum anche qui", at(1, 20, 43)),
+        message(ChatDirection.Outgoing, "E il fingerprint corrisponde a quello del Mac ✅", at(1, 20, 43).plusSeconds(20)),
+        message(
+            ChatDirection.Incoming, null, at(1, 20, 50),
+            attachment = ChatAttachment(fileName = "tramonto_lago.jpg", size = 2_480_000, thumbnail = thumbnail(), mediaKind = "image", localPath = "content://media/1"),
+            status = ChatMessageStatus.Downloaded,
+        ),
+        message(ChatDirection.Incoming, "Guarda che tramonto ieri sera", at(1, 20, 50).plusSeconds(5)),
+        message(ChatDirection.Outgoing, null, at(0, 9, 12), attachment = ChatAttachment(fileName = "Preventivo_2027.pdf", size = 842_000, localPath = "content://docs/2")),
+        message(ChatDirection.Outgoing, "Ecco il preventivo, fammi sapere se va bene così", at(0, 9, 12).plusSeconds(30)),
+        message(ChatDirection.Incoming, "Lo leggo in pausa pranzo", at(0, 12, 30), id = unreadId),
+        message(ChatDirection.Incoming, null, at(0, 12, 31), attachment = ChatAttachment(fileName = "Note riunione.docx", size = 48_200, fileCount = 2)),
+        message(ChatDirection.Incoming, "Perfetto, ci vediamo alle 19 al solito posto 🌙", at(0, 21, 14)),
+        message(ChatDirection.Outgoing, "Arrivo! Porto io il vino", at(0, 21, 15), status = ChatMessageStatus.Failed),
+    )
+
+    fun ago(minutes: Long): Instant = Instant.now() - Duration.ofMinutes(minutes)
+}

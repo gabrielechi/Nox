@@ -1,0 +1,13 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+*.jks
+*.keystore
+app/screenshots/
+# The root .gitignore ignores every data/ folder (server runtime data): this one is source code.
+!/app/src/main/java/com/gabrielechi/nox/data/

@@ -1,0 +1,84 @@
+package com.gabrielechi.nox.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import com.gabrielechi.nox.core.i18n.Texts
+import com.gabrielechi.nox.ui.theme.ThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Preferences of this device (never synchronized: the vault on the server holds only keys and contacts). */
+data class AppSettings(
+    val serverUrl: String? = null,
+    val username: String? = null,
+    val theme: ThemeMode = ThemeMode.System,
+    val dynamicColor: Boolean = false,
+    val language: String = Texts.ITALIAN,
+    val notifications: Boolean = true,
+    val notificationPreview: Boolean = true,
+    val backgroundConnection: Boolean = false,
+    val appLock: Boolean = false,
+    /** Asked once after the first sign-in (Android 13+). */
+    val notificationPermissionAsked: Boolean = false,
+)
+
+class SettingsStore(context: Context) {
+    private val preferences: SharedPreferences = context.getSharedPreferences("nox_settings", Context.MODE_PRIVATE)
+    private val state = MutableStateFlow(read())
+
+    val values: StateFlow<AppSettings> = state.asStateFlow()
+    val current: AppSettings get() = state.value
+
+    fun update(change: (AppSettings) -> AppSettings) {
+        synchronized(this) {
+            val updated = change(state.value)
+            if (updated == state.value) return
+            write(updated)
+            state.value = updated
+        }
+        Texts.apply(state.value.language)
+    }
+
+    private fun read(): AppSettings = with(preferences) {
+        AppSettings(
+            serverUrl = getString(SERVER, null),
+            username = getString(USERNAME, null),
+            theme = runCatching { ThemeMode.valueOf(getString(THEME, null) ?: "") }.getOrDefault(ThemeMode.System),
+            dynamicColor = getBoolean(DYNAMIC_COLOR, false),
+            language = getString(LANGUAGE, null) ?: Texts.systemDefault(),
+            notifications = getBoolean(NOTIFICATIONS, true),
+            notificationPreview = getBoolean(PREVIEW, true),
+            backgroundConnection = getBoolean(BACKGROUND, false),
+            appLock = getBoolean(APP_LOCK, false),
+            notificationPermissionAsked = getBoolean(PERMISSION_ASKED, false),
+        )
+    }
+
+    private fun write(values: AppSettings) = preferences.edit {
+        putString(SERVER, values.serverUrl)
+        putString(USERNAME, values.username)
+        putString(THEME, values.theme.name)
+        putBoolean(DYNAMIC_COLOR, values.dynamicColor)
+        putString(LANGUAGE, values.language)
+        putBoolean(NOTIFICATIONS, values.notifications)
+        putBoolean(PREVIEW, values.notificationPreview)
+        putBoolean(BACKGROUND, values.backgroundConnection)
+        putBoolean(APP_LOCK, values.appLock)
+        putBoolean(PERMISSION_ASKED, values.notificationPermissionAsked)
+    }
+
+    private companion object {
+        const val SERVER = "server_url"
+        const val USERNAME = "username"
+        const val THEME = "theme"
+        const val DYNAMIC_COLOR = "dynamic_color"
+        const val LANGUAGE = "language"
+        const val NOTIFICATIONS = "notifications"
+        const val PREVIEW = "notification_preview"
+        const val BACKGROUND = "background_connection"
+        const val APP_LOCK = "app_lock"
+        const val PERMISSION_ASKED = "notification_permission_asked"
+    }
+}
