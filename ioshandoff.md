@@ -988,4 +988,4 @@ Una voce per passo, con data, cosa è stato fatto, come è stato verificato (tes
   esplicitamente (test sui pesi 200-800), molle con `response = 2π/√k`, aurora a 28 s, icona dal gufo Android.
 - `.github/workflows/ios.yml` su `xcode-27`: test di NoxCore + interop (fallisce se gli interop non girano),
   test dell'app sul simulatore, build per simulatore senza firma, solo artefatti.
-- Bundle id: proposto `com.gabrielechi.nox`, in attesa della conferma di Gabriele.
+- Bundle id `com.gabrielechi.nox`, confermato da Gabriele il 2026-12-08 (da non cambiare più).
