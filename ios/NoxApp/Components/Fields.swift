@@ -121,7 +121,11 @@ struct FingerprintBlock: View {
 
     private func rowText(_ row: String) -> Text {
         guard let hidden = row.firstIndex(of: "•") else { return Text(verbatim: row) }
-        return Text(verbatim: String(row[..<hidden])) + Text(verbatim: String(row[hidden...])).foregroundColor(palette.tertiary)
+        var visible = AttributedString(String(row[..<hidden]))
+        var masked = AttributedString(String(row[hidden...]))
+        masked.foregroundColor = palette.tertiary
+        visible.append(masked)
+        return Text(visible)
     }
 }
 
