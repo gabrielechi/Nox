@@ -49,8 +49,8 @@ class PublishedApkTest {
         val password = "Aa1!" + UUID.randomUUID()
         shell("monkey -p $app -c android.intent.category.LAUNCHER 1")
 
-        // Server.
-        waitForText(t("Connect"), 60_000)
+        // Server. Only what is on screen is in the accessibility tree: the title, not the Connect button below it.
+        waitForText(t("AndroidServerTitle"), 60_000)
         fields(1)[0].run {
             type(server)
             submit()
@@ -76,10 +76,11 @@ class PublishedApkTest {
         press(t("ChatYourDevicesOnly"))
 
         // The conversation with oneself: write and send.
-        val send = waitFor("the ${t("Send")} button", 30_000) { all -> all.firstOrNull { it.contentDescription?.toString() == t("Send") } }
+        fun sendButton() = waitFor("the ${t("Send")} button", 30_000) { all -> all.firstOrNull { it.contentDescription?.toString() == t("Send") } }
+        sendButton()
         val text = "Primo messaggio dall'APK pubblicato 🔐"
         fields(1)[0].type(text)
-        send.clickable().perform(AccessibilityAction.ACTION_CLICK)
+        sendButton().clickable().perform(AccessibilityAction.ACTION_CLICK)
 
         // The composer empties and the bubble appears.
         waitFor("the message sent", 30_000) { all ->
@@ -127,16 +128,27 @@ class PublishedApkTest {
     private fun fields(count: Int) =
         waitFor("$count text fields", 15_000) { all -> all.filter { it.isEditable }.takeIf { it.size == count } }
 
-    /** Presses a button by its text: the accessibility click, not a touch, so the keyboard cannot cover it. */
-    private fun press(text: String) = waitForText(text, 15_000).clickable().perform(AccessibilityAction.ACTION_CLICK)
+    /**
+     * Presses a button by its text: the accessibility click, not a touch, so the keyboard cannot cover it. A button
+     * below the visible area is not in the tree yet: the screen is scrolled down until it shows, as a person would.
+     */
+    private fun press(text: String) = waitFor("\"$text\"", 15_000) { all ->
+        val node = all.firstOrNull { label(it).contains(text) }
+        if (node == null) all.firstOrNull { it.isScrollable }?.performAction(AccessibilityAction.ACTION_SCROLL_FORWARD.id)
+        node
+    }.clickable().perform(AccessibilityAction.ACTION_CLICK)
 
     private fun AccessibilityNodeInfo.clickable(): AccessibilityNodeInfo =
         generateSequence(this) { it.parent }.firstOrNull { it.isClickable } ?: this
 
-    private fun AccessibilityNodeInfo.type(text: String) = perform(
-        AccessibilityAction.ACTION_SET_TEXT,
-        Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
-    )
+    /** Taps the field (focus and keyboard, as a person would), then writes in it. */
+    private fun AccessibilityNodeInfo.type(text: String) {
+        perform(AccessibilityAction.ACTION_CLICK)
+        perform(
+            AccessibilityAction.ACTION_SET_TEXT,
+            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
+        )
+    }
 
     /** The keyboard's action key (Next, Go, Done) on this field. */
     private fun AccessibilityNodeInfo.submit() = perform(AccessibilityAction.ACTION_IME_ENTER)
