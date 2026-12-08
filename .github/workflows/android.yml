@@ -1,9 +1,10 @@
 name: Android
 
 # The Android app (android/): protocol tests, interop with the real server and with the desktop client, screenshots
-# of every screen, the APKs, and the app itself on an emulator.
+# of every screen, the APKs, and the app itself on an emulator: the debug build from inside (FirstRunTest) and the
+# release build, the APK that is published, from outside (android/smoke).
 # It produces workflow artifacts only: no tag and no GitHub release, because the v.* tags and the releases belong to
-# the Windows and macOS clients (release.yml).
+# the Windows and macOS clients (release.yml). The APK is published by noxft.it, which serves the file itself.
 
 on:
   push:
@@ -66,7 +67,7 @@ jobs:
         working-directory: android
         run: >
           ./gradlew --stacktrace
-          :core:test :app:recordRoborazziDebug :app:assembleDebug :app:assembleRelease
+          :core:test :app:recordRoborazziDebug :app:assembleDebug
           "-Dnox.server=http://127.0.0.1:$NOX_PORT"
           "-Dnox.desktopPeer=dotnet $RUNNER_TEMP/desktop-peer/DesktopPeer.dll"
 
@@ -78,15 +79,14 @@ jobs:
             grep -q 'skipped="0"' "$file" || { echo "::error::$suite was skipped"; exit 1; }
           done
 
-      - name: Rename the APKs
+      - name: Rename the APK
         run: |
           mkdir -p "$RUNNER_TEMP/apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apk/nox-android-debug.apk"
-          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/nox-android-release.apk"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: nox-android-apk
+          name: nox-android-debug-apk
           path: ${{ runner.temp }}/apk/*.apk
           retention-days: 30
 
@@ -130,9 +130,25 @@ jobs:
       - name: Start the NOX server of this repository
         run: android/interop/start-server.sh "$NOX_PORT" "$RUNNER_TEMP/nox"
 
-      - name: Build the app and its test
+      # The release key, when the repository has it (secrets NOX_KEYSTORE_BASE64 and NOX_KEYSTORE_PASSWORD, alias
+      # nox). Without it the release is signed with the runner's debug key: same code, to be signed again before it
+      # is published (androidhandoff.md).
+      - name: Release key
+        env:
+          NOX_KEYSTORE_BASE64: ${{ secrets.NOX_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$NOX_KEYSTORE_BASE64" ]; then
+            echo "$NOX_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/nox-release.jks"
+            echo "NOX_KEYSTORE=$RUNNER_TEMP/nox-release.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the app, its test, the release APK and its outside test
         working-directory: android
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+        env:
+          NOX_KEYSTORE_PASSWORD: ${{ secrets.NOX_KEYSTORE_PASSWORD }}
+          NOX_KEY_PASSWORD: ${{ secrets.NOX_KEYSTORE_PASSWORD }}
+          NOX_KEY_ALIAS: nox
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :smoke:assembleDebug
 
       - name: Enable KVM
         run: |
@@ -140,7 +156,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: First run on Android 16 (register, sign in, first message)
+      - name: First run on Android 16 (register, sign in, first message), debug build then published APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -149,7 +165,21 @@ jobs:
           disable-animations: true
           working-directory: android
           # The emulator reaches the server on the runner through 10.0.2.2.
-          script: ./gradlew :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.noxServer=http://10.0.2.2:${{ env.NOX_PORT }}"
+          script: |
+            ./gradlew :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.noxServer=http://10.0.2.2:${{ env.NOX_PORT }}"
+            bash smoke/run-on-device.sh app/build/outputs/apk/release/app-release.apk smoke/build/outputs/apk/debug/smoke-debug.apk "http://10.0.2.2:${{ env.NOX_PORT }}" build/published-apk
+
+      # The release APK that passed on the emulator: the one to publish.
+      - name: Rename the APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/nox-android-release.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nox-android-apk
+          path: ${{ runner.temp }}/apk/*.apk
+          retention-days: 30
 
       - name: Reports
         if: always()
@@ -159,5 +189,6 @@ jobs:
           path: |
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
+            android/build/published-apk/
             ${{ runner.temp }}/nox/server.log
           retention-days: 14
