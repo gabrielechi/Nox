@@ -1,5 +1,6 @@
 package com.gabrielechi.nox.smoke
 
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -83,15 +84,41 @@ class PublishedApkTest {
         fields(1)[0].type(text)
         sendButton().clickable().perform(AccessibilityAction.ACTION_CLICK)
 
-        // The composer empties and the bubble appears.
+        // The composer empties and the bubble appears, on screen.
         waitFor("the message sent", 30_000) { all ->
             val stillInComposer = all.any { it.isEditable && label(it).contains(text) }
-            all.firstOrNull { !it.isEditable && label(it).contains(text) }?.takeUnless { stillInComposer }
+            all.firstOrNull { !it.isEditable && label(it).contains(text) && it.onScreen() }?.takeUnless { stillInComposer }
         }
+        snapshot("1-sent")
         // Sent, not failed: no "Retry" under the bubble.
         SystemClock.sleep(3_000)
+        snapshot("2-sent-after-3s")
         val retry = t("ChatRetry")
         assertTrue("the message failed:\n${dump()}", nodes().none { label(it).contains(retry) })
+
+        // Kept: back in the chat list the conversation shows it, and opened again it is still there.
+        press(t("AndroidBack"))
+        waitFor("the chat list with the message", 15_000) { all -> all.firstOrNull { label(it).contains(t("ChatNew")) && it.onScreen() } }
+        waitForText(username, 15_000)
+        snapshot("3-chat-list")
+        press(username)
+        waitFor("the message, opening the conversation again", 15_000) { all ->
+            all.firstOrNull { !it.isEditable && label(it).contains(text) && it.onScreen() }
+        }
+        snapshot("4-reopened")
+    }
+
+    /** At least partly inside the screen, with a size. */
+    private fun AccessibilityNodeInfo.onScreen(): Boolean {
+        val bounds = Rect().also(::getBoundsInScreen)
+        val screen = instrumentation.targetContext.resources.displayMetrics
+        return bounds.width() > 0 && bounds.height() > 0 && bounds.intersect(0, 0, screen.widthPixels, screen.heightPixels)
+    }
+
+    /** A screenshot in /data/local/tmp/nox-smoke on the device (run-on-device.sh collects them). */
+    private fun snapshot(name: String) {
+        shell("mkdir -p $SNAPSHOTS")
+        shell("screencap -p $SNAPSHOTS/$name.png")
     }
 
     // The app's window as the accessibility tree shows it: a fresh copy at every call.
@@ -173,7 +200,8 @@ class PublishedApkTest {
 
     private fun dump() = nodes().joinToString("\n") { node ->
         val flags = listOfNotNull("editable".takeIf { node.isEditable }, "clickable".takeIf { node.isClickable })
-        "${node.className?.toString()?.substringAfterLast('.')} \"${label(node)}\" $flags"
+        val bounds = Rect().also(node::getBoundsInScreen).toShortString()
+        "${node.className?.toString()?.substringAfterLast('.')} \"${label(node)}\" $flags $bounds"
     }
 
     private fun shell(command: String) {
@@ -182,5 +210,6 @@ class PublishedApkTest {
 
     private companion object {
         const val TAG = "NOX-SMOKE"
+        const val SNAPSHOTS = "/data/local/tmp/nox-smoke"
     }
 }
