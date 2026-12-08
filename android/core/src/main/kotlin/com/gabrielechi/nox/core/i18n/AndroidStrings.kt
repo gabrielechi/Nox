@@ -1,0 +1,82 @@
+package com.gabrielechi.nox.core.i18n
+
+/** Texts that exist only in the Android app (Italian, English). Keys never collide with the desktop catalogs. */
+internal object AndroidStrings {
+    private val entries: List<Triple<String, String, String>> = listOf(
+        // Onboarding and sign-in
+        Triple("AndroidTagline", "Messaggi e file cifrati end-to-end, anche contro i computer quantistici.", "End-to-end encrypted messages and files, quantum-safe."),
+        Triple("AndroidServerHint", "es. nox.example.com", "e.g. nox.example.com"),
+        Triple("AndroidServerTitle", "A quale server ti colleghi?", "Which server do you use?"),
+        Triple("AndroidServerExplanation", "NOX non ha un server centrale: usa l'indirizzo del server della tua organizzazione.", "NOX has no central server: use the address of your organization's server."),
+        Triple("AndroidAccountTitle", "Il tuo account", "Your account"),
+        Triple("AndroidAccountExplanation", "Scrivi il nome utente: se non esiste ancora, puoi crearlo.", "Enter your username: if it does not exist yet, you can create it."),
+        Triple("AndroidWelcomeBack", "Bentornato, {0}", "Welcome back, {0}"),
+        Triple("AndroidCreateAccountTitle", "Crea l'account {0}", "Create the account {0}"),
+        Triple("AndroidCreateAccountExplanation", "La password protegge il vault con le tue chiavi: non può essere recuperata, sceglila con cura.", "The password protects the vault holding your keys: it cannot be recovered, choose it carefully."),
+        Triple("AndroidDerivingKeys", "Sblocco il vault…", "Unlocking the vault…"),
+        Triple("AndroidPreparingKeys", "Preparo le chiavi…", "Preparing the keys…"),
+        Triple("AndroidUnlockWithBiometrics", "Sblocca con l'impronta o il volto", "Unlock with fingerprint or face"),
+        Triple("AndroidRememberPasswordBiometric", "Ricorda la password su questo dispositivo (protetta dalla biometria)", "Remember the password on this device (protected by biometrics)"),
+        Triple("AndroidSavedPasswordBiometric", "La password di questo account è salvata su questo dispositivo, cifrata con una chiave del Keystore che si sblocca solo con la tua biometria.", "The password of this account is saved on this device, encrypted with a Keystore key that unlocks only with your biometrics."),
+        Triple("AndroidBiometricPromptTitle", "Sblocca NOX", "Unlock NOX"),
+        Triple("AndroidBiometricPromptSubtitle", "Accedi come {0}", "Sign in as {0}"),
+        Triple("AndroidUseAnotherAccount", "Usa un altro account", "Use another account"),
+        // Navigation and chat list
+        Triple("AndroidChats", "Chat", "Chats"),
+        Triple("AndroidContacts", "Contatti", "Contacts"),
+        Triple("AndroidSearchChats", "Cerca nelle chat", "Search chats"),
+        Triple("AndroidOffline", "Offline: riprovo a collegarmi…", "Offline: reconnecting…"),
+        Triple("AndroidConnectingRealtime", "Collegamento in corso…", "Connecting…"),
+        Triple("AndroidNoResults", "Nessun risultato", "No results"),
+        Triple("AndroidPostQuantumBadge", "Post-quantum", "Post-quantum"),
+        Triple("AndroidEncryptedFooter", "Cifrato end-to-end · PQXDH + ML-DSA", "End-to-end encrypted · PQXDH + ML-DSA"),
+        // Conversation
+        Triple("AndroidAttachPhoto", "Foto e video", "Photos and videos"),
+        Triple("AndroidAttachFile", "Documento", "Document"),
+        Triple("AndroidCopied", "Copiato", "Copied"),
+        Triple("AndroidCopyText", "Copia testo", "Copy text"),
+        Triple("AndroidDeleteMessage", "Elimina da questo dispositivo", "Delete from this device"),
+        Triple("AndroidShare", "Condividi", "Share"),
+        Triple("AndroidShareTo", "Invia con NOX", "Send with NOX"),
+        Triple("AndroidChooseConversation", "Scegli a chi inviare", "Choose who to send to"),
+        Triple("AndroidOpenWith", "Apri con…", "Open with…"),
+        Triple("AndroidNoAppToOpen", "Nessuna app può aprire questo file.", "No app can open this file."),
+        Triple("AndroidSaved", "Salvato in {0}", "Saved to {0}"),
+        Triple("AndroidSendingProgress", "Invio {0}%", "Sending {0}%"),
+        Triple("AndroidDownloadingProgress", "Download {0}%", "Downloading {0}%"),
+        Triple("AndroidScrollToBottom", "Vai in fondo", "Scroll to bottom"),
+        // Fingerprint verification
+        Triple("AndroidVerifyTitle", "Verifica identità", "Verify identity"),
+        Triple("AndroidYourFingerprint", "Il tuo fingerprint", "Your fingerprint"),
+        Triple("AndroidShowMyFingerprint", "Mostra il mio fingerprint", "Show my fingerprint"),
+        Triple("AndroidFingerprintHowTo", "Il destinatario apre NOX, mostra il suo fingerprint e ti legge gli ultimi 4 caratteri.", "The other person opens NOX, shows their fingerprint and reads you the last 4 characters."),
+        // Settings
+        Triple("AndroidAbout", "Informazioni", "About"),
+        Triple("AndroidVersion", "Versione {0}", "Version {0}"),
+        Triple("AndroidSecurity", "Sicurezza", "Security"),
+        Triple("AndroidAppLock", "Blocca l'app con la biometria", "Lock the app with biometrics"),
+        Triple("AndroidAppLockExplanation", "Quando torni su NOX dopo qualche minuto chiede l'impronta o il volto.", "When you come back to NOX after a few minutes it asks for your fingerprint or face."),
+        Triple("AndroidBackgroundExplanation", "NOX resta collegato con una notifica silenziosa e ti avvisa subito dei nuovi messaggi. Spento, controlla i messaggi ogni 15 minuti circa.", "NOX stays connected with a silent notification and alerts you at once of new messages. When off, it checks for messages about every 15 minutes."),
+        Triple("AndroidBackgroundNotificationTitle", "NOX è attivo", "NOX is running"),
+        Triple("AndroidBackgroundNotificationText", "Ricevo i messaggi cifrati in tempo reale.", "Receiving encrypted messages in real time."),
+        Triple("AndroidNotificationChannelMessages", "Messaggi", "Messages"),
+        Triple("AndroidNotificationChannelService", "Connessione in background", "Background connection"),
+        Triple("AndroidNotificationPermission", "Consenti le notifiche per sapere quando arriva un messaggio.", "Allow notifications to know when a message arrives."),
+        Triple("AndroidAllow", "Consenti", "Allow"),
+        Triple("AndroidDownloadFolderAndroid", "Cartella dei download", "Download folder"),
+        Triple("AndroidDownloadFolderDefault", "Download/NOX", "Download/NOX"),
+        Triple("AndroidThemeSystem", "Sistema", "System"),
+        Triple("AndroidDynamicColor", "Colori del dispositivo", "Device colors"),
+        Triple("AndroidDynamicColorExplanation", "Usa la palette Material You del tuo sfondo invece dei colori di NOX.", "Use the Material You palette of your wallpaper instead of the NOX colors."),
+        Triple("AndroidSignedInAs", "Accesso come {0}", "Signed in as {0}"),
+        Triple("AndroidLanguageItalian", "Italiano", "Italian"),
+        Triple("AndroidLanguageEnglish", "English", "English"),
+        Triple("AndroidBack", "Indietro", "Back"),
+        Triple("AndroidDone", "Fatto", "Done"),
+        Triple("AndroidMore", "Altro", "More"),
+        Triple("AndroidContactsEmpty", "Nessun contatto fidato. Verifica il fingerprint di qualcuno avviando una chat.", "No trusted contacts. Verify someone's fingerprint by starting a chat."),
+    )
+
+    fun italian(): Map<String, String> = entries.associate { it.first to it.second }
+    fun english(): Map<String, String> = entries.associate { it.first to it.third }
+}

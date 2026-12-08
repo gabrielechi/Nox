@@ -22,6 +22,7 @@ dependencies {
     api(libs.serialization.json)
     api(libs.okhttp)
     implementation(libs.bouncycastle)
+    implementation(libs.zxcvbn)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit)

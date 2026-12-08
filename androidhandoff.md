@@ -63,10 +63,34 @@ disponibili.
 - Non disponibile qui: `zktf-vector.bin` (1,5 MiB, solo sul PC); ZKTF è coperto da round-trip e controllo di
   manomissione, e lo sarà dall'interop con il CryptoEngine .NET su GitHub Actions.
 
+### 2026-12-08: passo 2, protocollo client completo
+
+- `i18n/`: tutte le stringhe dei client desktop (350 chiavi, italiano e inglese) generate da
+  `src/Client.Core/Localization/Strings*.resx` con `android/tools/generate_strings.py`, più le stringhe solo Android.
+  Segnaposto `.NET` (`{0}`, `{{ }}`) gestiti da `Texts`.
+- `api/`: DTO e `ApiClient` (stesse rotte, stessi testi d'errore del client desktop, upload/download in streaming).
+- `vault/`: `UserKeyPayload` (conserva i campi sconosciuti), `VaultSession` con lock rientrante `edit {}` (tutto ciò
+  che tocca il vault passa da lì) e merge automatico sui conflitti 409, `PreKeyManager` (SPK 48 h, OPK/KEM a 50,
+  firme Ed25519 + ML-DSA-65), `IdentityKeys`.
+- `chat/`: `ChatStore` (archivio `.noxchat` identico al desktop: export/import tra Windows, macOS e Android),
+  `ChatService` (invio/ricezione PQXDH v3, verifica delle identità, messaggi trattenuti, allegati, trasferimenti
+  della casella), `ChatTransfers` (ZKTF su file temporanei, verifica di lunghezza prima di pubblicare il file,
+  segnalazione di manomissione), `RealtimeClient` (client SignalR JSON su WebSocket scritto a mano: negotiate,
+  handshake, ping ogni 15 s, riconnessione 0/2/5/10/30 s), `ChatSession` (polling di riserva, rinnovo del token,
+  controllo chiavi ogni 30 min), `ChatFormat`.
+- `account/`: `AccountService` (accesso, registrazione, identità diversa dal vault → scelta dell'utente,
+  ripristino/nuova identità), regole password e robustezza (zxcvbn, come il desktop).
+- Differenze volute rispetto al desktop: i messaggi rimasti "in invio" dopo una chiusura dell'app diventano "non
+  inviato" (si possono riprovare); gli errori "verifica prima il destinatario" e "chiavi del tuo account cambiate"
+  restano visibili sotto il messaggio invece del generico "Messaggio non inviato".
+- Test: **38/38 verdi**. Nuovi: `ChatEndToEndTest` (10 scenari con due client veri contro un server NOX finto in
+  memoria: registrazione e chiavi, password errata, primo messaggio da sconosciuto e verifica, allegati da 2 MB in due
+  file, allegato manomesso, consegna ripetuta dopo un crash, chiavi cambiate con messaggi trattenuti, identità del
+  server diversa dal vault, archivio dopo riavvio, vault salvato da due dispositivi), `RealtimeClientTest` (hub
+  SignalR simulato), `ChatFormatsTest` (JSON del messaggio compatibile col desktop, emoji non escapate, formati).
+
 ## Prossimi passi
 
-1. `:core`: DTO e client API, vault (con conservazione dei campi sconosciuti e merge sui conflitti 409), prekey,
-   chat (sessione, archivio `.noxchat`), trasferimenti, realtime SignalR.
-2. Design system e schermate in `:ui`, anteprima desktop.
-3. `:app`: Activity, servizio in primo piano, notifiche, selezione/salvataggio file, condivisione, sblocco biometrico.
-4. Workflow GitHub Actions: test, APK di debug come artefatto, interop con il server e il CryptoEngine .NET.
+1. Design system e schermate in `:ui` (Compose Multiplatform), anteprima desktop e screenshot.
+2. `:app`: Activity, servizio in primo piano, notifiche, selezione/salvataggio file, condivisione, sblocco biometrico.
+3. Workflow GitHub Actions: test, APK di debug come artefatto, interop con il server .NET vero e il CryptoEngine.
