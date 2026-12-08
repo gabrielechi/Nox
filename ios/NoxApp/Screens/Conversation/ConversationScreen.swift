@@ -103,6 +103,7 @@ struct ConversationScreen: View {
         switch item {
         case .bubble(let bubble):
             MessageBubble(item: bubble, progress: state.progress[bubble.message.localId], actions: actions.bubbles)
+                .accessibilityIdentifier("bubble")
                 .padding(.bottom, bubble.last ? 6 : 0)
                 .id(item.id)
                 .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))

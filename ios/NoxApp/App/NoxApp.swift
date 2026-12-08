@@ -1,4 +1,5 @@
 import NoxCore
+import Security
 import SwiftUI
 
 @main
@@ -8,6 +9,12 @@ struct NoxApp: App {
     @State private var sessions: SessionManager
 
     init() {
+        // UI tests start from a clean first run: no settings, no archive, no saved password.
+        if CommandLine.arguments.contains("--ui-test-reset") {
+            if let domain = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: domain) }
+            try? FileManager.default.removeItem(at: SessionManager.archiveDirectory)
+            SecItemDelete([kSecClass: kSecClassGenericPassword] as CFDictionary)
+        }
         let settings = SettingsStore()
         Texts.apply(settings.values.language)
         _sessions = State(initialValue: SessionManager(settings: settings))

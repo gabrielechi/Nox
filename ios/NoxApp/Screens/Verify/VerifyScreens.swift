@@ -134,8 +134,10 @@ struct NewChatSheet: View {
             NoxTextField(text: Binding(get: { username }, set: { actions.usernameChanged($0.trimmingCharacters(in: .whitespaces)) }),
                          label: tr("Username"), icon: .atSign, error: state.error, contentType: .username,
                          keyboard: .emailAddress, submitLabel: .go, onSubmit: { actions.start() }, focus: $focused)
+                .accessibilityIdentifier("newChatUsername")
                 .padding(.bottom, 12)
             TextAction(title: tr("ChatYourDevicesOnly"), icon: .smartphone, color: palette.secondary) { actions.yourDevices() }
+                .accessibilityIdentifier("yourDevices")
                 .padding(.bottom, 16)
             PrimaryButton(title: tr("ChatStart"), icon: .shieldCheck,
                           enabled: !username.trimmingCharacters(in: .whitespaces).isEmpty, loading: state.busy) { actions.start() }

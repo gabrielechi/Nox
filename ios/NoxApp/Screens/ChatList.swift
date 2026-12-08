@@ -74,6 +74,7 @@ struct ChatListScreen: View {
                 }
                 ForEach(filtered) { row in
                     Button { actions.open(row.username) } label: { ConversationItem(row: row) }
+                        .accessibilityIdentifier("row-\(row.id)")
                         .buttonStyle(RowPressStyle())
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -93,6 +94,7 @@ struct ChatListScreen: View {
             } actions: {
                 HStack(spacing: 4) {
                     IconCircleButton(icon: .messagePlus, label: tr("ChatNew"), action: actions.newChat)
+                        .accessibilityIdentifier("newChat")
                     Button(action: actions.profile) { Avatar(username: state.username, size: 40, fingerprint: state.fingerprint).padding(4) }
                         .buttonStyle(PressScaleStyle(scale: 0.92))
                         .accessibilityLabel(tr("Settings"))
