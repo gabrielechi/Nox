@@ -981,7 +981,7 @@ Una voce per passo, con data, cosa è stato fatto, come è stato verificato (tes
   da `android/interop/start-server.sh`) e `NOX_DESKTOP_PEER` (DesktopPeer): stessa impronta sui due lati, messaggi
   nei due sensi, allegati con SHA-256 identici, segnale SignalR.
 
-### 2026-12-08: passo 0, scheletro dell'app (in corso)
+### 2026-12-08: passo 0, scheletro dell'app
 
 - `ios/project.yml` (XcodeGen; `Nox.xcodeproj` e `Info.plist` generati, fuori da git), target `Nox`, `NoxAppTests`,
   `NoxAppUITests`. Tema Notte/Carta (`NoxPalette`), font variabili caricati da URL con l'asse `wght` impostato
@@ -989,3 +989,31 @@ Una voce per passo, con data, cosa è stato fatto, come è stato verificato (tes
 - `.github/workflows/ios.yml` su `xcode-27`: test di NoxCore + interop (fallisce se gli interop non girano),
   test dell'app sul simulatore, build per simulatore senza firma, solo artefatti.
 - Bundle id `com.gabrielechi.nox`, confermato da Gabriele il 2026-12-08 (da non cambiare più).
+
+### 2026-12-08: passo 3, schermate e collegamento a NoxCore
+
+- Le 13 schermate di 10.6 (accesso in 4 passi, elenco chat, conversazione, verifica e nuova chat, contatti,
+  impostazioni, blocco) con viste che ricevono uno stato e una struttura di azioni, disegnabili senza rete.
+- Screenshot Notte/Carta in `ios/docs/screenshots` (`NoxAppTests/ScreenshotTests`): disegnati in una finestra vera
+  del simulatore, perché NavigationStack, barre e liste pigre fuori finestra escono vuote. Al posto di
+  swift-snapshot-testing (tolto): sono immagini da guardare, non un confronto di pixel. Rivisti uno per uno.
+- Il simulatore iOS 26.3 del Mac non disegna le emoji a colori (nemmeno Safari): nei PNG compaiono come "?".
+- Swift 6.2.3 va in crash (IRGen) se un valore `@MainActor (T) -> Void` è passato direttamente come setter di un
+  `Binding`: sempre `{ f($0) }`.
+- Collegamento: `SessionManager` (sessione per tutto il processo), `AuthModel`, `HomeModel`, `ConversationModel`,
+  `VerifyFlow`; password nel Portachiavi con `.biometryCurrentSet` e `ThisDeviceOnly`; robustezza con zxcvbn 4.4.2
+  (npm, MIT) in JavaScriptCore, con input utente `[username, "nox"]` come Android; archivio esportato e importato
+  dall'app File; tab di sistema (Liquid Glass) con le icone Lucide.
+- Prova manuale sul simulatore contro il server vero (`http://127.0.0.1:5080`): registrazione, misuratore,
+  messaggio a se stessi, due utenti con verifica delle ultime 4 cifre e banner del primo contatto, uscita e
+  sblocco con la password salvata. Il Portachiavi richiede un'app firmata (con `CODE_SIGNING_ALLOWED=NO` dà -34018).
+
+### 2026-12-08: passi 4 e 5 (in corso)
+
+- Notifiche locali (nessun APNs, come Android senza FCM), aggiornamento in background `BGAppRefreshTask`
+  (`com.gabrielechi.nox.refresh`), blocco dopo 2 minuti in background con Face ID o codice, copertura col gufo nel
+  selettore delle app, PhotosPicker e `fileImporter` per gli allegati, anteprima con Quick Look.
+- `NoxAppUITests/FirstRunTests`: primo avvio → server → nuovo account → chat con se stessi → invio → bolla e
+  composer sopra la tastiera → elenco → riapertura, con uno screenshot per passo; gira se c'è `NOX_SERVER` (in CI
+  `TEST_RUNNER_NOX_SERVER`).
+
