@@ -129,7 +129,7 @@ struct AuthScreen: View {
 }
 
 @MainActor private func binding(_ value: String, _ set: @escaping @MainActor (String) -> Void) -> Binding<String> {
-    Binding(get: { value }, set: set)
+    Binding(get: { value }, set: { set($0) })
 }
 
 private struct Hero: View {
