@@ -63,11 +63,12 @@ class PublishedApkTest {
             submit()
         }
 
+        // On a phone screen the second field is below the visible area: each field is found under its label.
         waitForText(t("AndroidCreateAccountTitle", username), 30_000)
-        fields(2).let { (first, second) ->
-            first.type(password)
-            second.type(password)
-            second.submit()
+        fieldUnder(t("Password")).type(password)
+        fieldUnder(t("ConfirmPassword")).run {
+            type(password)
+            submit()
         }
 
         // Registration, sign-in, Argon2id and the prekeys: then the empty chat list.
@@ -128,13 +129,25 @@ class PublishedApkTest {
     private fun fields(count: Int) =
         waitFor("$count text fields", 15_000) { all -> all.filter { it.isEditable }.takeIf { it.size == count } }
 
+    /** The text field under the label [text], scrolling down to it if it is below the visible area. */
+    private fun fieldUnder(text: String) = waitFor("the field \"$text\"", 15_000) { all ->
+        val at = all.indexOfFirst { label(it) == text }
+        val field = if (at < 0) null else all.drop(at + 1).firstOrNull { it.isEditable }
+        if (field == null) scrollDown(all)
+        field
+    }
+
+    private fun scrollDown(all: List<AccessibilityNodeInfo>) {
+        all.firstOrNull { it.isScrollable }?.performAction(AccessibilityAction.ACTION_SCROLL_FORWARD.id)
+    }
+
     /**
      * Presses a button by its text: the accessibility click, not a touch, so the keyboard cannot cover it. A button
      * below the visible area is not in the tree yet: the screen is scrolled down until it shows, as a person would.
      */
     private fun press(text: String) = waitFor("\"$text\"", 15_000) { all ->
         val node = all.firstOrNull { label(it).contains(text) }
-        if (node == null) all.firstOrNull { it.isScrollable }?.performAction(AccessibilityAction.ACTION_SCROLL_FORWARD.id)
+        if (node == null) scrollDown(all)
         node
     }.clickable().perform(AccessibilityAction.ACTION_CLICK)
 
