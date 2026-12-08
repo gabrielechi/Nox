@@ -152,13 +152,13 @@ artefatti (`nox-android-apk`, `nox-android-screenshots`) e il test sull'emulator
   chiamante, che nell'app è il thread principale, e Android lo vieta (NetworkOnMainThreadException → "errore
   imprevisto"). Ora `ApiClient` e `RealtimeClient` gestiscono le risposte sempre sul dispatcher I/O;
   `MainThreadSafetyTest` sorveglia le letture dal socket su un finto thread principale (fallisce senza la correzione).
-- Workflow `android.yml` (nessun tag, nessuna release).
+- Workflow `android.yml` (nessun tag, nessuna release): tutto verde dalla run 48001742781, emulatore compreso
+  (registrazione, accesso e primo messaggio passano dal server vero).
 - Test: `:core` 39 + 6 interop, `:app` 27 (26 screenshot + chiavi di testo); APK debug 48 MB, release 8 MB.
 
 ## Prossimi passi
 
-1. Guardare l'esito del workflow sull'emulatore e correggere quello che emerge.
-2. Provare l'APK su un telefono vero (notifiche, biometria, condivisione, file grandi, rotazione).
-3. Chiave di firma vera per la distribuzione (Play Store o installazione diretta) quando servirà.
-4. Facoltativo: migrazione dei campi di testo a `TextFieldState` (le API basate su `value` sono deprecate ma
+1. Provare l'APK su un telefono vero (notifiche, biometria, condivisione, file grandi, rotazione).
+2. Chiave di firma vera per la distribuzione (Play Store o installazione diretta) quando servirà.
+3. Facoltativo: migrazione dei campi di testo a `TextFieldState` (le API basate su `value` sono deprecate ma
    funzionano).
