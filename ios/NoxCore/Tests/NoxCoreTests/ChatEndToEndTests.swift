@@ -6,7 +6,7 @@ import Testing
 final class TestClient: @unchecked Sendable {
     let name: String
     let password: String
-    let server: FakeNoxServer
+    let serverUrl: String
     let api = ApiClient()
     let account: AccountService
     let directory: URL
@@ -15,10 +15,10 @@ final class TestClient: @unchecked Sendable {
 
     var downloads: URL { directory.appendingPathComponent("downloads", isDirectory: true) }
 
-    init(_ name: String, server: FakeNoxServer, root: URL, password: String = "Correct-Horse-42!") throws {
+    init(_ name: String, serverUrl: String, root: URL, password: String = "Correct-Horse-42!") throws {
         self.name = name
         self.password = password
-        self.server = server
+        self.serverUrl = serverUrl
         account = AccountService(api: api)
         directory = root.appendingPathComponent("\(name)-\(UUID().uuidString.prefix(8))", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -26,16 +26,16 @@ final class TestClient: @unchecked Sendable {
 
     /// As the app's first run does: connection check and username check (both before signing in), then registration.
     func register() async throws {
-        _ = try await account.connect(server.url)
+        _ = try await account.connect(serverUrl)
         #expect(try await !account.usernameExists(name), "\(name) is new")
-        try await account.register(serverUrl: server.url, username: name, password: password)
+        try await account.register(serverUrl: serverUrl, username: name, password: password)
         #expect(try await account.usernameExists(name))
     }
 
     @discardableResult
     func signIn(choice: IdentityChoice = .cancel) async throws -> TestClient {
-        try api.configureServer(server.url)
-        let signedIn = try await account.signIn(serverUrl: server.url, username: name, password: password) { _ in choice }
+        try api.configureServer(serverUrl)
+        let signedIn = try await account.signIn(serverUrl: serverUrl, username: name, password: password) { _ in choice }
         vault = signedIn.vault
         try openChat()
         return self
@@ -44,7 +44,7 @@ final class TestClient: @unchecked Sendable {
     func openChat() throws {
         var storeKey = ChatStore.deriveStoreKey(payloadKey: vault.payloadKey)
         defer { Bytes.wipe(&storeKey) }
-        let file = ChatStore.defaultFile(directory: directory, serverUrl: server.url, username: name)
+        let file = ChatStore.defaultFile(directory: directory, serverUrl: serverUrl, username: name)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         let store = try ChatStore.open(file, storeKey: storeKey)
         chat = ChatService(api: api, vault: vault, store: store, preKeys: PreKeyManager(),
@@ -85,7 +85,7 @@ func temporaryDirectory() throws -> URL {
     }
 
     func client(_ name: String) throws -> TestClient {
-        let client = try TestClient(name, server: server, root: root)
+        let client = try TestClient(name, serverUrl: server.url, root: root)
         clients.append(client)
         return client
     }

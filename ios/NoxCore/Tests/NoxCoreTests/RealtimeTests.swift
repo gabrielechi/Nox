@@ -75,7 +75,7 @@ func first<T: Sendable>(_ stream: AsyncStream<T>, within timeout: Duration = .se
         #expect(sockets.withLock { $0.count } == 2)
     }
 
-    @Test func hubMessages() {
+    @Test func hubMessages() throws {
         let client = RealtimeClient(api: ApiClient())
         #expect(client.handle("{\"type\":7,\"error\":\"bye\"}") == false)
         #expect(client.handle("{\"type\":6}"))
@@ -112,7 +112,7 @@ func first<T: Sendable>(_ stream: AsyncStream<T>, within timeout: Duration = .se
     }
 
     func registered(_ name: String) async throws -> TestClient {
-        let client = try TestClient(name, server: server, root: root)
+        let client = try TestClient(name, serverUrl: server.url, root: root)
         clients.append(client)
         try await client.register()
         try await client.signIn()
