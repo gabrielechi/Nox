@@ -41,7 +41,7 @@ final class SessionManager {
     var auth: AuthModel?
     /// Conversation on screen: its messages do not raise a notification.
     var visibleConversation: String?
-    @ObservationIgnored private var watchers: Task<Void, Never>?
+    @ObservationIgnored private var watchers: [Task<Void, Never>] = []
     /// Called for messages that should raise a notification (set by the notifier, step 4).
     @ObservationIgnored var onMessages: (@MainActor (ActiveSession, [ChatMessage]) -> Void)?
 
@@ -110,8 +110,8 @@ final class SessionManager {
     /// Ends the session: the archive is closed and the background work stops.
     func signOut() {
         guard let session = active else { return }
-        watchers?.cancel()
-        watchers = nil
+        for task in watchers { task.cancel() }
+        watchers = []
         active = nil
         visibleConversation = nil
         session.chat.close()
@@ -126,31 +126,29 @@ final class SessionManager {
     }
 
     private func watch(_ session: ActiveSession) {
-        watchers?.cancel()
-        watchers = Task { [weak self] in
-            await withTaskGroup(of: Void.self) { group in
-                group.addTask { @MainActor [weak self] in
-                    for await event in session.chat.events.events() {
-                        switch event {
-                        case .signInExpired:
-                            self?.signOut()
-                            self?.show(tr("ChatSessionExpiredSignInAgain"))
-                        case .serverWithoutChat:
-                            self?.show(tr("ServerDoesNotSupportChat"))
-                        default: break
-                        }
+        for task in watchers { task.cancel() }
+        watchers = [
+            Task { [weak self] in
+                for await event in session.chat.events.events() {
+                    switch event {
+                    case .signInExpired:
+                        self?.signOut()
+                        self?.show(tr("ChatSessionExpiredSignInAgain"))
+                    case .serverWithoutChat:
+                        self?.show(tr("ServerDoesNotSupportChat"))
+                    default: break
                     }
                 }
-                group.addTask { @MainActor [weak self] in
-                    for await event in session.service.events.events() {
-                        switch event {
-                        case .messagesReceived(let messages): self?.onMessages?(session, messages)
-                        case .messageRejected(let name): self?.show(tr("ChatMessageRejected", name))
-                        case .deliveryFailed, .identityChanged: break
-                        }
+            },
+            Task { [weak self] in
+                for await event in session.service.events.events() {
+                    switch event {
+                    case .messagesReceived(let messages): self?.onMessages?(session, messages)
+                    case .messageRejected(let name): self?.show(tr("ChatMessageRejected", name))
+                    case .deliveryFailed, .identityChanged: break
                     }
                 }
-            }
-        }
+            },
+        ]
     }
 }
