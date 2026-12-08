@@ -61,8 +61,9 @@ Firma della release per la distribuzione: variabili d'ambiente `NOX_KEYSTORE`, `
 `NOX_KEY_ALIAS`, `NOX_KEY_PASSWORD` (mai nel repository).
 
 Il workflow **Android** (`.github/workflows/android.yml`) parte a ogni push che tocca `android/` o il codice .NET
-condiviso: test di `:core`, interop col server vero e col client desktop, screenshot, APK di debug e release come
-artefatti (`nox-android-apk`, `nox-android-screenshots`) e il test sull'emulatore Android 16. Non crea tag né release.
+condiviso: test di `:core`, interop col server vero e col client desktop, screenshot, e sull'emulatore Android 16 il
+test della build di debug e poi quello dell'APK di release da pubblicare. Artefatti: `nox-android-apk` (release,
+provato sull'emulatore), `nox-android-debug-apk`, `nox-android-screenshots`. Non crea tag né release.
 
 ## Diario
 
@@ -156,9 +157,37 @@ artefatti (`nox-android-apk`, `nox-android-screenshots`) e il test sull'emulator
   (registrazione, accesso e primo messaggio passano dal server vero).
 - Test: `:core` 39 + 6 interop, `:app` 27 (26 screenshot + chiavi di testo); APK debug 48 MB, release 8 MB.
 
+### 2026-12-08: passo 5, l'APK pubblicato su noxft.it
+
+- Distribuzione: il sito noxft.it serve l'APK da sé (`public/download/NOX-Android-<versione>.apk` nei sorgenti del
+  sito, costante `androidApk` in `src/lib/nox.ts`), bottone "Android" accanto a Windows e macOS. Nessun tag e
+  nessuna release GitHub: quelli restano dei client Windows e macOS.
+- Firma: chiave dedicata, alias `nox`, RSA 4096, valida fino al 2056, impronta SHA-256 del certificato
+  `FF:37:73:E5:35:96:1A:F9:95:CA:32:76:00:71:BC:78:5B:73:1A:1C:B4:F1:28:EE:FC:DC:DF:AA:6D:C7:3A:48`.
+  Creata sul PC del manutentore (cartella `_chiave-firma-android` dei sorgenti del sito, fuori da ogni repository)
+  e mai uscita da lì. Ogni aggiornamento va firmato con questa chiave, altrimenti Android non lo installa sopra.
+  La vecchia app MAUI (stesso applicationId, altra chiave) va disinstallata una volta.
+- Nuovo modulo `:smoke` (`PublishedApkTest` + `smoke/run-on-device.sh`): guida dall'esterno, attraverso l'albero di
+  accessibilità, l'APK di release così come viene pubblicato (ridotto da R8), con lo stesso percorso di
+  `FirstRunTest`. Il workflow lo esegue sull'emulatore dopo `FirstRunTest` e carica proprio quell'APK
+  nell'artifact `nox-android-apk`; l'APK di debug è ora in `nox-android-debug-apk`.
+- Se il repository ha i segreti `NOX_KEYSTORE_BASE64` e `NOX_KEYSTORE_PASSWORD`, il workflow firma già con la chiave
+  NOX; altrimenti l'APK dell'artifact ha la chiave di debug del runner e va firmato di nuovo prima di pubblicarlo.
+
+Pubblicare una nuova versione:
+
+1. Alzare `versionCode` e `versionName` in `android/app/build.gradle.kts`, fare push sul ramo.
+2. Workflow Android verde → scaricare `nox-android-release.apk` dall'artifact `nox-android-apk` (è quello provato
+   sull'emulatore).
+3. Firmarlo con la chiave NOX (se non lo è già) e controllare l'impronta:
+   `apksigner sign --ks nox-release.jks --ks-pass file:password.txt --ks-key-alias nox --out NOX-Android-X.Y.Z.apk nox-android-release.apk`
+   `apksigner verify --print-certs NOX-Android-X.Y.Z.apk`
+4. Nei sorgenti del sito: il nuovo file in `public/download/` al posto del vecchio, `androidApk` aggiornato,
+   `npm test`, poi `scripts/deploy-pages.ps1`.
+
 ## Prossimi passi
 
 1. Provare l'APK su un telefono vero (notifiche, biometria, condivisione, file grandi, rotazione).
-2. Chiave di firma vera per la distribuzione (Play Store o installazione diretta) quando servirà.
+2. Facoltativo: i due segreti della chiave su GitHub, così l'artifact esce già firmato.
 3. Facoltativo: migrazione dei campi di testo a `TextFieldState` (le API basate su `value` sono deprecate ma
    funzionano).
