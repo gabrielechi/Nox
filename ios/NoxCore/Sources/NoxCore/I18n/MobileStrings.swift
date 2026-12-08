@@ -100,6 +100,7 @@ enum MobileStrings {
         "AndroidLegacyFingerprint": "Fingerprint precedente a NOX 5.0: verificalo di nuovo.",
         "IosLoading": "Caricamento…",
         "IosLastFourCharacters": "Ultimi quattro caratteri dell'impronta",
+        "IosUnlockWithFaceID": "Sblocca con Face ID",
     ]
 
     static let english: [String: String] = [
@@ -200,5 +201,6 @@ enum MobileStrings {
         "AndroidLegacyFingerprint": "Fingerprint older than NOX 5.0: verify it again.",
         "IosLoading": "Loading…",
         "IosLastFourCharacters": "Last four characters of the fingerprint",
+        "IosUnlockWithFaceID": "Unlock with Face ID",
     ]
 }
