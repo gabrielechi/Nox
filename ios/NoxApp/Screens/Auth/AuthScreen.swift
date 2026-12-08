@@ -266,10 +266,10 @@ private struct SignInStep: View {
                 Avatar(username: state.username, size: 56)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(tr("AndroidWelcomeBack", state.username)).noxText(.titleLarge).foregroundStyle(palette.onSurface).lineLimit(2)
-                    if let host = state.serverHost { ServerChip(host: host, action: actions.changeServer) }
                 }
             }
-            .padding(.bottom, 22)
+            .padding(.bottom, 14)
+            if let host = state.serverHost { ServerChip(host: host, action: actions.changeServer).padding(.bottom, 18) }
             NoxTextField(text: binding(state.password, actions.passwordChanged), label: tr("Password"), icon: .key,
                          isPassword: true, error: state.error, contentType: .password, submitLabel: .done,
                          onSubmit: actions.signIn)

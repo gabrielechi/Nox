@@ -112,12 +112,15 @@ import Testing
     }
 }
 
-/// A conversation inside its navigation stack, as in the app.
+/// A conversation pushed on its navigation stack, as in the app, so the bar has its back button.
 private struct ConversationPreview: View {
     let state: ConversationUiState
     @State private var text = ""
+    @State private var path = [1]
 
     var body: some View {
-        NavigationStack { ConversationScreen(state: state, text: $text) }
+        NavigationStack(path: $path) {
+            Color.clear.navigationDestination(for: Int.self) { _ in ConversationScreen(state: state, text: $text) }
+        }
     }
 }

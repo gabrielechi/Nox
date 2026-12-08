@@ -33,8 +33,12 @@ enum NoxFonts {
     static func isAvailable(_ family: NoxFontFamily) -> Bool { descriptors[family] != nil }
 
     nonisolated(unsafe) private static let cascade: CFArray = {
+        // Apple Color Emoji first: the system's default list does not name it (the system font reaches it through a
+        // private path), and without it the 📎 of a file preview falls through to the last-resort "?" box.
         let system = UIFont.systemFont(ofSize: 16) as CTFont
-        return CTFontCopyDefaultCascadeListForLanguages(system, nil) ?? ([] as CFArray)
+        let emoji = CTFontDescriptorCreateWithNameAndSize("AppleColorEmoji" as CFString, 0)
+        let rest = (CTFontCopyDefaultCascadeListForLanguages(system, nil) as? [CTFontDescriptor]) ?? []
+        return ([emoji] + rest) as CFArray
     }()
 
     static func ctFont(_ family: NoxFontFamily, size: CGFloat, weight: Int) -> CTFont {

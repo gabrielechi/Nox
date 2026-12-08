@@ -69,25 +69,31 @@ struct ConversationScreen: View {
             if let banner = state.banner {
                 BannerView(banner: banner, name: state.title, actions: actions)
                     .padding(.horizontal, 12).padding(.vertical, 4)
-                    .background(palette.background.opacity(barAlpha))
+                    .background(palette.background)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
-        .overlay(alignment: .bottomTrailing) {
-            if !atBottom {
-                IconCircleButton(icon: .arrowDown, label: tr("AndroidScrollToBottom"), container: palette.surfaceContainerHighest) {
-                    withAnimation(NoxMotion.smooth) { position.scrollTo(edge: .bottom) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // The arrow hangs just above whatever bar is at the bottom (composer or the taller "verify to reply"
+            // box), so it never covers the bar's text.
+            bottomBar.overlay(alignment: .topTrailing) {
+                if !atBottom {
+                    IconCircleButton(icon: .arrowDown, label: tr("AndroidScrollToBottom"), container: palette.surfaceContainerHighest) {
+                        withAnimation(NoxMotion.smooth) { position.scrollTo(edge: .bottom) }
+                    }
+                    .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+                    .padding(.trailing, 16)
+                    .alignmentGuide(.top) { $0[.bottom] + 12 }
+                    .transition(.scale.combined(with: .opacity))
                 }
-                .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
-                .padding(.trailing, 16).padding(.bottom, 92)
-                .transition(.scale.combined(with: .opacity))
             }
         }
         .animation(NoxMotion.bouncy, value: atBottom)
         .animation(NoxMotion.smooth, value: state.banner)
         .background(palette.background.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(palette.background.opacity(barAlpha), for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .toolbar { toolbar }
     }
 
@@ -121,7 +127,7 @@ struct ConversationScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
+        ToolbarItem(placement: .topBarLeading) {
             Button(action: actions.verify) {
                 HStack(spacing: 10) {
                     Avatar(username: state.username, size: 38, fingerprint: state.fingerprint,
@@ -137,6 +143,7 @@ struct ConversationScreen: View {
             .disabled(state.isSelf)
             .accessibilityElement(children: .combine)
         }
+        .sharedBackgroundVisibility(.hidden)
         ToolbarItemGroup(placement: .topBarTrailing) {
             if !state.isSelf {
                 Button(action: actions.verify) { NoxIcon.fingerprint.view(22) }
