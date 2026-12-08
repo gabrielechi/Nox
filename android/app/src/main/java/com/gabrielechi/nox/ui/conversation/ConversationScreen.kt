@@ -168,9 +168,10 @@ fun ConversationScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.9f), colors.background)))
+                // Measured with the navigation bar and the keyboard: the last message stays above both.
+                .onSizeChanged { bottomHeight = it.height }
                 .navigationBarsPadding()
-                .imePadding()
-                .onSizeChanged { bottomHeight = it.height },
+                .imePadding(),
         ) {
             if (state.canWrite) {
                 Composer(

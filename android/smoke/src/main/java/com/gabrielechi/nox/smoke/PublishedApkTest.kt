@@ -1,5 +1,6 @@
 package com.gabrielechi.nox.smoke
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -7,6 +8,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gabrielechi.nox.core.i18n.Texts
@@ -40,6 +42,8 @@ class PublishedApkTest {
         assumeTrue("no noxServer argument: skipped", server.isNotBlank())
         // A new installation speaks the device's language: the texts to look for are in that language too.
         Texts.apply(Texts.systemDefault())
+        // The windows too (the keyboard's), not only the active one: see onScreen().
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
     }
 
     private fun t(key: String, vararg args: Any?) = Texts.t(key, *args)
@@ -108,11 +112,14 @@ class PublishedApkTest {
         snapshot("4-reopened")
     }
 
-    /** At least partly inside the screen, with a size. */
+    /** Inside the screen with a size, and not under the keyboard (the tree still holds what the keyboard covers). */
     private fun AccessibilityNodeInfo.onScreen(): Boolean {
         val bounds = Rect().also(::getBoundsInScreen)
         val screen = instrumentation.targetContext.resources.displayMetrics
-        return bounds.width() > 0 && bounds.height() > 0 && bounds.intersect(0, 0, screen.widthPixels, screen.heightPixels)
+        val keyboardTop = automation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            ?.let { Rect().also(it::getBoundsInScreen).top }
+        return bounds.width() > 0 && bounds.height() > 0 && bounds.intersect(0, 0, screen.widthPixels, screen.heightPixels) &&
+            (keyboardTop == null || bounds.bottom <= keyboardTop)
     }
 
     /** A screenshot in /data/local/tmp/nox-smoke on the device (run-on-device.sh collects them). */
