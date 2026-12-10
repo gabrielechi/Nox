@@ -158,7 +158,7 @@ jobs:
 
       # The APK on noxft.it today, to film its startup next to the new one.
       - name: The APK published on noxft.it
-        run: curl --fail --silent --show-error --location --output "$RUNNER_TEMP/noxft.apk" https://noxft.it/download/NOX-Android-5.2.0.apk || true
+        run: curl --fail --silent --show-error --location --output "$RUNNER_TEMP/noxft.apk" https://noxft.it/download/NOX-Android-5.2.1.apk || true
 
       - name: First run on Android 16 (register, sign in, first message), debug build then published APK
         uses: reactivecircus/android-emulator-runner@v2

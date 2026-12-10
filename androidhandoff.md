@@ -224,6 +224,8 @@ Pubblicare una nuova versione:
 - Tema: `ThemeMode` ha solo `Dark` e `Light`, predefinito `Dark`; un "System" salvato dalla 5.2.0 si legge come
   Notte. Finestra e splash del manifest sono Notte, `NoxTheme` ridipinge la finestra con Carta; dal 13 in su la splash
   Carta resta scelta per gli avvii successivi. Tolti `values-night`, `withDynamic` e la preferenza `dynamic_color`.
+- Run 48659625676 verde. Pubblicata su noxft.it: https://noxft.it/download/NOX-Android-5.2.1.apk (firmata v2+v3 con la
+  chiave NOX, voci dello zip identiche all'APK provato da `:smoke`); la 5.2.0 è tolta dal sito.
 
 
 ## Prossimi passi
