@@ -180,6 +180,19 @@ provato sull'emulatore), `nox-android-debug-apk`, `nox-android-screenshots`. Non
 - Se il repository ha i segreti `NOX_KEYSTORE_BASE64` e `NOX_KEYSTORE_PASSWORD`, il workflow firma già con la chiave
   NOX; altrimenti l'APK dell'artifact ha la chiave di debug del runner e va firmato di nuovo prima di pubblicarlo.
 
+Pubblicare una nuova versione:
+
+1. Alzare `versionCode` e `versionName` in `android/app/build.gradle.kts`, fare push sul ramo.
+2. Workflow Android verde → scaricare `nox-android-release.apk` dall'artifact `nox-android-apk` (è quello provato
+   sull'emulatore).
+3. Firmarlo con la chiave NOX (se non lo è già) e controllare l'impronta:
+   `apksigner sign --ks nox-release.jks --ks-pass file:password.txt --ks-key-alias nox --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out NOX-Android-X.Y.Z.apk nox-android-release.apk`
+   `apksigner verify --print-certs NOX-Android-X.Y.Z.apk`
+4. Nei sorgenti del sito: il nuovo file in `public/download/` al posto del vecchio, `androidApk` aggiornato,
+   `npm test`, poi `scripts/deploy-pages.ps1`.
+5. In `.github/workflows/android.yml` aggiornare l'indirizzo dell'APK di noxft.it (passo "The APK published on
+   noxft.it"): l'emulatore filma il suo avvio accanto a quello della nuova versione.
+
 ### 2026-12-10: passo 6, schermata d'avvio (5.2.1)
 
 - Segnalazione di Gabriele: all'apertura l'icona di NOX compariva "con un quadrato intorno". Causa: la splash di
@@ -198,18 +211,6 @@ provato sull'emulatore), `nox-android-debug-apk`, `nox-android-screenshots`. Non
   da solo sul fondo del tema; con Notte scelto l'avvio è scuro e le icone di stato chiare.
 - Versione 5.2.1 (`versionCode` 50201).
 
-Pubblicare una nuova versione:
-
-1. Alzare `versionCode` e `versionName` in `android/app/build.gradle.kts`, fare push sul ramo.
-2. Workflow Android verde → scaricare `nox-android-release.apk` dall'artifact `nox-android-apk` (è quello provato
-   sull'emulatore).
-3. Firmarlo con la chiave NOX (se non lo è già) e controllare l'impronta:
-   `apksigner sign --ks nox-release.jks --ks-pass file:password.txt --ks-key-alias nox --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out NOX-Android-X.Y.Z.apk nox-android-release.apk`
-   `apksigner verify --print-certs NOX-Android-X.Y.Z.apk`
-4. Nei sorgenti del sito: il nuovo file in `public/download/` al posto del vecchio, `androidApk` aggiornato,
-   `npm test`, poi `scripts/deploy-pages.ps1`.
-5. In `.github/workflows/android.yml` aggiornare l'indirizzo dell'APK di noxft.it (passo "The APK published on
-   noxft.it"): l'emulatore filma il suo avvio accanto a quello della nuova versione.
 
 ## Prossimi passi
 
