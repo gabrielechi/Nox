@@ -134,8 +134,6 @@ fun NewChatContent(flow: VerifyFlow, onOpen: (String) -> Unit, selfName: String)
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
             Column(Modifier.fillMaxWidth()) {
                 Text(tr("ChatNew"), style = MaterialTheme.typography.headlineSmall, color = colors.onSurface)
-                Spacer(Modifier.height(6.dp))
-                Text(tr("ChatNewExplanation"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 Spacer(Modifier.height(20.dp))
                 NoxTextField(
                     value = flow.username,

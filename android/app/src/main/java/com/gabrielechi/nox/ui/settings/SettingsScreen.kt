@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.data.AppSettings
 import com.gabrielechi.nox.ui.components.Avatar
-import com.gabrielechi.nox.ui.components.Chip
 import com.gabrielechi.nox.ui.components.FingerprintBlock
 import com.gabrielechi.nox.ui.components.LargeHeader
 import com.gabrielechi.nox.ui.components.NoxCard
@@ -58,7 +57,6 @@ data class SettingsUiState(
     val settings: AppSettings,
     val version: String,
     val archiveStats: String? = null,
-    val canUseDynamicColor: Boolean = true,
     val canLock: Boolean = true,
     val hasSavedPassword: Boolean = false,
     val notificationsAllowed: Boolean = true,
@@ -92,24 +90,13 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
 
             SettingsGroup(tr("Appearance")) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text(tr("AppearanceExplanation"), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
                     Segmented(
                         options = listOf(
                             Segment(ThemeMode.Dark, tr("ThemeDark"), NoxIcons.Moon),
                             Segment(ThemeMode.Light, tr("ThemeLight"), NoxIcons.Sun),
-                            Segment(ThemeMode.System, tr("AndroidThemeSystem"), NoxIcons.SunMoon),
                         ),
                         selected = settings.theme,
                         onSelect = { mode -> actions.update { it.copy(theme = mode) } },
-                    )
-                }
-                if (state.canUseDynamicColor) {
-                    SettingsDivider()
-                    SettingsSwitchRow(
-                        NoxIcons.Palette, tr("AndroidDynamicColor"), settings.dynamicColor,
-                        { value -> actions.update { it.copy(dynamicColor = value) } },
-                        subtitle = tr("AndroidDynamicColorExplanation"), tint = colors.secondary,
                     )
                 }
                 SettingsDivider()
@@ -182,7 +169,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
             }
 
             SettingsGroup(tr("AndroidAbout")) {
-                SettingsRow(NoxIcons.Info, "NOX", subtitle = tr("AndroidVersion", state.version), trailing = { Chip(tr("AndroidPostQuantumBadge"), icon = NoxIcons.Atom) })
+                SettingsRow(NoxIcons.Info, "NOX", subtitle = tr("AndroidVersion", state.version))
                 SettingsDivider()
                 SettingsRow(NoxIcons.FileText, tr("AndroidLicenses"), onClick = actions::licenses, tint = colors.secondary)
                 SettingsDivider()
@@ -222,7 +209,7 @@ private fun ProfileCard(state: SettingsUiState, actions: SettingsActions) {
 
 class Segment<T>(val value: T, val label: String, val icon: ImageVector?)
 
-/** A pill with two or three choices; the chosen one fills with the accent color. */
+/** A pill with a few choices; the chosen one fills with the accent color. */
 @Composable
 fun <T> Segmented(options: List<Segment<T>>, selected: T, onSelect: (T) -> Unit) {
     val colors = NoxTheme.colors

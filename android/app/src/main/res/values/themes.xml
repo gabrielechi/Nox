@@ -1,25 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The interface is Compose: the window theme only sets the background behind it and the splash screen. -->
-    <style name="Theme.Nox" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/nox_window</item>
+    <!--
+      The interface is Compose: the window theme only sets the background behind it and the splash screen. NOX has
+      two themes of its own, Notte (the default) and Carta, which do not follow the system: the window starts as
+      Notte and NoxTheme repaints it when the user picked Carta.
+    -->
+    <style name="Theme.Nox" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nox_night</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
     <!--
-      Splash screen: the owl on the background of the theme, no icon plate (see drawable/splash_owl.xml).
-      Theme.Nox.Starting follows the system; the Night and Paper variants are chosen by MainActivity on Android 13+
-      when the user picked a theme in NOX, so the next launch starts with the colours the app will show.
+      Splash screen: the owl on the background of Notte, no icon plate (see drawable/splash_owl.xml). The Paper
+      variant is chosen by MainActivity on Android 13+ when the user picked Carta, so the next launch starts with the
+      colours the app will show.
     -->
     <style name="Theme.Nox.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/nox_window</item>
+        <item name="windowSplashScreenBackground">@color/nox_night</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_owl</item>
         <item name="postSplashScreenTheme">@style/Theme.Nox</item>
-    </style>
-
-    <style name="Theme.Nox.Starting.Night">
-        <item name="windowSplashScreenBackground">@color/nox_night</item>
     </style>
 
     <style name="Theme.Nox.Starting.Paper">

@@ -1,7 +1,6 @@
 package com.gabrielechi.nox.ui.auth
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -11,12 +10,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -122,11 +119,6 @@ fun AuthScreen(state: AuthUiState, actions: AuthActions, onLanguage: () -> Unit,
                 }
             }
             Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
-            Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(NoxIcons.ShieldCheck, contentDescription = null, tint = NoxTheme.colors.onSurfaceFaint, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.size(6.dp))
-                Text(tr("AndroidEncryptedFooter"), style = MaterialTheme.typography.labelSmall, color = NoxTheme.colors.onSurfaceFaint)
-            }
         }
     }
 
@@ -214,15 +206,6 @@ private fun Hero(compact: Boolean) {
         style = MaterialTheme.typography.displaySmall.copy(letterSpacing = 0.22.em),
         color = colors.onSurface,
     )
-    AnimatedVisibility(!compact, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-        Text(
-            tr("AndroidTagline"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp).widthIn(max = 300.dp),
-        )
-    }
 }
 
 @Composable
@@ -276,7 +259,7 @@ private fun continueLabel(text: String) = text.removeSuffix("→").trim()
 
 @Composable
 private fun ServerStep(state: AuthUiState, actions: AuthActions) = Column {
-    StepTitle(tr("AndroidServerTitle"), tr("AndroidServerExplanation"))
+    StepTitle(tr("Server"), null)
     NoxTextField(
         value = state.server,
         onValueChange = actions::serverChanged,
@@ -324,7 +307,7 @@ private fun SignInStep(state: AuthUiState, actions: AuthActions) = Column {
         Avatar(state.username, size = 56.dp)
         Spacer(Modifier.size(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(tr("AndroidWelcomeBack", state.username), style = MaterialTheme.typography.titleLarge, color = colors.onSurface, maxLines = 2)
+            Text(tr("AndroidSignInTitle", state.username), style = MaterialTheme.typography.titleLarge, color = colors.onSurface, maxLines = 2)
             Spacer(Modifier.height(6.dp))
             state.serverHost?.let { ServerChip(it, actions::changeServer) }
         }

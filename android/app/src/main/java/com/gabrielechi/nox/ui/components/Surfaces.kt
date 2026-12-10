@@ -110,7 +110,7 @@ fun StatusBanner(
 fun EmptyState(
     icon: ImageVector,
     title: String,
-    text: String,
+    text: String?,
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
 ) {
@@ -134,8 +134,10 @@ fun EmptyState(
         }
         Spacer(Modifier.size(12.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, color = colors.onSurface, textAlign = TextAlign.Center)
-        Spacer(Modifier.size(8.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (text != null) {
+            Spacer(Modifier.size(8.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
         if (action != null) {
             Spacer(Modifier.size(24.dp))
             action()
@@ -143,7 +145,7 @@ fun EmptyState(
     }
 }
 
-/** A small rounded label ("Verificato", "Post-quantum"…). */
+/** A small rounded label ("Verificato", "Identità cambiata"…). */
 @Composable
 fun Chip(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, color: Color = NoxTheme.colors.primary) {
     Row(

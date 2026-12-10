@@ -48,16 +48,15 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * The splash screen is drawn by the system before NOX runs, from the theme in the manifest, which follows the
-     * system. When the user picked Notte or Carta in NOX, Android 13+ keeps the matching splash theme for the next
-     * launches, so a dark NOX does not open with a light splash (or the other way round).
+     * The splash screen is drawn by the system before NOX runs, from the theme in the manifest: Notte. When the user
+     * picked Carta, Android 13+ keeps the light splash theme for the next launches, so a light NOX does not open
+     * with a dark splash.
      */
     private fun keepSplashTheme(mode: ThemeMode) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val theme = when (mode) {
-            ThemeMode.Dark -> R.style.Theme_Nox_Starting_Night
+            ThemeMode.Dark -> Resources.ID_NULL
             ThemeMode.Light -> R.style.Theme_Nox_Starting_Paper
-            ThemeMode.System -> Resources.ID_NULL
         }
         runCatching { splashScreen.setSplashScreenTheme(theme) }
     }

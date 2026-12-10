@@ -7,8 +7,9 @@ import java.util.Locale
 
 /**
  * Localized texts: Italian (default) and English, as in the desktop clients. The keys of the desktop catalogs
- * ([DesktopStrings], generated) are used unchanged, so the same message reads the same on every platform; the texts
- * that exist only on Android are in [AndroidStrings]. Placeholders follow .NET composite formatting: `{0}`, `{1}`…
+ * ([DesktopStrings], generated) are used unchanged; [AndroidStrings] adds the texts that exist only on Android and
+ * shortens a few desktop ones for the phone (it comes second, so its texts win). Placeholders follow .NET composite
+ * formatting: `{0}`, `{1}`…
  */
 object Texts {
     const val ITALIAN = "it"

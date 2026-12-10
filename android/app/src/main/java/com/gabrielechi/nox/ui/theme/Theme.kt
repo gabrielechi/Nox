@@ -3,13 +3,10 @@ package com.gabrielechi.nox.ui.theme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,11 +14,12 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-enum class ThemeMode { System, Dark, Light }
+/** The two NOX themes: Notte (dark, the default) and Carta (light). They do not follow the system. */
+enum class ThemeMode { Dark, Light }
 
 private val LocalPalette = staticCompositionLocalOf { NoxNight }
 
@@ -50,30 +48,18 @@ fun NoxPalette.toColorScheme(): ColorScheme {
 
 @Composable
 fun NoxTheme(
-    mode: ThemeMode = ThemeMode.System,
-    dynamicColor: Boolean = false,
+    mode: ThemeMode = ThemeMode.Dark,
     content: @Composable () -> Unit,
 ) {
-    val dark = when (mode) {
-        ThemeMode.System -> isSystemInDarkTheme()
-        ThemeMode.Dark -> true
-        ThemeMode.Light -> false
-    }
-    val context = LocalContext.current
-    val palette = remember(dark, dynamicColor) {
-        val base = if (dark) NoxNight else NoxPaper
-        if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            base.withDynamic(if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context))
-        } else {
-            base
-        }
-    }
-    // The status and navigation bar icons follow the theme of NOX, not the system's: dark icons on Carta, light
-    // icons on Notte, also when the user picked a theme different from the system one.
+    val dark = mode == ThemeMode.Dark
+    val palette = if (dark) NoxNight else NoxPaper
+    // The window behind Compose and the status and navigation bar icons follow the theme of NOX, not the system's:
+    // dark icons on Carta, light icons on Notte.
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = view.context.findActivity()?.window ?: return@SideEffect
+            window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = !dark
                 isAppearanceLightNavigationBars = !dark

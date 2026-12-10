@@ -80,7 +80,7 @@ object Samples {
 
     fun conversation(): List<ChatMessage> = listOf(
         message(ChatDirection.Incoming, "Ciao! Hai visto il nuovo NOX per Android? 👀", at(1, 20, 41)),
-        message(ChatDirection.Outgoing, "Sì, l'ho appena installato. Le chiavi sono post-quantum anche qui", at(1, 20, 43)),
+        message(ChatDirection.Outgoing, "Sì, l'ho appena installato", at(1, 20, 43)),
         message(ChatDirection.Outgoing, "E il fingerprint corrisponde a quello del Mac ✅", at(1, 20, 43).plusSeconds(20)),
         message(
             ChatDirection.Incoming, null, at(1, 20, 50),
