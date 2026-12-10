@@ -156,6 +156,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The APK on noxft.it today, to film its startup next to the new one.
+      - name: The APK published on noxft.it
+        run: curl --fail --silent --show-error --location --output "$RUNNER_TEMP/noxft.apk" https://noxft.it/download/NOX-Android-5.2.0.apk || true
+
       - name: First run on Android 16 (register, sign in, first message), debug build then published APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -168,6 +172,9 @@ jobs:
           script: |
             ./gradlew :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.noxServer=http://10.0.2.2:${{ env.NOX_PORT }}"
             bash smoke/run-on-device.sh app/build/outputs/apk/release/app-release.apk smoke/build/outputs/apk/debug/smoke-debug.apk "http://10.0.2.2:${{ env.NOX_PORT }}" build/published-apk
+            bash smoke/startup-look.sh app/build/outputs/apk/release/app-release.apk release build/startup-look com.gabrielechi.nox launcher || echo "::warning::the startup of the release APK could not be filmed"
+            bash smoke/startup-look.sh app/build/outputs/apk/debug/app-debug.apk debug build/startup-look com.gabrielechi.nox.debug || echo "::warning::the startup of the debug APK could not be filmed"
+            if [ -f "${{ runner.temp }}/noxft.apk" ]; then bash smoke/startup-look.sh "${{ runner.temp }}/noxft.apk" noxft build/startup-look || true; fi
 
       # The release APK that passed on the emulator: the one to publish.
       - name: Rename the APK
@@ -179,6 +186,14 @@ jobs:
         with:
           name: nox-android-apk
           path: ${{ runner.temp }}/apk/*.apk
+          retention-days: 30
+
+      # How the app opens (splash screen, dark and light) and its icon among the apps.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: nox-android-startup
+          path: android/build/startup-look/
           retention-days: 30
 
       - name: Reports
