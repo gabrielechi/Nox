@@ -131,7 +131,7 @@ fun ChatListScreen(
                     subtitle = {
                         ConnectionLine(
                             connected = state.connected,
-                            text = if (state.connected) tr("AndroidEncryptedFooter") else tr("AndroidOffline"),
+                            text = if (state.connected) tr("AndroidOnline") else tr("AndroidOffline"),
                         )
                     },
                     actions = {
@@ -165,7 +165,7 @@ fun ChatListScreen(
                 EmptyState(
                     icon = NoxIcons.MessagePlus,
                     title = tr("ChatNoConversations"),
-                    text = tr("ChatNewExplanation"),
+                    text = null,
                     modifier = Modifier.fillMaxWidth().padding(top = 48.dp).animateItem(),
                     action = { PrimaryButton(tr("ChatNew"), onNewChat, icon = NoxIcons.Plus) },
                 )

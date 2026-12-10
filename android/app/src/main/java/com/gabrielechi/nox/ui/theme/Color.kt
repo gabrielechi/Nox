@@ -2,7 +2,6 @@ package com.gabrielechi.nox.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 
 /**
  * The NOX palette. "Notte" (dark) is the identity of the app: a deep blue-black with a mint accent, indigo and teal
@@ -143,41 +142,4 @@ val NoxPaper = NoxPalette(
     auroraTertiary = Color(0x24F59E0B),
     scrim = Color(0x66211A10),
     strength = listOf(Color(0xFFE04F5F), Color(0xFFE0962E), Color(0xFFB5B23A), Color(0xFF27B865)),
-)
-
-/** A palette that follows the Material You colors of the wallpaper while keeping the NOX roles. */
-fun NoxPalette.withDynamic(scheme: androidx.compose.material3.ColorScheme): NoxPalette = copy(
-    background = scheme.background,
-    surface = scheme.surface,
-    surfaceContainerLow = scheme.surfaceContainerLow,
-    surfaceContainer = scheme.surfaceContainer,
-    surfaceContainerHigh = scheme.surfaceContainerHigh,
-    surfaceContainerHighest = scheme.surfaceContainerHighest,
-    outline = scheme.outline,
-    outlineVariant = scheme.outlineVariant,
-    onSurface = scheme.onSurface,
-    onSurfaceVariant = scheme.onSurfaceVariant,
-    onSurfaceFaint = lerp(scheme.onSurfaceVariant, scheme.surface, 0.35f),
-    primary = scheme.primary,
-    onPrimary = scheme.onPrimary,
-    primaryContainer = scheme.primaryContainer,
-    onPrimaryContainer = scheme.onPrimaryContainer,
-    secondary = scheme.secondary,
-    onSecondary = scheme.onSecondary,
-    secondaryContainer = scheme.secondaryContainer,
-    onSecondaryContainer = scheme.onSecondaryContainer,
-    tertiary = scheme.tertiary,
-    onTertiary = scheme.onTertiary,
-    tertiaryContainer = scheme.tertiaryContainer,
-    onTertiaryContainer = scheme.onTertiaryContainer,
-    outgoingStart = scheme.primary,
-    outgoingEnd = lerp(scheme.primary, scheme.tertiary, 0.45f),
-    onOutgoing = scheme.onPrimary,
-    outgoingMeta = scheme.onPrimary.copy(alpha = 0.75f),
-    incoming = scheme.surfaceContainerHigh,
-    onIncoming = scheme.onSurface,
-    incomingBorder = scheme.outlineVariant,
-    auroraPrimary = scheme.primary.copy(alpha = if (isDark) 0.16f else 0.14f),
-    auroraSecondary = scheme.tertiary.copy(alpha = if (isDark) 0.14f else 0.10f),
-    auroraTertiary = scheme.secondary.copy(alpha = 0.10f),
 )

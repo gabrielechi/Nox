@@ -454,7 +454,6 @@ private fun SettingsTab(graph: AppGraph, session: ActiveSession) {
         settings = settings,
         version = BuildConfig.VERSION_NAME,
         archiveStats = stats,
-        canUseDynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
         canLock = Biometrics.canLock(context),
         hasSavedPassword = savedPassword,
         notificationsAllowed = notificationsAllowed,

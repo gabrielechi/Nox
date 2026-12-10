@@ -3,6 +3,4 @@
     <!-- Background of the two NOX themes (NoxNight.background, NoxPaper.background). -->
     <color name="nox_night">#090C11</color>
     <color name="nox_paper">#F4F0E8</color>
-    <!-- Window and splash screen when NOX follows the system theme: Carta by day, Notte by night. -->
-    <color name="nox_window">@color/nox_paper</color>
 </resources>

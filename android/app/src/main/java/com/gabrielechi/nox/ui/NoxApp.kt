@@ -51,7 +51,7 @@ fun NoxApp(graph: AppGraph, launchRequests: MutableStateFlow<LaunchRequest?>) {
 
     LaunchedEffect(Unit) { graph.sessions.notices.collect { notices.show(it) } }
 
-    NoxTheme(mode = settings.theme, dynamicColor = settings.dynamicColor) {
+    NoxTheme(mode = settings.theme) {
         CompositionLocalProvider(LocalLanguage provides language, LocalNotices provides notices) {
             Box(Modifier.fillMaxSize()) {
                 AnimatedContent(

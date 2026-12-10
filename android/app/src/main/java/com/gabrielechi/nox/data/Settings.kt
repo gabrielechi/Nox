@@ -13,8 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class AppSettings(
     val serverUrl: String? = null,
     val username: String? = null,
-    val theme: ThemeMode = ThemeMode.System,
-    val dynamicColor: Boolean = false,
+    val theme: ThemeMode = ThemeMode.Dark,
     val language: String = Texts.ITALIAN,
     val notifications: Boolean = true,
     val notificationPreview: Boolean = true,
@@ -45,8 +44,8 @@ class SettingsStore(context: Context) {
         AppSettings(
             serverUrl = getString(SERVER, null),
             username = getString(USERNAME, null),
-            theme = runCatching { ThemeMode.valueOf(getString(THEME, null) ?: "") }.getOrDefault(ThemeMode.System),
-            dynamicColor = getBoolean(DYNAMIC_COLOR, false),
+            // "System" (NOX 5.2.0 and earlier) is no longer a choice: it reads as the default, Notte.
+            theme = runCatching { ThemeMode.valueOf(getString(THEME, null) ?: "") }.getOrDefault(ThemeMode.Dark),
             language = getString(LANGUAGE, null) ?: Texts.systemDefault(),
             notifications = getBoolean(NOTIFICATIONS, true),
             notificationPreview = getBoolean(PREVIEW, true),
@@ -60,7 +59,7 @@ class SettingsStore(context: Context) {
         putString(SERVER, values.serverUrl)
         putString(USERNAME, values.username)
         putString(THEME, values.theme.name)
-        putBoolean(DYNAMIC_COLOR, values.dynamicColor)
+        remove(OLD_DYNAMIC_COLOR)
         putString(LANGUAGE, values.language)
         putBoolean(NOTIFICATIONS, values.notifications)
         putBoolean(PREVIEW, values.notificationPreview)
@@ -73,7 +72,8 @@ class SettingsStore(context: Context) {
         const val SERVER = "server_url"
         const val USERNAME = "username"
         const val THEME = "theme"
-        const val DYNAMIC_COLOR = "dynamic_color"
+        /** Material You colors, removed in NOX 5.2.1. */
+        const val OLD_DYNAMIC_COLOR = "dynamic_color"
         const val LANGUAGE = "language"
         const val NOTIFICATIONS = "notifications"
         const val PREVIEW = "notification_preview"

@@ -57,7 +57,7 @@ class PublishedApkTest {
         shell("monkey -p $app -c android.intent.category.LAUNCHER 1")
 
         // Server. Only what is on screen is in the accessibility tree: the title, not the Connect button below it.
-        waitForText(t("AndroidServerTitle"), 60_000)
+        waitForText(t("Server"), 60_000)
         type("the server field", onlyField, server)
         submit("the server field", onlyField)
 

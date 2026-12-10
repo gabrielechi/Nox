@@ -17,7 +17,7 @@ solo come riferimento: tutto è riscritto.
 | Linguaggio/UI | Kotlin, Jetpack Compose, Material 3 | Toolkit nativo moderno, animazioni e temi dinamici |
 | Struttura | `android/` con due moduli: `:core` (JVM puro: protocollo) e `:app` (Android, Compose). Le schermate sono composable senza stato (`UiState` + `Actions`) | Il protocollo si testa sulla JVM senza emulatore; le schermate si fotografano con Roborazzi/Robolectric senza dispositivo. Il piano iniziale con Compose Multiplatform e un modulo desktop è caduto quando Google Maven è diventato raggiungibile |
 | Toolchain | AGP 9.5.3 (Kotlin integrato), Gradle 9.6.1, Kotlin 2.5.0, Compose BOM 2026.12.00 (Material 3 1.5), `compileSdk` 37.2, `targetSdk` 36, `minSdk` 29 | Compose di dicembre 2026 richiede di compilare con Android 17 QPR2 (API 37.2) |
-| Design | Tema "Notte" (scuro, menta `#4ADE9A`) e "Carta" (chiaro, come il tema chiaro desktop), colori Material You opzionali, Manrope + JetBrains Mono, icone Lucide come i client desktop, logo gufo del client macOS | Stessa identità dei client desktop, aspetto Android moderno |
+| Design | Tema "Notte" (scuro, menta `#4ADE9A`, predefinito) e "Carta" (chiaro, come il tema chiaro desktop), scelti nell'app e indipendenti dal sistema, senza colori Material You (tolti nella 5.2.1), Manrope + JetBrains Mono, icone Lucide come i client desktop, logo gufo del client macOS | Stessa identità dei client desktop, aspetto Android moderno |
 | Rete in chiaro | HTTP consentito (`network_security_config.xml`), con avviso nella schermata di accesso; certificati utente accettati | Il server di default ascolta in HTTP sulla rete locale, come accettano i client desktop |
 | Crittografia | BouncyCastle 1.87 (X25519, Ed25519, Argon2id, HKDF, ML-KEM-768, ML-DSA-65), AES-GCM della piattaforma (JCA) | Stesse primitive del CryptoEngine .NET; AES-GCM hardware su Android |
 | Rete | OkHttp 5 + kotlinx.serialization; client SignalR minimale su WebSocket | Nessuna dipendenza da librerie Microsoft per Java |
@@ -210,6 +210,20 @@ Pubblicare una nuova versione:
   `nox-android-startup`. Run 48632598012 verde: prima (5.2.0 di noxft.it) il gufo su un disco blu notte, dopo il gufo
   da solo sul fondo del tema; con Notte scelto l'avvio è scuro e le icone di stato chiare.
 - Versione 5.2.1 (`versionCode` 50201).
+
+### 2026-12-10: passo 7, testi essenziali e solo Notte/Carta (5.2.1)
+
+- Richiesta di Gabriele: testi asciutti, solo l'essenziale, niente formule come "protetto con…"; via il tema di
+  sistema e Material You, restano scuro e chiaro.
+- Tolti: lo slogan sotto il logo nell'accesso, il piè di pagina "Cifrato end-to-end · PQXDH + ML-DSA" (accesso ed
+  elenco chat, dove ora c'è "Connesso"), il distintivo "Post-quantum" in Informazioni, le spiegazioni che ripetevano la
+  schermata (passo server, nuova chat, chat vuota, aspetto). Accorciati gli altri testi di `AndroidStrings`.
+- `AndroidStrings.desktopOverrides`: testi del desktop accorciati solo su Android (banner della conversazione,
+  verifica, archivio, identità diversa dal vault); "il fingerprint" ovunque. I client desktop non cambiano.
+  `AndroidStringsTest` controlla che ogni chiave sovrascritta esista nel desktop e non chieda segnaposto in più.
+- Tema: `ThemeMode` ha solo `Dark` e `Light`, predefinito `Dark`; un "System" salvato dalla 5.2.0 si legge come
+  Notte. Finestra e splash del manifest sono Notte, `NoxTheme` ridipinge la finestra con Carta; dal 13 in su la splash
+  Carta resta scelta per gli avvii successivi. Tolti `values-night`, `withDynamic` e la preferenza `dynamic_color`.
 
 
 ## Prossimi passi
