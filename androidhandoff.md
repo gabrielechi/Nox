@@ -180,6 +180,24 @@ provato sull'emulatore), `nox-android-debug-apk`, `nox-android-screenshots`. Non
 - Se il repository ha i segreti `NOX_KEYSTORE_BASE64` e `NOX_KEYSTORE_PASSWORD`, il workflow firma già con la chiave
   NOX; altrimenti l'APK dell'artifact ha la chiave di debug del runner e va firmato di nuovo prima di pubblicarlo.
 
+### 2026-12-10: passo 6, schermata d'avvio (5.2.1)
+
+- Segnalazione di Gabriele: all'apertura l'icona di NOX compariva "con un quadrato intorno". Causa: la splash di
+  Android 12+ usava `Theme.SplashScreen.IconBackground` con uno sfondo blu notte dietro il gufo; il sistema lo disegna
+  con la forma delle icone del telefono (cerchio sui Pixel, quadrato arrotondato su molti altri). In più il gufo aveva
+  un'ombra nera che sul tema Carta faceva un alone grigio.
+- Ora: `Theme.SplashScreen` senza sfondo dell'icona, `drawable/splash_owl.xml` mette il gufo (128 x 100 dp) nel
+  cerchio di 192 dp che il sistema mostra; colore di fondo quello del tema (`nox_night` / `nox_paper`). Dal 13 in su
+  `MainActivity` chiama `setSplashScreenTheme` con il tema scelto in NOX (Notte o Carta), così l'avvio successivo ha
+  già i colori dell'app. `nox_owl.png` senza ombra.
+- Barre di sistema: le icone di stato e navigazione seguono il tema di NOX (`NoxTheme`), non quello del sistema; prima
+  con Notte scelto e telefono in chiaro restavano scure su fondo scuro.
+- Verifica: nuovo `smoke/startup-look.sh`, che sull'emulatore filma l'avvio a freddo (sistema scuro e chiaro, e con la
+  build di debug Notte scelto nell'app con il telefono in chiaro) e fotografa l'elenco delle app; artifact
+  `nox-android-startup`. Run 48632598012 verde: prima (5.2.0 di noxft.it) il gufo su un disco blu notte, dopo il gufo
+  da solo sul fondo del tema; con Notte scelto l'avvio è scuro e le icone di stato chiare.
+- Versione 5.2.1 (`versionCode` 50201).
+
 Pubblicare una nuova versione:
 
 1. Alzare `versionCode` e `versionName` in `android/app/build.gradle.kts`, fare push sul ramo.
@@ -190,6 +208,8 @@ Pubblicare una nuova versione:
    `apksigner verify --print-certs NOX-Android-X.Y.Z.apk`
 4. Nei sorgenti del sito: il nuovo file in `public/download/` al posto del vecchio, `androidApk` aggiornato,
    `npm test`, poi `scripts/deploy-pages.ps1`.
+5. In `.github/workflows/android.yml` aggiornare l'indirizzo dell'APK di noxft.it (passo "The APK published on
+   noxft.it"): l'emulatore filma il suo avvio accanto a quello della nuova versione.
 
 ## Prossimi passi
 
