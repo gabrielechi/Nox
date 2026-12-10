@@ -7,10 +7,22 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <style name="Theme.Nox.Starting" parent="Theme.SplashScreen.IconBackground">
+    <!--
+      Splash screen: the owl on the background of the theme, no icon plate (see drawable/splash_owl.xml).
+      Theme.Nox.Starting follows the system; the Night and Paper variants are chosen by MainActivity on Android 13+
+      when the user picked a theme in NOX, so the next launch starts with the colours the app will show.
+    -->
+    <style name="Theme.Nox.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/nox_window</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
-        <item name="windowSplashScreenIconBackgroundColor">@color/nox_owl_navy</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_owl</item>
         <item name="postSplashScreenTheme">@style/Theme.Nox</item>
+    </style>
+
+    <style name="Theme.Nox.Starting.Night">
+        <item name="windowSplashScreenBackground">@color/nox_night</item>
+    </style>
+
+    <style name="Theme.Nox.Starting.Paper">
+        <item name="windowSplashScreenBackground">@color/nox_paper</item>
     </style>
 </resources>

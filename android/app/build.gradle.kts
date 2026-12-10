@@ -20,8 +20,8 @@ android {
         minSdk = 29
         targetSdk = 36
         // Same client version as Windows and macOS: the protocol is the one of NOX 5.2.
-        versionCode = 50200
-        versionName = "5.2.0"
+        versionCode = 50201
+        versionName = "5.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
