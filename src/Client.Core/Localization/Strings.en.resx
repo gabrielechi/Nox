@@ -196,6 +196,7 @@ Full fingerprint: {1}</value></data>
   <data name="UnencryptedConnectionUseHTTPOnlyFor" xml:space="preserve"><value>Unencrypted connection: use HTTP only for local testing.</value></data>
   <data name="ServerAddress" xml:space="preserve"><value>Server address</value></data>
   <data name="RememberServer" xml:space="preserve"><value>Remember server</value></data>
+  <data name="UsePublicServer" xml:space="preserve"><value>Use the public server</value></data>
   <data name="Username" xml:space="preserve"><value>Username</value></data>
   <data name="Password" xml:space="preserve"><value>Password</value></data>
   <data name="ConfirmPassword" xml:space="preserve"><value>Repeat password</value></data>

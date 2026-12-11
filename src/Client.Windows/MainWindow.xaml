@@ -141,6 +141,13 @@
                             </Button>
                         </Grid>
                         <StackPanel x:Name="ServerConnectionFields">
+                        <CheckBox x:Name="UsePublicServerCheckBox"
+                                  Style="{StaticResource NoxSwitchStyle}"
+                                  Content="{DynamicResource NoxText.UsePublicServer}"
+                                  Margin="0,0,0,14"
+                                  FontSize="14"
+                                  Foreground="{DynamicResource TextMutedBrush}"
+                                  Checked="UsePublicServerCheckBox_Checked" />
                         <Grid Margin="0,0,0,12">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition/></Grid.ColumnDefinitions>

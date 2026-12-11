@@ -272,6 +272,40 @@
         <Setter Property="CornerRadius" Value="5"/>
     </Style>
 
+    <!-- On/off switch: a CheckBox with a sliding knob followed by the label. -->
+    <Style Selector="CheckBox.switch">
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="Auto,Auto" Background="Transparent">
+                    <ContentPresenter Name="ContentPresenter" Grid.Column="1" Margin="10,0,0,0" Content="{TemplateBinding Content}"
+                                      VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+                    <Border Name="Track" Width="38" Height="22" CornerRadius="11" BorderThickness="1.5"
+                            VerticalAlignment="Center"
+                            BorderBrush="{DynamicResource NoxBorderStrongBrush}" Background="{DynamicResource NoxCardBrush}">
+                        <Ellipse Name="Thumb" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                 Margin="3,0,0,0" Fill="{DynamicResource NoxTextMutedBrush}">
+                            <Ellipse.Transitions>
+                                <Transitions><ThicknessTransition Property="Margin" Duration="0:0:0.15"/></Transitions>
+                            </Ellipse.Transitions>
+                        </Ellipse>
+                    </Border>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="CheckBox.switch:pointerover /template/ Border#Track">
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxTextMutedBrush}"/>
+    </Style>
+    <Style Selector="CheckBox.switch:checked /template/ Border#Track">
+        <Setter Property="Background" Value="{DynamicResource NoxAccentBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxAccentBrush}"/>
+    </Style>
+    <Style Selector="CheckBox.switch:checked /template/ Ellipse#Thumb">
+        <Setter Property="Fill" Value="{DynamicResource NoxAccentForegroundBrush}"/>
+        <Setter Property="Margin" Value="18,0,0,0"/>
+    </Style>
+
     <!-- Progress bars -->
     <Style Selector="ProgressBar">
         <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>

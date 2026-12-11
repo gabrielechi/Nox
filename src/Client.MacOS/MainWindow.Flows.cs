@@ -310,7 +310,26 @@ namespace Client.MacOS
         private void ChangeServer_Click(object sender, RoutedEventArgs e)
         {
             ResetServerConnectionState();
+            UsePublicServerCheckBox.IsChecked = false;
             ServerUrlTextBox.Focus();
+        }
+
+        // "Use the public server": fills in the public server and connects to it, as if the user had pressed Connect.
+        private async void UsePublicServerCheckBox_Changed(object? sender, RoutedEventArgs e)
+        {
+            if (UsePublicServerCheckBox.IsChecked != true) return;
+            if (_authRequestBusy || _isServerConnectionVerified)
+            {
+                UsePublicServerCheckBox.IsChecked = false;
+                return;
+            }
+            SetThemeBrush(AuthErrorTextBlock, TextBlock.ForegroundProperty, "NoxErrorTextBrush");
+            ServerSchemeBox.SelectedIndex = 0;
+            ServerUrlTextBox.Text = PublicServer.Host;
+            if (TryGetServerAddress(out string serverUrl))
+                await CheckServerConnectionAsync(serverUrl);
+            if (!_isServerConnectionVerified)
+                UsePublicServerCheckBox.IsChecked = false;
         }
 
         private void ServerUrlTextBox_TextChanged(object sender, TextChangedEventArgs e)

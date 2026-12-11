@@ -529,7 +529,25 @@ namespace Client.Windows
         private void ChangeServer_Click(object sender, RoutedEventArgs e)
         {
             ResetServerConnectionState();
+            UsePublicServerCheckBox.IsChecked = false;
             ServerUrlTextBox.Focus();
+        }
+
+        // "Use the public server": fills in the public server and connects to it, as if the user had pressed Connect.
+        private async void UsePublicServerCheckBox_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_authRequestBusy || _isServerConnectionVerified)
+            {
+                UsePublicServerCheckBox.IsChecked = false;
+                return;
+            }
+            AuthErrorTextBlock.SetResourceReference(TextBlock.ForegroundProperty, "NoxErrorTextBrush");
+            ServerSchemeBox.SelectedIndex = 0;
+            ServerUrlTextBox.Text = PublicServer.Host;
+            if (TryGetServerAddress(out string serverUrl))
+                await CheckServerConnectionAsync(serverUrl);
+            if (!_isServerConnectionVerified)
+                UsePublicServerCheckBox.IsChecked = false;
         }
 
         private void ServerUrlTextBox_TextChanged(object sender, TextChangedEventArgs e)

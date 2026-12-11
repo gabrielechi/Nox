@@ -105,6 +105,8 @@
                         </Grid>
 
                         <StackPanel x:Name="ServerConnectionFields">
+                            <CheckBox x:Name="UsePublicServerCheckBox" Classes="switch" Content="{DynamicResource NoxText.UsePublicServer}" Margin="0,0,0,14"
+                                      IsCheckedChanged="UsePublicServerCheckBox_Changed"/>
                             <Grid Margin="0,0,0,12" ColumnDefinitions="91,*" RowDefinitions="Auto,Auto">
                                 <TextBlock Classes="label" Text="{DynamicResource NoxText.Protocol}" Margin="0,0,8,6"/>
                                 <TextBlock Grid.Column="1" Classes="label" Text="{DynamicResource NoxText.ServerURL}" Margin="0,0,0,6"/>
