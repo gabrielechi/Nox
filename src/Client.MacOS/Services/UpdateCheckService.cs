@@ -2,13 +2,14 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Client.MacOS.Platform;
 
 namespace Client.MacOS.Services;
 
 /// <summary>A file attached to a GitHub release, with the SHA-256 digest GitHub published for it.</summary>
 internal sealed record ReleaseAsset(string Name, Uri Url, long Size, string Sha256);
 
-/// <summary>A release on GitHub that is newer than the running client and carries the macOS files.</summary>
+/// <summary>A release on GitHub that is newer than the running client and carries the files of this system.</summary>
 internal sealed record AvailableUpdate(
     Version Version,
     string Tag,
@@ -17,16 +18,17 @@ internal sealed record AvailableUpdate(
     ReleaseAsset Installer);
 
 /// <summary>
-/// macOS counterpart of Client.Windows/Services/UpdateCheckService.cs: same repository, same tag rules,
+/// Avalonia counterpart of Client.Windows/Services/UpdateCheckService.cs: same repository, same tag rules,
 /// same SHA-256 check against the digest published by GitHub. Instead of NOX-Setup-*.exe a release must
-/// carry NOX-macOS-arm64.zip (the app) and install-nox.sh (the installer that swaps the app bundle).
-/// A release without both files is not offered on macOS. The check is best effort: any network or
+/// carry the package and the installer of this system (<see cref="DesktopIntegration"/>): on macOS
+/// NOX-macOS-arm64.zip and install-nox.sh, on Linux NOX-Linux-x64.tar.gz and install-nox-linux.sh.
+/// A release without both files is not offered. The check is best effort: any network or
 /// format problem simply means "no update".
 /// </summary>
 internal sealed class UpdateCheckService : IDisposable
 {
-    public const string PackageName = "NOX-macOS-arm64.zip";
-    public const string InstallerName = "install-nox.sh";
+    public static string PackageName => DesktopIntegration.UpdatePackageName;
+    public static string InstallerName => DesktopIntegration.UpdateInstallerName;
 
     private const string DefaultLatestReleaseApi = "https://api.github.com/repos/gabrielechi/Nox/releases/latest";
     // Files are only accepted from this repository's release downloads.
@@ -51,7 +53,7 @@ internal sealed class UpdateCheckService : IDisposable
         _downloadPrefix = Environment.GetEnvironmentVariable("NOX_UPDATE_DOWNLOAD_PREFIX") is { Length: > 0 } prefix ? prefix : _downloadPrefix;
 #endif
         _http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-        _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("NOX-Client-macOS", CurrentVersion.ToString()));
+        _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(DesktopIntegration.UpdateUserAgent, CurrentVersion.ToString()));
     }
 
     public Version CurrentVersion { get; }

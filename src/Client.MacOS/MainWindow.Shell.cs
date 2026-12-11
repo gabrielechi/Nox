@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Client.Core;
 using Client.Core.Chat;
 using Client.Core.Models;
-using Client.MacOS.Services;
+using Client.MacOS.Platform;
 
 namespace Client.MacOS;
 
@@ -129,13 +129,13 @@ public partial class MainWindow
         if (NotificationSinkForTests is not null)
             NotificationSinkForTests(title, text);
         else
-            MacNotifications.Show(title, text, settings.NotificationSound);
+            DesktopIntegration.ShowNotification(title, text, settings.NotificationSound, sender);
     }
 
     private void UpdateUnreadBadge()
     {
         int unread = _chatSession?.Store.Conversations.Sum(conversation => conversation.UnreadCount) ?? 0;
-        MacNotifications.SetDockBadge(unread);
+        DesktopIntegration.SetUnreadBadge(unread);
         App.UpdateTrayTooltip(unread == 0 ? "NOX" : Texts.T("ChatUnreadTooltip", unread));
     }
 }

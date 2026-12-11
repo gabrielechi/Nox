@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Client.Core;
+using Client.MacOS.Platform;
 using Client.MacOS.Services;
 using Client.MacOS.Views;
 
@@ -12,9 +13,9 @@ namespace Client.MacOS;
 /// <summary>
 /// Update check, as in Client.Windows/MainWindow.Updates.cs: once per start the client asks GitHub for the
 /// latest release; if it is newer, the version label turns green and, on the sign-in screen, the prompt opens.
-/// "Update" downloads install-nox.sh and NOX-macOS-arm64.zip (both checked against GitHub's SHA-256),
-/// starts the script and closes NOX: the script waits for this process to end, replaces the app bundle
-/// and opens the new version.
+/// "Update" downloads the installer script and the package of this system (both checked against GitHub's SHA-256;
+/// on macOS install-nox.sh and NOX-macOS-arm64.zip), starts the script and closes NOX: the script waits for this
+/// process to end, replaces the installation and opens the new version.
 /// </summary>
 public partial class MainWindow
 {
@@ -72,7 +73,7 @@ public partial class MainWindow
         string version = update.Version.ToString();
 
         // Outside an app bundle (e.g. "dotnet run") there is nothing to replace: open the release page instead.
-        string? bundle = CurrentAppBundle();
+        string? bundle = DesktopIntegration.CurrentInstallation();
 
         _updateDialogOpen = true;
         var dialog = new UpdateDialog(update, _updateService,
@@ -93,33 +94,11 @@ public partial class MainWindow
         await StartInstallerAndExitAsync(files.Installer, files.Package, update, bundle);
     }
 
-    /// <summary>Path of the running NOX.app, or null when NOX does not run from a bundle that can be replaced.</summary>
-    private static string? CurrentAppBundle()
-    {
-        if (!OperatingSystem.IsMacOS()) return null;
-        // AppContext.BaseDirectory is ".../NOX.app/Contents/MacOS/".
-        var macOS = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd('/'));
-        DirectoryInfo? bundle = macOS.Parent?.Parent;
-        if (macOS.Name != "MacOS" || macOS.Parent?.Name != "Contents" || bundle is null || bundle.Name != "NOX.app") return null;
-        // A translocated copy (app opened from a quarantined download) lives in a read-only random folder.
-        if (bundle.FullName.Contains("/AppTranslocation/", StringComparison.Ordinal)) return null;
-        return bundle.FullName;
-    }
-
     private async Task StartInstallerAndExitAsync(string installer, string package, AvailableUpdate update, string bundle)
     {
-        string logFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs", "NOX");
         try
         {
-            Directory.CreateDirectory(logFolder);
-            var start = new ProcessStartInfo("/bin/bash") { UseShellExecute = false };
-            start.ArgumentList.Add(installer);
-            start.Environment["NOX_ZIP_FILE"] = package;
-            start.Environment["NOX_ZIP_SHA256"] = update.Package.Sha256;
-            start.Environment["NOX_INSTALL_DIR"] = Path.GetDirectoryName(bundle)!;
-            start.Environment["NOX_WAIT_PID"] = Environment.ProcessId.ToString();
-            start.Environment["NOX_GUI"] = "1";
-            start.Environment["NOX_LOG"] = Path.Combine(logFolder, "update.log");
+            ProcessStartInfo start = DesktopIntegration.CreateInstallerStart(installer, package, update.Package.Sha256, bundle);
             using Process? process = Process.Start(start);
             if (process is null) throw new InvalidOperationException();
         }
@@ -128,18 +107,14 @@ public partial class MainWindow
             await ShowInfoAsync(Texts.T("UpdateInstallerStartFailed"), "NOX");
             return;
         }
-        // Close NOX: the script waits for this process to end before replacing NOX.app.
+        // Close NOX: the script waits for this process to end before replacing the installation.
         if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown();
         else
             Close();
     }
 
-    private static void OpenReleasePage(string url)
-    {
-        try { Process.Start(new ProcessStartInfo("open") { ArgumentList = { url }, UseShellExecute = false })?.Dispose(); }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { }
-    }
+    private static void OpenReleasePage(string url) => DesktopIntegration.OpenUrl(url);
 
     private string LoadDismissedUpdateVersion()
     {

@@ -13,6 +13,7 @@ using Client.Core;
 using Client.Core.Interfaces;
 using Client.Core.Models;
 using Client.Core.Services;
+using Client.MacOS.Platform;
 using Client.MacOS.Views;
 using CryptoEngine.Interfaces;
 using CryptoEngine.Services;
@@ -75,6 +76,7 @@ namespace Client.MacOS
             InitializeChatUi();
             InitializeSavedPassword();
             InitializeTheme();
+            DesktopIntegration.ConfigureMainWindow(this);
             ShowAuthWindow();
             // The screen is known only once the window is open: apply its height limit again.
             Opened += (_, _) => { if (AuthScreen.IsVisible) ShowAuthWindow(); };

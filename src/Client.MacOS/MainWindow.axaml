@@ -196,7 +196,7 @@
             <Border Background="{DynamicResource NoxSidebarBrush}" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,1,0"/>
 
             <!-- Sidebar: brand, navigation, account -->
-            <Grid Margin="0,34,0,0" RowDefinitions="Auto,*,Auto,Auto">
+            <Grid x:Name="SidebarLayout" Margin="0,34,0,0" RowDefinitions="Auto,*,Auto,Auto">
                 <StackPanel Orientation="Horizontal" Margin="24,14,16,0" IsHitTestVisible="False">
                     <Image Source="avares://NOX/Assets/NoxLogo.png" Width="56" Height="56"/>
                     <TextBlock Text="NOX" VerticalAlignment="Center" Margin="16,0,0,0" FontSize="35" FontWeight="Bold"/>
@@ -344,7 +344,7 @@
             </Grid>
 
             <!-- Pages -->
-            <Panel Grid.Column="1" Margin="36,58,36,32">
+            <Panel x:Name="PagesHost" Grid.Column="1" Margin="36,58,36,32">
 
                 <!-- ===== HOME: no conversation open ===== -->
                 <Grid x:Name="HomePage">

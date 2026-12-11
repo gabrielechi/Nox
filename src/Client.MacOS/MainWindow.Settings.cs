@@ -4,6 +4,7 @@ using Avalonia.Platform.Storage;
 using Client.Core;
 using Client.Core.Chat;
 using Client.Core.Models;
+using Client.MacOS.Platform;
 
 namespace Client.MacOS;
 
@@ -60,7 +61,7 @@ public partial class MainWindow
     private void OpenChatFolderButton_Click(object? sender, RoutedEventArgs e)
     {
         string? path = _chatSession?.Store.FilePath ?? _blockedChatArchive;
-        if (path is not null) ShowInFinder(path);
+        if (path is not null) DesktopIntegration.RevealInFileManager(path);
     }
 
     private async void ExportChatButton_Click(object? sender, RoutedEventArgs e)

@@ -13,6 +13,7 @@ using Client.Core;
 using Client.Core.Chat;
 using Client.Core.Models;
 using Client.Core.Services;
+using Client.MacOS.Platform;
 using Shared.DTO.X3DH;
 
 namespace Client.MacOS;
@@ -607,15 +608,15 @@ public partial class MainWindow
                 await DownloadAttachmentAsync(bubble);
                 break;
             case "preview" when bubble.IsSaved && bubble.LocalPath is { } preview && File.Exists(preview):
-                OpenWithSystem(preview);
+                DesktopIntegration.OpenFile(preview);
                 break;
             case "preview":
                 break;
             case "open" when bubble.LocalPath is { } path && File.Exists(path):
-                OpenWithSystem(path);
+                DesktopIntegration.OpenFile(path);
                 break;
             case "folder" when bubble.LocalPath is { } path:
-                ShowInFinder(path);
+                DesktopIntegration.RevealInFileManager(path);
                 break;
             case "open" or "folder":
                 ComposerStatusFor(Texts.T("ChatFileNoLongerOnDevice"));
@@ -657,44 +658,6 @@ public partial class MainWindow
             }
             UpdateTransferTimer();
         }
-    }
-
-    private static void OpenWithSystem(string path)
-    {
-        try
-        {
-            if (OperatingSystem.IsMacOS())
-            {
-                var start = new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false };
-                start.ArgumentList.Add(path);
-                Process.Start(start)?.Dispose();
-            }
-            else
-            {
-                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
-            }
-        }
-        catch (Exception) { }
-    }
-
-    /// <summary>Finder with the file selected (<c>open -R</c>).</summary>
-    private static void ShowInFinder(string path)
-    {
-        try
-        {
-            if (OperatingSystem.IsMacOS())
-            {
-                var start = new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false };
-                start.ArgumentList.Add("-R");
-                start.ArgumentList.Add(path);
-                Process.Start(start)?.Dispose();
-            }
-            else if (OperatingSystem.IsWindows())
-            {
-                Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
-            }
-        }
-        catch (Exception) { }
     }
 
     private void UpdateTransferTimer()

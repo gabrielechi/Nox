@@ -7,6 +7,7 @@ using Avalonia.Platform;
 using Client.Core;
 using Client.Core.Models;
 using Client.Core.Services;
+using Client.MacOS.Platform;
 
 namespace Client.MacOS;
 
@@ -40,6 +41,8 @@ public partial class App : Application
     {
         foreach (var (key, value) in Texts.Entries())
             Resources["NoxText." + key] = value;
+        foreach (var (key, source) in DesktopIntegration.TextAliases())
+            Resources["NoxText." + key] = Texts.T(source);
         if (_tray?.Menu is NativeMenu menu && menu.Items.Count >= 3)
         {
             ((NativeMenuItem)menu.Items[0]).Header = Texts.T("OpenNox");

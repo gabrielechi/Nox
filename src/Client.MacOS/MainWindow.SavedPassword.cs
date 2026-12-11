@@ -1,7 +1,7 @@
 using Avalonia.Interactivity;
 using Client.Core.Models;
 using Client.Core.Services;
-using Client.MacOS.Services;
+using Client.MacOS.Platform;
 
 namespace Client.MacOS;
 
@@ -13,7 +13,7 @@ namespace Client.MacOS;
 /// </summary>
 public partial class MainWindow
 {
-    private readonly ISavedPasswordStore _savedPasswords = new KeychainPasswordStore();
+    private readonly ISavedPasswordStore _savedPasswords = DesktopIntegration.CreatePasswordStore();
     private bool _savedPasswordAvailable;
     private bool _savedLoginPrefillStarted;
     // The password filled in from the Keychain: signing in with it again does not need to save it again.
