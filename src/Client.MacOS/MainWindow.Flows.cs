@@ -69,6 +69,9 @@ namespace Client.MacOS
             }
 
             if (string.IsNullOrWhiteSpace(password))
+                password = await UnlockSavedPasswordAsync(serverUrl, username) ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(password))
             {
                 AuthErrorTextBlock.Text = Texts.T("PasswordIsRequired");
                 return;
@@ -719,9 +722,10 @@ namespace Client.MacOS
             if (!confirmed)
                 return;
 
-            // Signing out on purpose also forgets the saved password (an expired session does not).
-            _ = ForgetSavedPasswordAsync();
+            // The saved password stays (it is forgotten from Settings or by unchecking the box at sign-in): the sign-in
+            // screen is filled in again and the Keychain is read only when Sign in is pressed.
             Logout();
+            _ = PrefillSavedLoginAsync(unlockNow: false);
         }
 
         private string OwnFingerprint()

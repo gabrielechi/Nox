@@ -7,7 +7,8 @@ namespace Client.MacOS;
 
 /// <summary>
 /// "Remember the password in the Keychain". At startup the saved account is filled in (server, username and
-/// password from the Keychain); the user still presses Sign in. Signing out, unchecking the box or
+/// password from the Keychain); the user still presses Sign in. After signing out the account is filled in again and
+/// the Keychain is read when Sign in is pressed with the password field empty. Unchecking the box at sign-in or
 /// "Forget the password" removes it. Same flow as Client.Windows/MainWindow.SavedPassword.cs.
 /// </summary>
 public partial class MainWindow
@@ -20,13 +21,18 @@ public partial class MainWindow
 
     private void InitializeSavedPassword()
     {
-        Opened += async (_, _) => await PrefillSavedLoginAsync();
+        Opened += async (_, _) =>
+        {
+            if (_savedLoginPrefillStarted) return;
+            _savedLoginPrefillStarted = true;
+            await PrefillSavedLoginAsync(unlockNow: true);
+        };
     }
 
-    private async Task PrefillSavedLoginAsync()
+    /// <param name="unlockNow">True at startup: the Keychain is read at once. False after signing out: it is read
+    /// when Sign in is pressed (<see cref="UnlockSavedPasswordAsync"/>).</param>
+    private async Task PrefillSavedLoginAsync(bool unlockNow)
     {
-        if (_savedLoginPrefillStarted) return;
-        _savedLoginPrefillStarted = true;
         _savedPasswordAvailable = await _savedPasswords.IsAvailableAsync();
         if (_usernameExists == true && _savedPasswordAvailable)
             RememberPasswordCheckBox.IsVisible = true;
@@ -67,6 +73,11 @@ public partial class MainWindow
         if ((UsernameTextBox.Text ?? string.Empty).Trim() != username || !AuthScreen.IsVisible) return;
         SetUsernameChoice(true);
         RememberPasswordCheckBox.IsChecked = true;
+        if (!unlockNow)
+        {
+            SignInButton.Focus();
+            return;
+        }
 
         string? password = await _savedPasswords.LoadAsync(serverUrl, username);
         if ((UsernameTextBox.Text ?? string.Empty).Trim() != username || _usernameExists != true || !AuthScreen.IsVisible) return;
@@ -77,6 +88,28 @@ public partial class MainWindow
         }
         PasswordBox.Text = _prefilledPassword = password;
         SignInButton.Focus();
+    }
+
+    /// <summary>
+    /// Sign in pressed with the password field empty: the saved password of this account, from the Keychain.
+    /// Null when there is none, the box is unchecked or macOS refused.
+    /// </summary>
+    private async Task<string?> UnlockSavedPasswordAsync(string serverUrl, string username)
+    {
+        if (!_savedPasswordAvailable || RememberPasswordCheckBox.IsChecked != true ||
+            !IsSavedLogin(LoadSettingsSafely(), serverUrl, username))
+            return null;
+        SetLoginInputsBusy(true);
+        try
+        {
+            string? password = await _savedPasswords.LoadAsync(serverUrl, username);
+            if (password is not null) PasswordBox.Text = _prefilledPassword = password;
+            return password;
+        }
+        finally
+        {
+            SetLoginInputsBusy(false);
+        }
     }
 
     /// <summary>After a sign-in: saves, keeps or removes the password as the check box says.</summary>

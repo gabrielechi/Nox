@@ -284,6 +284,9 @@ namespace Client.Windows
             }
 
             if (string.IsNullOrWhiteSpace(password))
+                password = await UnlockSavedPasswordAsync(serverUrl, username) ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(password))
             {
                 AuthErrorTextBlock.Text = Texts.T("PasswordIsRequired");
                 return;
@@ -1447,9 +1450,10 @@ namespace Client.Windows
             if (!confirmed)
                 return;
 
-            // Signing out on purpose also forgets the saved password (an expired session does not).
-            _ = ForgetSavedPasswordAsync();
+            // The saved password stays (it is forgotten from Settings or by unchecking the box at sign-in): the sign-in
+            // screen is filled in again and Windows Hello is asked only when Sign in is pressed.
             Logout();
+            _ = PrefillSavedLoginAsync(unlockNow: false);
         }
 
         private void Logout()
