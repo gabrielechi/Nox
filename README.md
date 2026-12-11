@@ -4,7 +4,7 @@
 
 **Self-hostable, end-to-end encrypted chat and file transfer with post-quantum key agreement and signatures**
 
-Windows · macOS · self-hosted server for Windows and Linux
+Windows · macOS · Linux · self-hosted server for Windows and Linux
 
 [![CI](https://github.com/gabrielechi/Nox/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielechi/Nox/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/gabrielechi/Nox?label=release)](https://github.com/gabrielechi/Nox/releases)
@@ -54,12 +54,14 @@ NOX started as a thesis prototype and is developed as an academic project. See
   is delivered.
 - **Real-time delivery.** Messages arrive instantly through SignalR (WebSockets, with automatic fallbacks).
   System notifications work even with the window closed: NOX keeps running in the notification area on Windows
-  and in the Dock on macOS.
+  and Linux and in the Dock on macOS.
 - **Multi-device accounts.** Private keys travel between your devices inside an encrypted vault. The vault is
   protected by a key derived from your password with **Argon2id**.
 - **Optional saved password.** The sign-in screen can remember your password, off by default. On Windows this is
   offered only with Windows Hello backed by a TPM 2.0, and every use asks for your PIN, fingerprint or face. On
-  macOS the password is kept in the Keychain. Signing out keeps it; "Forget the password" in Settings removes it.
+  macOS the password is kept in the Keychain, on Linux in the system keyring (Secret Service: GNOME Keyring,
+  KWallet, KeePassXC…); without a keyring the option is not offered. Signing out keeps it; "Forget the password"
+  in Settings removes it.
 - **Dark or light theme.** Pick it from the sign-in screen or from Settings: the light theme keeps the mint accent
   on a warm, paper-like background.
 - **Self-hostable server.** A single executable for Windows or Linux with one configuration file. It needs no
@@ -76,6 +78,7 @@ NOX started as a thesis prototype and is developed as an academic project. See
 | :--- | :--- | :--- | :--- |
 | Client | Windows 10/11 (x64) | 5.4 | [`NOX-Setup-5.4.exe`](https://github.com/gabrielechi/Nox/releases/download/v.5.4/NOX-Setup-5.4.exe) |
 | Client | macOS (Apple Silicon) | 5.4 | Install script (see below) |
+| Client | Linux x64 | from the next release | Install script, `.deb` or AppImage (see below) |
 | Server | Linux x64 | 5.0 | [`NOX-Server-linux-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-linux-x64.zip) |
 | Server | Windows x64 | 5.0 | [`NOX-Server-win-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-win-x64.zip) |
 
@@ -96,7 +99,20 @@ checksum and installs NOX in Applications:
 curl -fsSL https://raw.githubusercontent.com/gabrielechi/Nox/main/install-nox.sh | bash
 ```
 
-NOX checks for new versions at startup and offers to install them.
+**Linux.** Open a terminal and run the script. It downloads the newest Linux release, checks its SHA-256
+checksum and installs NOX for your user only (no root): the application in `~/.local/share/nox`, an entry in the
+applications menu and the `nox` command in `~/.local/bin`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/gabrielechi/Nox/main/install-nox-linux.sh | bash
+```
+
+Each release also carries `nox_<version>_amd64.deb` (Debian, Ubuntu and derivatives: installs in `/opt/nox`) and
+`NOX-Linux-x64.AppImage` (any distribution: make it executable and run it). NOX for Linux is self-contained and
+needs an X11 or XWayland session; on GNOME the tray icon needs the AppIndicator extension (preinstalled on Ubuntu).
+
+NOX checks for new versions at startup and offers to install them (on Linux, the copy installed by the script
+updates itself; the `.deb` and the AppImage open the release page).
 
 ## Running your own server
 
@@ -269,7 +285,7 @@ expensive. The local chat archive uses a separate key derived from the same secr
 ## Building from source
 
 Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download). The Windows client requires Windows. The
-macOS client and the server build on any platform.
+macOS and Linux clients and the server build on any platform.
 
 ```sh
 git clone https://github.com/gabrielechi/Nox.git
@@ -288,9 +304,10 @@ dotnet test Nox.slnx -c Release
 | `src/Client.Core` | Shared client logic: API, vault, prekeys, chat, local archive, notifications |
 | `src/Client.Windows` | Windows client (WPF) |
 | `src/Client.MacOS` | macOS client (Avalonia) and its packaging scripts |
+| `src/Client.Linux` | Linux client: the Avalonia client of `src/Client.MacOS` with the Linux integration (Secret Service, D-Bus notifications, file manager), and its packaging |
 | `tests/` | Unit and integration tests |
 | `installer/` | Windows installer (Inno Setup) |
-| `install.ps1`, `install-nox.sh` | Install scripts for Windows and macOS |
+| `install.ps1`, `install-nox.sh`, `install-nox-linux.sh` | Install scripts for Windows, macOS and Linux |
 
 ### Packaging
 
@@ -300,15 +317,16 @@ dotnet test Nox.slnx -c Release
 | Server for Windows and Linux | `pwsh src/Server/publish-server.ps1` |
 | macOS app, built on Windows | `pwsh src/Client.MacOS/macOS/publish-from-windows.ps1` |
 | macOS app, built and signed ad hoc on a Mac | `bash src/Client.MacOS/macOS/build-on-mac.sh` |
+| Linux tar.gz, `.deb` and AppImage, built on Linux (AppImage only with [appimagetool](https://github.com/AppImage/appimagetool), set `APPIMAGETOOL`) | `bash src/Client.Linux/packaging/build-packages.sh` |
 
 The packages are written to `publish/` (the Windows installer to `installer/Output/`).
 
 ### Releases
 
 Client releases are built by GitHub Actions ([`release.yml`](.github/workflows/release.yml)). To publish a new
-version, set the same `<Version>` in `src/Client.Windows` and `src/Client.MacOS` and push it to `main`: the
-workflow runs the tests, builds the Windows installer and the macOS app (signed ad hoc on a macOS runner) and
-publishes them as release `v.<version>`. Pushes that keep the version of an existing release publish nothing.
+version, set the same `<Version>` in `src/Client.Windows`, `src/Client.MacOS` and `src/Client.Linux` and push it to
+`main`: the workflow runs the tests, builds the Windows installer, the macOS app (signed ad hoc on a macOS runner)
+and the Linux packages, and publishes them as release `v.<version>`. Pushes that keep the version of an existing release publish nothing.
 The server has its own version (`src/Server`) and its packages are published separately.
 
 ## Contributing and security
