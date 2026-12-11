@@ -70,14 +70,9 @@
   <data name="TheSessionPasswordIsUnavailable" xml:space="preserve"><value>The session password is unavailable.</value></data>
   <data name="Check" xml:space="preserve"><value>Check</value></data>
   <data name="TheCryptographicVaultHasNotBeen" xml:space="preserve"><value>The cryptographic vault has not been loaded.</value></data>
-  <data name="TrustOnFirstUse" xml:space="preserve"><value>Trust on first use</value></data>
-  <data name="VerifyRecipient" xml:space="preserve"><value>Verify recipient</value></data>
   <data name="ThisIsTheFirstTimeYou" xml:space="preserve"><value>This is the first time you have contacted '{0}'.</value></data>
   <data name="RecipientFingerprint" xml:space="preserve"><value>Recipient fingerprint</value></data>
   <data name="CompareTheFingerprintWithTheRecipient" xml:space="preserve"><value>Compare the fingerprint with the recipient over a separate channel.</value></data>
-  <data name="TransferBlocked" xml:space="preserve"><value>Transfer blocked</value></data>
-  <data name="TheTransferHasBeenBlocked" xml:space="preserve"><value>The transfer has been blocked</value></data>
-  <data name="NewFingerprintDetected" xml:space="preserve"><value>New fingerprint detected</value></data>
   <data name="VerifyTheNewFingerprintWithThe" xml:space="preserve"><value>Verify the new fingerprint with the recipient over a separate channel.</value></data>
   <data name="EnterTheLast4CharactersProvided" xml:space="preserve"><value>Enter the last 4 characters provided by the recipient:</value></data>
   <data name="TheCharactersDoNotMatchCheck" xml:space="preserve"><value>The characters do not match. Check again with the recipient.</value></data>
@@ -325,6 +320,7 @@ Fingerprint published by the server:
   <data name="ChatVerifyAndAccept" xml:space="preserve"><value>Verify and accept</value></data>
   <data name="ChatVerifyFingerprint" xml:space="preserve"><value>Verify fingerprint</value></data>
   <data name="ChatVerifyFingerprintMessage" xml:space="preserve"><value>Compare the fingerprint with {0} in person or over a trusted channel.</value></data>
+  <data name="ChatVerifyIdentityOf" xml:space="preserve"><value>Verify the identity of {0}</value></data>
   <data name="ChatWriteMessage" xml:space="preserve"><value>Write a message</value></data>
   <data name="ChatYesterday" xml:space="preserve"><value>Yesterday</value></data>
   <data name="ChatYouPrefix" xml:space="preserve"><value>You: {0}</value></data>

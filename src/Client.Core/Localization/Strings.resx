@@ -70,14 +70,9 @@
   <data name="TheSessionPasswordIsUnavailable" xml:space="preserve"><value>La password della sessione non è disponibile.</value></data>
   <data name="Check" xml:space="preserve"><value>Check</value></data>
   <data name="TheCryptographicVaultHasNotBeen" xml:space="preserve"><value>Il vault crittografico non è stato caricato.</value></data>
-  <data name="TrustOnFirstUse" xml:space="preserve"><value>Verifica Trust On First Use</value></data>
-  <data name="VerifyRecipient" xml:space="preserve"><value>Prima verifica del destinatario</value></data>
   <data name="ThisIsTheFirstTimeYou" xml:space="preserve"><value>È la prima volta che contatti '{0}'.</value></data>
   <data name="RecipientFingerprint" xml:space="preserve"><value>Fingerprint del destinatario</value></data>
   <data name="CompareTheFingerprintWithTheRecipient" xml:space="preserve"><value>Confronta la fingerprint con il destinatario su un canale separato.</value></data>
-  <data name="TransferBlocked" xml:space="preserve"><value>Trasferimento bloccato</value></data>
-  <data name="TheTransferHasBeenBlocked" xml:space="preserve"><value>Il trasferimento è stato bloccato</value></data>
-  <data name="NewFingerprintDetected" xml:space="preserve"><value>Nuova fingerprint rilevata</value></data>
   <data name="VerifyTheNewFingerprintWithThe" xml:space="preserve"><value>Verifica la nuova fingerprint con il destinatario su un canale separato.</value></data>
   <data name="EnterTheLast4CharactersProvided" xml:space="preserve"><value>Inserisci gli ultimi 4 caratteri comunicati dal destinatario:</value></data>
   <data name="TheCharactersDoNotMatchCheck" xml:space="preserve"><value>I caratteri inseriti non corrispondono. Verifica di nuovo con il destinatario.</value></data>
@@ -325,6 +320,7 @@ Fingerprint pubblicata dal server:
   <data name="ChatVerifyAndAccept" xml:space="preserve"><value>Verifica e accetta</value></data>
   <data name="ChatVerifyFingerprint" xml:space="preserve"><value>Verifica fingerprint</value></data>
   <data name="ChatVerifyFingerprintMessage" xml:space="preserve"><value>Confronta il fingerprint con {0} di persona o su un canale fidato.</value></data>
+  <data name="ChatVerifyIdentityOf" xml:space="preserve"><value>Verifica l'identità di {0}</value></data>
   <data name="ChatWriteMessage" xml:space="preserve"><value>Scrivi un messaggio</value></data>
   <data name="ChatYesterday" xml:space="preserve"><value>Ieri</value></data>
   <data name="ChatYouPrefix" xml:space="preserve"><value>Tu: {0}</value></data>

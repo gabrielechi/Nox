@@ -518,6 +518,7 @@ namespace Client.MacOS
         {
             if (_vault is null)
                 throw new InvalidOperationException(Texts.T("TheCryptographicVaultHasNotBeen"));
+            var vault = _vault;
 
             TrustedContact? existingContact = _vault.TrustedContacts
                 .SingleOrDefault(contact =>
@@ -532,16 +533,15 @@ namespace Client.MacOS
 
             if (existingContact is null)
             {
-                bool trusted = await ShowFingerprintTrustDialogAsync(
-                    windowTitle: Texts.T("TrustOnFirstUse"),
-                    heading: Texts.T("VerifyRecipient"),
-                    message: Texts.T("ThisIsTheFirstTimeYou", bundle.Username),
-                    fingerprintLabel: Texts.T("RecipientFingerprint"),
+                bool trusted = await CheckFingerprintInChatAsync(
+                    bundle.Username,
+                    heading: Texts.T("ChatVerifyIdentityOf", bundle.Username),
+                    message: Texts.T("ThisIsTheFirstTimeYou", bundle.Username) + " " + Texts.T("CompareTheFingerprintWithTheRecipient"),
                     formattedFingerprint: formattedFingerprint,
-                    verificationText: Texts.T("CompareTheFingerprintWithTheRecipient"),
                     isWarning: false);
 
-                if (!trusted)
+                // The vault may have been closed (sign out) while the check was open.
+                if (!trusted || !ReferenceEquals(_vault, vault))
                     return false;
 
                 _vault.TrustedContacts.Add(new TrustedContact
@@ -562,16 +562,14 @@ namespace Client.MacOS
             if (!IdentityKeys.Matches(existingContact, bundle.X25519IdentityPublicKey,
                     bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey))
             {
-                bool trusted = await ShowFingerprintTrustDialogAsync(
-                    windowTitle: Texts.T("TransferBlocked"),
-                    heading: Texts.T("TheTransferHasBeenBlocked"),
-                    message: Texts.T("RecipientKeysChanged", bundle.Username),
-                    fingerprintLabel: Texts.T("NewFingerprintDetected"),
+                bool trusted = await CheckFingerprintInChatAsync(
+                    bundle.Username,
+                    heading: Texts.T("ChatIdentityChanged", bundle.Username),
+                    message: Texts.T("RecipientKeysChanged", bundle.Username) + " " + Texts.T("VerifyTheNewFingerprintWithThe"),
                     formattedFingerprint: formattedFingerprint,
-                    verificationText: Texts.T("VerifyTheNewFingerprintWithThe"),
                     isWarning: true);
 
-                if (!trusted)
+                if (!trusted || !ReferenceEquals(_vault, vault))
                     return false;
 
                 existingContact.X25519IdentityPublicKey = bundle.X25519IdentityPublicKey;
@@ -587,10 +585,6 @@ namespace Client.MacOS
 
             return true;
         }
-
-        private static string FormatFingerprintRows(string fingerprint) =>
-            string.Join(Environment.NewLine, fingerprint.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Chunk(FingerprintGroupsPerRow).Select(row => string.Join("  ", row)));
 
         private static bool ServerIdentityKeysDifferFromVault(
             ClientSession session,

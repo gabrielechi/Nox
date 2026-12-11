@@ -279,6 +279,8 @@ public partial class MainWindow
     internal void OpenConversation(string username)
     {
         if (_chatSession is null) return;
+        if (IsFingerprintCheckOpen && !string.Equals(_fingerprintCheckUser, username, StringComparison.OrdinalIgnoreCase))
+            EndFingerprintCheck(verified: false);
         ChatConversation conversation = _chatSession.Service.OpenConversation(username, verified: false);
         bool switching = !IsOpen(conversation.Username);
         _openConversation = conversation.Username;
@@ -299,7 +301,8 @@ public partial class MainWindow
         Dispatcher.UIThread.Post(() =>
         {
             ScrollMessagesToEnd();
-            ComposerTextBox.Focus();
+            if (IsFingerprintCheckOpen) FingerprintCheckSuffixBox.Focus();
+            else ComposerTextBox.Focus();
         }, DispatcherPriority.Loaded);
         MarkOpenConversationRead();
         if (_outdatedRecipients.Contains(conversation.Username))
@@ -332,6 +335,7 @@ public partial class MainWindow
 
     private void CloseConversation()
     {
+        EndFingerprintCheck(verified: false);
         _openConversation = null;
         _bubbles.Clear();
         _chatProgressTimer.Stop();
@@ -357,9 +361,10 @@ public partial class MainWindow
         SetThemeBrush(ChatVerificationIcon, Avalonia.Controls.Shapes.Shape.StrokeProperty, color);
         ChatVerificationButton.IsEnabled = !self;
 
-        IdentityChangedBanner.IsVisible = conversation.PendingIdentity is not null;
+        // While the fingerprint check is open its card replaces these banners.
+        IdentityChangedBanner.IsVisible = conversation.PendingIdentity is not null && !IsFingerprintCheckOpen;
         IdentityChangedText.Text = Texts.T("ChatIdentityChangedBanner", conversation.Username);
-        NewContactBanner.IsVisible = !self && !conversation.Verified && conversation.PendingIdentity is null;
+        NewContactBanner.IsVisible = !self && !conversation.Verified && conversation.PendingIdentity is null && !IsFingerprintCheckOpen;
         // Someone who wrote first: readable, but no reply before the fingerprint check.
         bool awaitsVerification = !self && conversation.AwaitsVerification;
         NewContactBannerText.Text = !awaitsVerification ? Texts.T("ChatNewContactBanner")
@@ -723,10 +728,9 @@ public partial class MainWindow
         if (conversation.UnverifiedIdentity is { } unknown && !conversation.Verified)
         {
             // Someone who wrote first: compared now, added to the trusted contacts only if the fingerprints match.
-            bool accepted = await ShowFingerprintTrustDialogAsync(
-                Texts.T("ChatVerifyFingerprint"), Texts.T("ChatVerifyFingerprint"),
-                Texts.T("ChatVerifyFingerprintMessage", conversation.Username), Texts.T("RecipientFingerprint"),
-                unknown.Fingerprint, Texts.T("CompareTheFingerprintWithTheRecipient"), isWarning: false);
+            bool accepted = await CheckFingerprintInChatAsync(conversation.Username,
+                Texts.T("ChatVerifyIdentityOf", conversation.Username),
+                Texts.T("ChatVerifyFingerprintMessage", conversation.Username), unknown.Fingerprint, isWarning: false);
             if (!accepted || _chatSession is null) return;
             try
             {
@@ -752,10 +756,9 @@ public partial class MainWindow
             return;
         }
         string fingerprint = IdentityKeys.Fingerprint(contact);
-        bool verified = await ShowFingerprintTrustDialogAsync(
-            Texts.T("ChatVerifyFingerprint"), Texts.T("ChatVerifyFingerprint"),
-            Texts.T("ChatVerifyFingerprintMessage", contact.Username), Texts.T("RecipientFingerprint"),
-            fingerprint, Texts.T("CompareTheFingerprintWithTheRecipient"), isWarning: false);
+        bool verified = await CheckFingerprintInChatAsync(contact.Username,
+            Texts.T("ChatVerifyIdentityOf", contact.Username),
+            Texts.T("ChatVerifyFingerprintMessage", contact.Username), fingerprint, isWarning: false);
         if (!verified || _chatSession is null) return;
         _chatSession.Service.MarkVerified(conversation.Username);
         UpdateConversationHeader();
@@ -767,10 +770,10 @@ public partial class MainWindow
         if (_chatSession is null || _openConversation is null) return;
         ChatConversation? conversation = _chatSession.Store.Find(_openConversation);
         if (conversation?.PendingIdentity is not { } pending) return;
-        bool trusted = await ShowFingerprintTrustDialogAsync(
-            Texts.T("TransferBlocked"), Texts.T("ChatIdentityChanged", conversation.Username),
-            Texts.T("RecipientKeysChanged", conversation.Username), Texts.T("NewFingerprintDetected"),
-            pending.Fingerprint, Texts.T("VerifyTheNewFingerprintWithThe"), isWarning: true);
+        bool trusted = await CheckFingerprintInChatAsync(conversation.Username,
+            Texts.T("ChatIdentityChanged", conversation.Username),
+            Texts.T("RecipientKeysChanged", conversation.Username) + " " + Texts.T("VerifyTheNewFingerprintWithThe"),
+            pending.Fingerprint, isWarning: true);
         if (!trusted || _chatSession is null) return;
         try
         {
@@ -838,7 +841,8 @@ public partial class MainWindow
             bool existed = _vault.TrustedContacts.Any(contact => string.Equals(contact.Username, bundle.Username, StringComparison.OrdinalIgnoreCase));
             bool alreadyTrusted = IsRecipientAlreadyTrusted(bundle);
             string fingerprint = service.Fingerprint(bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey!);
-            if (!await EnsureRecipientTrustedAsync(bundle, fingerprint))
+            NewChatButton.IsEnabled = true; // the check below can stay open: another chat can still be started
+            if (!await EnsureRecipientTrustedAsync(bundle, fingerprint) || _chatSession is null || _vault is null)
                 return false;
             if (!alreadyTrusted && _sessionPassword is not null)
                 await SaveVaultAsync(_sessionPassword);

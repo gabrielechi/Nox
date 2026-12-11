@@ -784,12 +784,13 @@ namespace Client.Windows
         }
 
 
-        private bool EnsureRecipientTrusted(
+        private async Task<bool> EnsureRecipientTrustedAsync(
             PreKeyBundleResponse bundle,
             string formattedFingerprint)
         {
             if (_vault is null)
                 throw new InvalidOperationException(Texts.T("TheCryptographicVaultHasNotBeen"));
+            var vault = _vault;
 
             TrustedContact? existingContact = _vault.TrustedContacts
                 .SingleOrDefault(contact =>
@@ -804,16 +805,15 @@ namespace Client.Windows
 
             if (existingContact is null)
             {
-                bool trusted = ShowFingerprintTrustDialog(
-                    windowTitle: Texts.T("TrustOnFirstUse"),
-                    heading: Texts.T("VerifyRecipient"),
-                    message: Texts.T("ThisIsTheFirstTimeYou", bundle.Username),
-                    fingerprintLabel: Texts.T("RecipientFingerprint"),
+                bool trusted = await CheckFingerprintInChatAsync(
+                    bundle.Username,
+                    heading: Texts.T("ChatVerifyIdentityOf", bundle.Username),
+                    message: Texts.T("ThisIsTheFirstTimeYou", bundle.Username) + " " + Texts.T("CompareTheFingerprintWithTheRecipient"),
                     formattedFingerprint: formattedFingerprint,
-                    verificationText: Texts.T("CompareTheFingerprintWithTheRecipient"),
                     isWarning: false);
 
-                if (!trusted)
+                // The vault may have been closed (sign out) while the check was open.
+                if (!trusted || !ReferenceEquals(_vault, vault))
                     return false;
 
                 _vault.TrustedContacts.Add(new TrustedContact
@@ -834,16 +834,14 @@ namespace Client.Windows
             if (!IdentityKeys.Matches(existingContact, bundle.X25519IdentityPublicKey,
                     bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey))
             {
-                bool trusted = ShowFingerprintTrustDialog(
-                    windowTitle: Texts.T("TransferBlocked"),
-                    heading: Texts.T("TheTransferHasBeenBlocked"),
-                    message: Texts.T("RecipientKeysChanged", bundle.Username),
-                    fingerprintLabel: Texts.T("NewFingerprintDetected"),
+                bool trusted = await CheckFingerprintInChatAsync(
+                    bundle.Username,
+                    heading: Texts.T("ChatIdentityChanged", bundle.Username),
+                    message: Texts.T("RecipientKeysChanged", bundle.Username) + " " + Texts.T("VerifyTheNewFingerprintWithThe"),
                     formattedFingerprint: formattedFingerprint,
-                    verificationText: Texts.T("VerifyTheNewFingerprintWithThe"),
                     isWarning: true);
 
-                if (!trusted)
+                if (!trusted || !ReferenceEquals(_vault, vault))
                     return false;
 
                 existingContact.X25519IdentityPublicKey = bundle.X25519IdentityPublicKey;
@@ -858,213 +856,6 @@ namespace Client.Windows
             }
 
             return true;
-        }
-
-        private const int FingerprintGroupsPerRow = 4;
-
-        private static string FormatFingerprintRows(string fingerprint) =>
-            string.Join(Environment.NewLine, fingerprint.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Chunk(FingerprintGroupsPerRow).Select(row => string.Join("  ", row)));
-
-        private bool ShowFingerprintTrustDialog(
-            string windowTitle,
-            string heading,
-            string message,
-            string fingerprintLabel,
-            string formattedFingerprint,
-            string verificationText,
-            bool isWarning)
-        {
-            string expectedSuffix = formattedFingerprint.Replace(" ", string.Empty)[^4..];
-            string maskedFingerprint = formattedFingerprint[..^4] + "****";
-            string fingerprintRows = FormatFingerprintRows(maskedFingerprint);
-
-            var dialog = new Window
-            {
-                Title = windowTitle,
-                Owner = this,
-                Width = 384,
-                SizeToContent = SizeToContent.Height,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = false,
-                Background = (System.Windows.Media.Brush)FindResource("AppBackgroundBrush"),
-                Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush")
-            };
-            dialog.SourceInitialized += (_, _) => ApplyNativeTitleBarColors(dialog);
-
-            var root = new Grid
-            {
-                Margin = new Thickness(16)
-            };
-
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            var title = new TextBlock
-            {
-                Text = heading,
-                FontSize = 21,
-                TextWrapping = TextWrapping.Wrap,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = isWarning
-                    ? (System.Windows.Media.Brush)FindResource("NoxErrorTextBrush")
-                    : (System.Windows.Media.Brush)FindResource("NoxAccentInkBrush")
-            };
-
-            var warning = new TextBlock
-            {
-                Text = message,
-                Margin = new Thickness(0, 8, 0, 12),
-                FontSize = 15,
-                LineHeight = 21,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush")
-            };
-
-            var fingerprintLabelTextBlock = new TextBlock
-            {
-                Text = fingerprintLabel,
-                FontSize = 15,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (System.Windows.Media.Brush)FindResource("TextMutedBrush")
-            };
-
-            var fingerprintBox = new TextBox
-            {
-                Text = fingerprintRows,
-                Height = 102,
-                Margin = new Thickness(0, 5, 0, 10),
-                Padding = new Thickness(12, 6, 12, 6),
-                FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-                FontSize = 17,
-                IsReadOnly = true,
-                TextWrapping = TextWrapping.Wrap,
-                VerticalContentAlignment = VerticalAlignment.Top,
-                Background = (System.Windows.Media.Brush)FindResource("NoxInputBackgroundBrush"),
-                Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush"),
-                BorderBrush = (System.Windows.Media.Brush)FindResource("BorderBrush")
-            };
-
-            var verification = new TextBlock
-            {
-                Text = verificationText,
-                FontSize = 15,
-                LineHeight = 21,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush")
-            };
-
-            var verificationPanel = new StackPanel();
-            verificationPanel.Children.Add(verification);
-            verificationPanel.Children.Add(new TextBlock
-            {
-                Text = Texts.T("EnterTheLast4CharactersProvided"),
-                Margin = new Thickness(0, 8, 0, 4),
-                FontSize = 14,
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            var suffixInput = new TextBox
-            {
-                MaxLength = 4,
-                Width = 88,
-                Height = 42,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Padding = new Thickness(10, 4, 10, 4),
-                FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-                FontSize = 20,
-                Background = fingerprintBox.Background,
-                Foreground = fingerprintBox.Foreground,
-                BorderBrush = fingerprintBox.BorderBrush
-            };
-            var actions = new DockPanel();
-            verificationPanel.Children.Add(actions);
-
-            var verificationError = new TextBlock
-            {
-                Text = Texts.T("TheCharactersDoNotMatchCheck"),
-                Visibility = Visibility.Collapsed,
-                Margin = new Thickness(0, 8, 0, 0),
-                FontSize = 15,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = (System.Windows.Media.Brush)FindResource("NoxErrorTextBrush")
-            };
-            verificationPanel.Children.Add(verificationError);
-
-            var buttons = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            var rejectButton = new Button
-            {
-                Content = Texts.T("Cancel"),
-                Width = 82,
-                Height = 40,
-                FontSize = 15,
-                IsCancel = true,
-                Background = System.Windows.Media.Brushes.Transparent,
-                Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush"),
-                BorderBrush = (System.Windows.Media.Brush)FindResource("BorderBrush")
-            };
-
-            var trustButton = new Button
-            {
-                Content = Texts.T("Check"),
-                IsDefault = true,
-                Width = 78,
-                Height = 40,
-                Margin = new Thickness(6, 0, 0, 0),
-                FontSize = 15,
-                Background = (System.Windows.Media.Brush)FindResource("PrimaryBrush"),
-                Foreground = System.Windows.Media.Brushes.White,
-                BorderBrush = (System.Windows.Media.Brush)FindResource("PrimaryBrush")
-            };
-
-            rejectButton.Click += (_, _) => dialog.DialogResult = false;
-            suffixInput.TextChanged += (_, _) => verificationError.Visibility = Visibility.Collapsed;
-            trustButton.Click += (_, _) =>
-            {
-                if (!string.Equals(suffixInput.Text.Trim(), expectedSuffix, StringComparison.OrdinalIgnoreCase))
-                {
-                    verificationError.Visibility = Visibility.Visible;
-                    suffixInput.Focus();
-                    suffixInput.SelectAll();
-                    return;
-                }
-
-                dialog.DialogResult = true;
-            };
-
-            buttons.Children.Add(rejectButton);
-            buttons.Children.Add(trustButton);
-            DockPanel.SetDock(buttons, Dock.Right);
-            actions.Children.Add(buttons);
-            actions.Children.Add(suffixInput);
-
-            Grid.SetRow(title, 0);
-            Grid.SetRow(warning, 1);
-            Grid.SetRow(fingerprintLabelTextBlock, 2);
-            Grid.SetRow(fingerprintBox, 3);
-            Grid.SetRow(verificationPanel, 4);
-
-            root.Children.Add(title);
-            root.Children.Add(warning);
-            root.Children.Add(fingerprintLabelTextBlock);
-            root.Children.Add(fingerprintBox);
-            root.Children.Add(verificationPanel);
-
-            Views.WindowLayout.FitDialog(dialog, root);
-            dialog.Loaded += (_, _) => suffixInput.Focus();
-
-            return dialog.ShowDialog() == true;
         }
 
         private static bool ServerIdentityKeysDifferFromVault(

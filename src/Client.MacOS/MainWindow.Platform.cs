@@ -48,7 +48,6 @@ namespace Client.MacOS
 
 
 
-        private const int FingerprintGroupsPerRow = 4;
 
         private enum OwnIdentityRecoveryAction
         {
@@ -309,7 +308,7 @@ namespace Client.MacOS
                 if (i < nav.Length) nav[i]?.Classes.Set("selected", i == page);
                 if (pages[i] is { } shown) shown.IsVisible = i == page;
             }
-            if (page != 5 && _openConversation is not null)
+            if (page != 5 && (_openConversation is not null || IsFingerprintCheckOpen))
                 CloseConversation();
             if (page == 4)
                 UpdateSettingsPage();
@@ -385,17 +384,6 @@ namespace Client.MacOS
 
         private Task<bool> ConfirmActionAsync(Window owner, string message, string title, string action) =>
             NoxDialogs.ConfirmAsync(owner, message, title, action);
-
-        private Task<bool> ShowFingerprintTrustDialogAsync(
-            string windowTitle,
-            string heading,
-            string message,
-            string fingerprintLabel,
-            string formattedFingerprint,
-            string verificationText,
-            bool isWarning) =>
-            NoxDialogs.FingerprintTrustAsync(this, windowTitle, heading, message, fingerprintLabel,
-                FormatFingerprintRows, formattedFingerprint, verificationText, isWarning);
 
         private async Task<OwnIdentityRecoveryAction> ShowOwnIdentityMismatchWarningAsync(
             ClientSession session,

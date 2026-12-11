@@ -265,6 +265,8 @@ public partial class MainWindow
     internal void OpenConversation(string username)
     {
         if (_chatSession is null) return;
+        if (IsFingerprintCheckOpen && !string.Equals(_fingerprintCheckUser, username, StringComparison.OrdinalIgnoreCase))
+            EndFingerprintCheck(verified: false);
         ChatConversation conversation = _chatSession.Service.OpenConversation(username, verified: false);
         bool switching = !IsOpen(conversation.Username);
         _openConversation = conversation.Username;
@@ -285,7 +287,8 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
             ScrollMessagesToEnd();
-            ComposerTextBox.Focus();
+            if (IsFingerprintCheckOpen) FingerprintCheckSuffixBox.Focus();
+            else ComposerTextBox.Focus();
         });
         MarkOpenConversationRead();
         if (_outdatedRecipients.Contains(conversation.Username))
@@ -327,6 +330,7 @@ public partial class MainWindow
 
     private void CloseConversation()
     {
+        EndFingerprintCheck(verified: false);
         _openConversation = null;
         _bubbles.Clear();
         _chatProgressTimer.Stop();
@@ -354,9 +358,11 @@ public partial class MainWindow
         ChatVerificationIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, verificationBrush);
         ChatVerificationButton.IsEnabled = !self;
 
-        IdentityChangedBanner.Visibility = conversation.PendingIdentity is not null ? Visibility.Visible : Visibility.Collapsed;
+        // While the fingerprint check is open its card replaces these banners.
+        IdentityChangedBanner.Visibility = conversation.PendingIdentity is not null && !IsFingerprintCheckOpen ? Visibility.Visible : Visibility.Collapsed;
         IdentityChangedText.Text = Texts.T("ChatIdentityChangedBanner", conversation.Username);
-        NewContactBanner.Visibility = !self && !conversation.Verified && conversation.PendingIdentity is null ? Visibility.Visible : Visibility.Collapsed;
+        NewContactBanner.Visibility = !self && !conversation.Verified && conversation.PendingIdentity is null && !IsFingerprintCheckOpen
+            ? Visibility.Visible : Visibility.Collapsed;
         // Someone who wrote first: readable, but no reply before the fingerprint check.
         bool awaitsVerification = !self && conversation.AwaitsVerification;
         NewContactBannerText.Text = !awaitsVerification ? Texts.T("ChatNewContactBanner")
@@ -717,13 +723,11 @@ public partial class MainWindow
         if (conversation.UnverifiedIdentity is { } unknown && !conversation.Verified)
         {
             // Someone who wrote first: compared now, added to the trusted contacts only if the fingerprints match.
-            bool accepted = ShowFingerprintTrustDialog(
-                windowTitle: Texts.T("ChatVerifyFingerprint"),
-                heading: Texts.T("ChatVerifyFingerprint"),
+            bool accepted = await CheckFingerprintInChatAsync(
+                conversation.Username,
+                heading: Texts.T("ChatVerifyIdentityOf", conversation.Username),
                 message: Texts.T("ChatVerifyFingerprintMessage", conversation.Username),
-                fingerprintLabel: Texts.T("RecipientFingerprint"),
                 formattedFingerprint: unknown.Fingerprint,
-                verificationText: Texts.T("CompareTheFingerprintWithTheRecipient"),
                 isWarning: false);
             if (!accepted || _chatSession is null) return;
             try
@@ -750,15 +754,13 @@ public partial class MainWindow
             return;
         }
         string fingerprint = IdentityKeys.Fingerprint(contact);
-        bool verified = ShowFingerprintTrustDialog(
-            windowTitle: Texts.T("ChatVerifyFingerprint"),
-            heading: Texts.T("ChatVerifyFingerprint"),
+        bool verified = await CheckFingerprintInChatAsync(
+            contact.Username,
+            heading: Texts.T("ChatVerifyIdentityOf", contact.Username),
             message: Texts.T("ChatVerifyFingerprintMessage", contact.Username),
-            fingerprintLabel: Texts.T("RecipientFingerprint"),
             formattedFingerprint: fingerprint,
-            verificationText: Texts.T("CompareTheFingerprintWithTheRecipient"),
             isWarning: false);
-        if (!verified) return;
+        if (!verified || _chatSession is null) return;
         _chatSession.Service.MarkVerified(conversation.Username);
         UpdateConversationHeader();
         QueueConversationListRefresh();
@@ -769,15 +771,13 @@ public partial class MainWindow
         if (_chatSession is null || _openConversation is null) return;
         ChatConversation? conversation = _chatSession.Store.Find(_openConversation);
         if (conversation?.PendingIdentity is not { } pending) return;
-        bool trusted = ShowFingerprintTrustDialog(
-            windowTitle: Texts.T("TransferBlocked"),
+        bool trusted = await CheckFingerprintInChatAsync(
+            conversation.Username,
             heading: Texts.T("ChatIdentityChanged", conversation.Username),
-            message: Texts.T("RecipientKeysChanged", conversation.Username),
-            fingerprintLabel: Texts.T("NewFingerprintDetected"),
+            message: Texts.T("RecipientKeysChanged", conversation.Username) + " " + Texts.T("VerifyTheNewFingerprintWithThe"),
             formattedFingerprint: pending.Fingerprint,
-            verificationText: Texts.T("VerifyTheNewFingerprintWithThe"),
             isWarning: true);
-        if (!trusted) return;
+        if (!trusted || _chatSession is null) return;
         try
         {
             await _chatSession.Service.AcceptPendingIdentityAsync(conversation.Username);
@@ -844,7 +844,8 @@ public partial class MainWindow
             bool existed = _vault.TrustedContacts.Any(contact => string.Equals(contact.Username, bundle.Username, StringComparison.OrdinalIgnoreCase));
             bool alreadyTrusted = IsRecipientAlreadyTrusted(bundle);
             string fingerprint = service.Fingerprint(bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey!);
-            if (!EnsureRecipientTrusted(bundle, fingerprint))
+            NewChatButton.IsEnabled = true; // the check below can stay open: another chat can still be started
+            if (!await EnsureRecipientTrustedAsync(bundle, fingerprint) || _chatSession is null || _vault is null)
                 return false;
             if (!alreadyTrusted && _sessionPassword is not null)
                 await SaveVaultAsync(_sessionPassword);

@@ -799,7 +799,42 @@
                         </Button>
                     </Grid>
 
-                    <Border Grid.Row="3" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,1,0,0" Padding="14,12,24,14">
+                    <!-- Fingerprint check, in place of the composer until it ends -->
+                    <Border x:Name="FingerprintCheckPanel" Grid.Row="3" IsVisible="False" BorderBrush="{DynamicResource NoxBorderBrush}"
+                            BorderThickness="0,1,0,0" Padding="24,14,24,16" KeyDown="FingerprintCheckPanel_KeyDown">
+                        <Border x:Name="FingerprintCheckCard" MaxWidth="980" CornerRadius="12" BorderThickness="1.5" Padding="18,14,18,16"
+                                Background="{DynamicResource NoxCardBrush}" BorderBrush="{DynamicResource NoxAccentBrush}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Viewbox Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center">
+                                        <Path x:Name="FingerprintCheckIcon" Classes="icon" Data="{StaticResource NoxIconFingerprint}" Stroke="{DynamicResource NoxAccentInkBrush}"/>
+                                    </Viewbox>
+                                    <TextBlock x:Name="FingerprintCheckHeading" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource NoxAccentInkBrush}"/>
+                                </DockPanel>
+                                <TextBlock x:Name="FingerprintCheckMessage" Margin="0,6,0,10" FontSize="13" LineHeight="19" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="FingerprintCheckValue" FontFamily="{StaticResource NoxMonoFontFamily}" FontSize="15" LineHeight="23"
+                                           AutomationProperties.Name="{DynamicResource NoxText.RecipientFingerprint}"/>
+                                <TextBlock Text="{DynamicResource NoxText.EnterTheLast4CharactersProvided}" Classes="muted" Margin="0,12,0,6" FontSize="13"
+                                           TextWrapping="Wrap"/>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Button Content="{DynamicResource NoxText.Cancel}" MinHeight="38" Height="38" Click="FingerprintCheckCancel_Click"/>
+                                        <Button Content="{DynamicResource NoxText.ChatVerify}" Classes="primary" MinHeight="38" Height="38"
+                                                Click="FingerprintCheckConfirm_Click"/>
+                                    </StackPanel>
+                                    <TextBox x:Name="FingerprintCheckSuffixBox" Width="92" MinHeight="38" MaxLength="4" HorizontalAlignment="Left"
+                                             VerticalContentAlignment="Center" FontFamily="{StaticResource NoxMonoFontFamily}" FontSize="17"
+                                             TextChanged="FingerprintCheckSuffixBox_TextChanged"
+                                             AutomationProperties.Name="{DynamicResource NoxText.EnterTheLast4CharactersProvided}"/>
+                                </DockPanel>
+                                <TextBlock x:Name="FingerprintCheckError" Text="{DynamicResource NoxText.TheCharactersDoNotMatchCheck}" IsVisible="False"
+                                           Margin="0,8,0,0" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource NoxErrorTextBrush}"/>
+                            </StackPanel>
+                        </Border>
+                    </Border>
+
+                    <Border x:Name="ComposerArea" Grid.Row="3" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,1,0,0" Padding="14,12,24,14">
                         <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" MaxWidth="980">
                             <Button x:Name="AttachButton" Classes="iconButton" Width="44" Height="44" VerticalAlignment="Bottom" Margin="0,0,6,0"
                                     ToolTip.Tip="{DynamicResource NoxText.ChatAttach}" Click="AttachButton_Click">

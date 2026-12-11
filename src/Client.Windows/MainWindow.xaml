@@ -1211,8 +1211,45 @@
                             </Button>
                         </Grid>
 
+                        <!-- Fingerprint check, in place of the composer until it ends -->
+                        <Border x:Name="FingerprintCheckPanel" Grid.Row="3" Visibility="Collapsed" BorderBrush="{DynamicResource NoxBorderBrush}"
+                                BorderThickness="0,1,0,0" Padding="24,14,24,16" PreviewKeyDown="FingerprintCheckPanel_PreviewKeyDown">
+                            <Border x:Name="FingerprintCheckCard" MaxWidth="{StaticResource NoxConversationMaxWidth}" CornerRadius="12" BorderThickness="1.5"
+                                    Padding="18,14,18,16" Background="{DynamicResource NoxCardBrush}" BorderBrush="{DynamicResource NoxAccentBrush}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Viewbox Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center">
+                                            <Path x:Name="FingerprintCheckIcon" Style="{StaticResource NoxIconPath}" Data="{StaticResource NoxIconFingerprint}"
+                                                  Stroke="{DynamicResource NoxAccentInkBrush}"/>
+                                        </Viewbox>
+                                        <TextBlock x:Name="FingerprintCheckHeading" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource NoxAccentInkBrush}"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="FingerprintCheckMessage" Margin="0,6,0,10" FontSize="13" LineHeight="19" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource NoxTextBrush}"/>
+                                    <TextBlock x:Name="FingerprintCheckValue" FontFamily="{StaticResource NoxMonoFontFamily}" FontSize="15" LineHeight="23"
+                                               Foreground="{DynamicResource NoxTextBrush}" AutomationProperties.Name="{DynamicResource NoxText.RecipientFingerprint}"/>
+                                    <TextBlock Text="{DynamicResource NoxText.EnterTheLast4CharactersProvided}" Margin="0,12,0,6" FontSize="13" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource NoxTextMutedBrush}"/>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="{DynamicResource NoxText.Cancel}" MinHeight="38" Height="38" Padding="14,0" Click="FingerprintCheckCancel_Click"/>
+                                            <Button Content="{DynamicResource NoxText.ChatVerify}" MinHeight="38" Height="38" Padding="16,0" Margin="8,0,0,0" FontSize="13"
+                                                    Style="{StaticResource PrimaryButtonStyle}" Click="FingerprintCheckConfirm_Click"/>
+                                        </StackPanel>
+                                        <TextBox x:Name="FingerprintCheckSuffixBox" Width="92" Height="38" MaxLength="4" HorizontalAlignment="Left"
+                                                 Padding="10,0" VerticalContentAlignment="Center" FontFamily="{StaticResource NoxMonoFontFamily}" FontSize="17"
+                                                 CharacterCasing="Upper" TextChanged="FingerprintCheckSuffixBox_TextChanged"
+                                                 AutomationProperties.Name="{DynamicResource NoxText.EnterTheLast4CharactersProvided}"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="FingerprintCheckError" Text="{DynamicResource NoxText.TheCharactersDoNotMatchCheck}" Visibility="Collapsed"
+                                               Margin="0,8,0,0" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource NoxErrorTextBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </Border>
+
                         <!-- Composer -->
-                        <Border Grid.Row="3" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,1,0,0" Padding="14,12,24,14">
+                        <Border x:Name="ComposerArea" Grid.Row="3" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,1,0,0" Padding="14,12,24,14">
                             <Grid MaxWidth="{StaticResource NoxConversationMaxWidth}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
