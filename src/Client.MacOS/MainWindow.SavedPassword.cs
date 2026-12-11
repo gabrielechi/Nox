@@ -1,4 +1,5 @@
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Client.Core.Models;
 using Client.Core.Services;
 using Client.MacOS.Platform;
@@ -43,7 +44,10 @@ public partial class MainWindow
             return;
 
         // Same steps as the user: connect to the server, check the username, then the password.
-        ServerUrlTextBox.Text = settings.SavedLoginServerUrl;
+        // Avalonia raises TextChanged later, through the dispatcher: the protocol and the host are set here, and
+        // that handler runs before connecting (it would otherwise find "https://…" in the field and reset the state).
+        SetServerAddressFields(settings.SavedLoginServerUrl);
+        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
         if (!TryGetServerAddress(out string serverUrl)) return;
         await CheckServerConnectionAsync(serverUrl);
         if (!_isServerConnectionVerified || !AuthScreen.IsVisible) return;
@@ -148,6 +152,15 @@ public partial class MainWindow
         TrySaveSettings(settings);
         RememberPasswordCheckBox.IsChecked = false;
         UpdateSavedPasswordCard();
+    }
+
+    /// <summary>Puts a saved address such as "https://host:port" into the protocol box and the host field.</summary>
+    private void SetServerAddressFields(string serverUrl)
+    {
+        bool http = serverUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
+        int prefix = http ? 7 : serverUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? 8 : 0;
+        ServerSchemeBox.SelectedIndex = http ? 1 : 0;
+        ServerUrlTextBox.Text = serverUrl[prefix..];
     }
 
     private static bool IsSavedLogin(ClientAppSettings settings, string serverUrl, string username) =>
