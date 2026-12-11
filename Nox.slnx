@@ -6,10 +6,12 @@
     <Project Path="src/Client.Core/Client.Core.csproj" />
     <Project Path="src/Client.Windows/Client.Windows.csproj" />
     <Project Path="src/Client.MacOS/Client.MacOS.csproj" />
+    <Project Path="src/Client.Linux/Client.Linux.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CryptoEngine.Tests/CryptoEngine.Tests.csproj" />
     <Project Path="tests/Server.Tests/Server.Tests.csproj" />
     <Project Path="tests/Client.Core.Tests/Client.Core.Tests.csproj" />
+    <Project Path="tests/Client.Linux.Tests/Client.Linux.Tests.csproj" />
   </Folder>
 </Solution>

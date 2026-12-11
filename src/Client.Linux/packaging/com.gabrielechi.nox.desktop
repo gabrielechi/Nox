@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=NOX
+GenericName=Encrypted chat
+GenericName[it]=Chat cifrata
+Comment=End-to-end encrypted chat and file transfer, with post-quantum keys
+Comment[it]=Chat e trasferimento di file cifrati end-to-end, con chiavi post-quantistiche
+Exec=NOX
+Icon=com.gabrielechi.nox
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=chat;messenger;encryption;e2ee;post-quantum;
+Keywords[it]=chat;messaggi;cifratura;e2ee;post-quantistica;
+StartupWMClass=com.gabrielechi.nox
+StartupNotify=true
+SingleMainWindow=true

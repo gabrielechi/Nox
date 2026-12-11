@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- NOX desktop client for Linux (x64). The window, the flows and the chat are the Avalonia client of
+       src/Client.MacOS, compiled again here; only the integration with the system differs
+       (Platform/DesktopIntegration.Linux.cs: Secret Service, freedesktop notifications, tray, file manager). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Client.Linux</RootNamespace>
+    <AssemblyName>NOX</AssemblyName>
+    <Version>5.4</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>NOX</Product>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SharedClient>..\Client.MacOS\</SharedClient>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <!-- Same version Avalonia.FreeDesktop uses for its own D-Bus connection. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Client.Core\Client.Core.csproj" />
+    <ProjectReference Include="..\CryptoEngine\CryptoEngine.csproj" />
+    <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+
+  <!-- The shared Avalonia client, without what only macOS has. -->
+  <ItemGroup>
+    <Compile Include="$(SharedClient)**\*.cs"
+             Exclude="$(SharedClient)bin\**;$(SharedClient)obj\**;$(SharedClient)Program.cs;$(SharedClient)Platform\DesktopIntegration.Mac.cs;$(SharedClient)Services\KeychainPasswordStore.cs;$(SharedClient)Services\MacNotifications.cs"
+             Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaXaml Include="$(SharedClient)**\*.axaml"
+                  Exclude="$(SharedClient)bin\**;$(SharedClient)obj\**"
+                  Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaResource Include="$(SharedClient)Assets\NoxLogo.png;$(SharedClient)Assets\NoxAppIcon.png"
+                      Link="Assets\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Linux only: Unix file modes, D-Bus, libsecret. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+    <InternalsVisibleTo Include="Client.Linux.Tests" />
+    <None Include="packaging\**" />
+  </ItemGroup>
+
+</Project>

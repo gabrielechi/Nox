@@ -355,5 +355,8 @@ Fingerprint pubblicata dal server:
   <data name="SavedPasswordTitle" xml:space="preserve"><value>Password salvata</value></data>
   <data name="SavedPasswordWindowsHello" xml:space="preserve"><value>La password di questo account è salvata su questo computer, protetta da Windows Hello con il chip TPM: all'avvio NOX la inserisce dopo il tuo PIN, impronta o volto.</value></data>
   <data name="SavedPasswordKeychain" xml:space="preserve"><value>La password di questo account è salvata nel Portachiavi di questo Mac: all'avvio NOX la inserisce da solo.</value></data>
+  <data name="KeepRunningExplanationLinux" xml:space="preserve"><value>Chiudendo la finestra NOX resta attivo nell'area di notifica e continua a ricevere i messaggi; aprendolo di nuovo dal menu delle applicazioni torna la finestra. Per chiuderlo davvero: «Esci da NOX» dall'icona oppure Ctrl+Q.</value></data>
+  <data name="RememberPasswordSecretService" xml:space="preserve"><value>Ricorda la password nel portachiavi di sistema</value></data>
+  <data name="SavedPasswordSecretService" xml:space="preserve"><value>La password di questo account è salvata nel portachiavi di sistema (Secret Service): all'avvio NOX la inserisce da solo.</value></data>
   <data name="ForgetPassword" xml:space="preserve"><value>Dimentica la password</value></data>
 </root>

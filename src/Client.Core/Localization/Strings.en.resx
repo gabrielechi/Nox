@@ -355,5 +355,8 @@ Fingerprint published by the server:
   <data name="SavedPasswordTitle" xml:space="preserve"><value>Saved password</value></data>
   <data name="SavedPasswordWindowsHello" xml:space="preserve"><value>The password of this account is saved on this computer, protected by Windows Hello with the TPM chip: at startup NOX fills it in after your PIN, fingerprint or face.</value></data>
   <data name="SavedPasswordKeychain" xml:space="preserve"><value>The password of this account is saved in the Keychain of this Mac: at startup NOX fills it in by itself.</value></data>
+  <data name="KeepRunningExplanationLinux" xml:space="preserve"><value>When you close the window NOX stays in the system tray and keeps receiving messages; opening it again from the applications menu brings the window back. To quit for real: “Quit NOX” from the tray icon, or Ctrl+Q.</value></data>
+  <data name="RememberPasswordSecretService" xml:space="preserve"><value>Remember the password in the system keyring</value></data>
+  <data name="SavedPasswordSecretService" xml:space="preserve"><value>The password of this account is saved in the system keyring (Secret Service): at startup NOX fills it in by itself.</value></data>
   <data name="ForgetPassword" xml:space="preserve"><value>Forget the password</value></data>
 </root>
