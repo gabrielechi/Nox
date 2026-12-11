@@ -139,7 +139,7 @@ main() {
         [ "$expected" = "$actual" ] || die "lo SHA-256 del file di aggiornamento non corrisponde. Aggiornamento annullato."
         say "SHA-256 verificato."
     else
-        local URL SUM_URL DIGEST="" TAG="latest"
+        local URL SUM_URL DIGEST="" TAG="latest" KIND="tar"
         if [ -n "${NOX_BASE_URL:-}" ]; then
             # Test server: a plain HTTPS folder with the archive and its .sha256.
             local BASE_URL="${NOX_BASE_URL%/}"
@@ -150,9 +150,10 @@ main() {
             URL="$BASE_URL/$ASSET"
             SUM_URL="$BASE_URL/$ASSET.sha256"
         else
-            # GitHub: newest published release (not draft, not pre-release) that carries the Linux archive.
-            # The digest computed by GitHub comes from the API; the API is read with Python when there is one,
-            # otherwise the "latest" release and its .sha256 file are used.
+            # GitHub: newest published release (not draft, not pre-release) that carries the Linux archive, or a
+            # zip with it inside (NOX-Linux-<version>.zip, uploaded by hand: NOX-Linux-x64.tar.gz and its .sha256
+            # in a folder). The digest computed by GitHub comes from the API; the API is read with Python when
+            # there is one, otherwise the "latest" release and its .sha256 file are used.
             say "Cerco l'ultima versione per Linux..."
             URL="$LATEST_PREFIX$ASSET"
             SUM_URL="$LATEST_PREFIX$ASSET.sha256"
@@ -169,18 +170,23 @@ for release in releases:
         continue
     files = {a.get("name"): a for a in release.get("assets") or []
              if str(a.get("browser_download_url", "")).startswith(prefix)}
+    kind, name = "tar", asset
     if asset not in files:
-        continue
-    digest = re.fullmatch(r"sha256:([0-9a-fA-F]{64})", files[asset].get("digest") or "")
-    total = files.get(asset + ".sha256")
+        bundles = sorted(n for n in files if re.fullmatch(r"NOX-Linux-[0-9A-Za-z.]+\.zip", n or ""))
+        if not bundles:
+            continue
+        kind, name = "zip", bundles[-1]
+    digest = re.fullmatch(r"sha256:([0-9a-fA-F]{64})", files[name].get("digest") or "")
+    total = files.get(name + ".sha256")
     print(release.get("tag_name", ""))
-    print(files[asset]["browser_download_url"])
+    print(files[name]["browser_download_url"])
     print(digest.group(1).lower() if digest else "")
     print(total["browser_download_url"] if total else "")
+    print(kind)
     break
 ' "$TMP/releases.json" "$ASSET" "$DOWNLOAD_PREFIX")" || die "risposta di GitHub non leggibile."
                 [ -n "$found" ] || die "nessuna release pubblicata di $REPO contiene $ASSET."
-                { IFS= read -r TAG; IFS= read -r URL; IFS= read -r DIGEST; IFS= read -r SUM_URL; } <<<"$found" || true
+                { IFS= read -r TAG; IFS= read -r URL; IFS= read -r DIGEST; IFS= read -r SUM_URL; IFS= read -r KIND; } <<<"$found" || true
             else
                 warn "API di GitHub non disponibile (o python3 assente): uso l'ultima release e il suo file .sha256."
             fi
@@ -202,13 +208,46 @@ for release in releases:
         fi
         [ -z "$expected" ] || [ "${#expected}" = 64 ] || die "SHA-256 atteso non valido per la release $TAG."
 
-        TAR="$TMP/$ASSET"
+        local DOWNLOADED="$TMP/download"
         say "Scarico NOX $TAG..."
-        curl -fL --proto '=https' --tlsv1.2 --progress-bar -o "$TAR" "$URL" || die "download non riuscito da $URL"
+        curl -fL --proto '=https' --tlsv1.2 --progress-bar -o "$DOWNLOADED" "$URL" || die "download non riuscito da $URL"
         if [ -n "$expected" ]; then
-            actual="$(sha256_of "$TAR")"
+            actual="$(sha256_of "$DOWNLOADED")"
             [ "$expected" = "$actual" ] || die "lo SHA-256 dell'archivio non corrisponde: file corrotto o manomesso. Installazione annullata."
             say "SHA-256 verificato."
+        fi
+
+        TAR="$TMP/$ASSET"
+        if [ "${KIND:-tar}" = "zip" ]; then
+            # The zip carries the archive and its .sha256: both are taken out and checked against each other.
+            mkdir "$TMP/zip"
+            if command -v unzip >/dev/null 2>&1; then
+                unzip -q -j -o "$DOWNLOADED" "*/$ASSET" "*/$ASSET.sha256" -d "$TMP/zip" \
+                    || die "lo zip non contiene $ASSET e $ASSET.sha256."
+            else
+                python3 -I -c '
+import os, sys, zipfile
+names = {sys.argv[3], sys.argv[3] + ".sha256"}
+with zipfile.ZipFile(sys.argv[1]) as bundle:
+    for info in bundle.infolist():
+        base = os.path.basename(info.filename)
+        if base in names and not info.is_dir():
+            with bundle.open(info) as source, open(os.path.join(sys.argv[2], base), "wb") as target:
+                target.write(source.read())
+' "$DOWNLOADED" "$TMP/zip" "$ASSET" || die "lo zip è danneggiato."
+            fi
+            if [ ! -f "$TMP/zip/$ASSET" ] || [ ! -f "$TMP/zip/$ASSET.sha256" ]; then
+                die "lo zip non contiene $ASSET e $ASSET.sha256."
+            fi
+            expected="$(awk '{print tolower($1); exit}' "$TMP/zip/$ASSET.sha256")"
+            actual="$(sha256_of "$TMP/zip/$ASSET")"
+            if [ "${#expected}" != 64 ] || [ "$expected" != "$actual" ]; then
+                die "lo SHA-256 di $ASSET nello zip non corrisponde. Installazione annullata."
+            fi
+            mv "$TMP/zip/$ASSET" "$TAR"
+            rm -f "$DOWNLOADED"
+        else
+            mv "$DOWNLOADED" "$TAR"
         fi
     fi
 
