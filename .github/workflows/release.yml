@@ -1,9 +1,10 @@
 name: Release
 
 # Publishes a release of the clients when their version changes: push to main a commit that sets the same new
-# <Version> in src/Client.Windows and src/Client.MacOS. When the tag v.<version> already exists (every other push)
-# the workflow stops after the first job. The release contains the Windows installer and the macOS app with its
-# SHA-256 checksum and install script. The server has its own version and is released separately.
+# <Version> in src/Client.Windows, src/Client.MacOS and src/Client.Linux. When the tag v.<version> already exists
+# (every other push) the workflow stops after the first job. The release contains the Windows installer, the macOS
+# app with its SHA-256 checksum and install script, and the Linux packages (tar.gz with its checksum and install
+# script, .deb, AppImage). The server has its own version and is released separately.
 
 on:
   push:
@@ -36,8 +37,9 @@ jobs:
           read_version() { sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$1" | head -1 | tr -d '\r'; }
           windows=$(read_version src/Client.Windows/Client.Windows.csproj)
           macos=$(read_version src/Client.MacOS/Client.MacOS.csproj)
-          if [ "$windows" != "$macos" ]; then
-            echo "::error::The clients have different versions: Windows $windows, macOS $macos."
+          linux=$(read_version src/Client.Linux/Client.Linux.csproj)
+          if [ "$windows" != "$macos" ] || [ "$windows" != "$linux" ]; then
+            echo "::error::The clients have different versions: Windows $windows, macOS $macos, Linux $linux."
             exit 1
           fi
           if ! [[ "$windows" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]]; then
@@ -149,9 +151,59 @@ jobs:
             publish/NOX-macOS-arm64/install-nox.sh
           if-no-files-found: error
 
+  linux:
+    name: Linux packages
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download appimagetool (pinned version and checksum)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $RUNNER_TEMP/appimagetool" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/appimagetool"
+
+      - name: Build tar.gz, .deb and AppImage
+        env:
+          APPIMAGETOOL: ${{ runner.temp }}/appimagetool
+          NOX_REQUIRE_APPIMAGE: "1"
+        run: bash src/Client.Linux/packaging/build-packages.sh
+
+      - name: Check the packages
+        working-directory: publish/NOX-Linux-x64
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          sha256sum -c NOX-Linux-x64.tar.gz.sha256
+          shown=$(tar -xzOf NOX-Linux-x64.tar.gz NOX/VERSION)
+          if [ "$shown" != "$VERSION" ]; then
+            echo "::error::The Linux archive has version $shown instead of $VERSION."
+            exit 1
+          fi
+          [ "$(dpkg-deb -f "nox_${VERSION}_amd64.deb" Version)" = "$VERSION" ]
+          test -x NOX-Linux-x64.AppImage
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: |
+            publish/NOX-Linux-x64/NOX-Linux-x64.tar.gz
+            publish/NOX-Linux-x64/NOX-Linux-x64.tar.gz.sha256
+            publish/NOX-Linux-x64/install-nox-linux.sh
+            publish/NOX-Linux-x64/NOX-Linux-x64.AppImage
+            publish/NOX-Linux-x64/nox_*_amd64.deb
+          if-no-files-found: error
+
   release:
     name: Publish release
-    needs: [version, windows, macos]
+    needs: [version, windows, macos, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -186,8 +238,8 @@ jobs:
         run: |
           mapfile -t files < <(find artifacts -type f | sort)
           printf '%s\n' "${files[@]}"
-          if [ "${#files[@]}" -ne 4 ]; then
-            echo "::error::Expected 4 files (Windows installer, macOS zip, its checksum, install script)."
+          if [ "${#files[@]}" -ne 9 ]; then
+            echo "::error::Expected 9 files (Windows installer; macOS zip, its checksum, install script; Linux tar.gz, its checksum, install script, .deb, AppImage)."
             exit 1
           fi
           # Another run (for example a re-run of an earlier push) may have published this version meanwhile.

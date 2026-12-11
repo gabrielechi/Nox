@@ -28,3 +28,22 @@ jobs:
 
       - name: Test
         run: dotnet test Nox.slnx --configuration Release --no-build --verbosity normal
+
+  linux-client:
+    # The Linux client and its tests that need Linux (single instance, installed folder).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check the shell scripts
+        run: |
+          bash -n install-nox-linux.sh
+          bash -n src/Client.Linux/packaging/build-packages.sh
+
+      - name: Build and test
+        run: dotnet test tests/Client.Linux.Tests/Client.Linux.Tests.csproj --configuration Release --verbosity normal
