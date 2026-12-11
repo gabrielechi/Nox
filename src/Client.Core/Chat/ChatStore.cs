@@ -79,7 +79,10 @@ namespace Client.Core.Chat
         public event Action? Changed;
 
         public static string DefaultDirectory(string? baseDirectory = null) =>
-            Path.Combine(baseDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NOX", "Chats");
+            Path.Combine(
+                baseDirectory ?? Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
+                "NOX", "Chats");
 
         /// <summary>Path of the archive of <paramref name="username"/> on <paramref name="serverUrl"/>.</summary>
         public static string DefaultPath(string serverUrl, string username, string? baseDirectory = null)

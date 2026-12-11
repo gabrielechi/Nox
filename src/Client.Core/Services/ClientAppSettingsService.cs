@@ -15,7 +15,10 @@ namespace Client.Core.Services
 
         public ClientAppSettingsService()
         {
-            string appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            // Create: on Linux ~/.local/share may not exist yet on a new account, and without it .NET returns an
+            // empty path (settings would end up in the current directory).
+            string appDataPath = Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create);
             _settingsPath = Path.Combine(appDataPath, "NOX", "settings.json");
         }
 

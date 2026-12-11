@@ -47,7 +47,10 @@ namespace Client.Core.Services
         public byte[] Ciphertext { get; set; } = [];
 
         public static string DefaultPath(string? baseDirectory = null) =>
-            Path.Combine(baseDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NOX", FileName);
+            Path.Combine(
+                baseDirectory ?? Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
+                "NOX", FileName);
 
         /// <summary>A new random challenge for the Windows Hello key to sign.</summary>
         public static byte[] NewChallenge() => RandomNumberGenerator.GetBytes(32);
