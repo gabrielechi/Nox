@@ -74,12 +74,12 @@ NOX started as a thesis prototype and is developed as an academic project. See
 
 | Component | Platform | Version | Download |
 | :--- | :--- | :--- | :--- |
-| Client | Windows 10/11 (x64) | 5.3 | [`NOX-Setup-5.3.exe`](https://github.com/gabrielechi/Nox/releases/download/v.5.3/NOX-Setup-5.3.exe) |
-| Client | macOS (Apple Silicon) | 5.3 | Install script (see below) |
+| Client | Windows 10/11 (x64) | 5.4 | [`NOX-Setup-5.4.exe`](https://github.com/gabrielechi/Nox/releases/download/v.5.4/NOX-Setup-5.4.exe) |
+| Client | macOS (Apple Silicon) | 5.4 | Install script (see below) |
 | Server | Linux x64 | 5.0 | [`NOX-Server-linux-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-linux-x64.zip) |
 | Server | Windows x64 | 5.0 | [`NOX-Server-win-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-win-x64.zip) |
 
-Server 5.0 is the current server release: clients 5.1 to 5.3 changed only the applications, not the protocol. NOX 5.x
+Server 5.0 is the current server release: clients 5.1 to 5.4 changed only the applications, not the protocol. NOX 5.x
 clients need a 5.x server: if you run your own server, update it before the clients (see
 [Compatibility](#compatibility)).
 
@@ -203,8 +203,9 @@ discarded.
 NOX authenticates long-term identity keys with fingerprint verification. The fingerprint is a SHA-256 hash of
 the username and of the X25519, Ed25519 and ML-DSA-65 identity keys.
 
-- **When you start a chat**, NOX shows the contact's fingerprint. Compare it through a channel you already
-  trust, such as in person or by phone. Once confirmed, the contact is saved as trusted.
+- **When you start a chat**, NOX shows the contact's fingerprint inside the conversation, in place of the message
+  box. Compare it through a channel you already trust, such as in person or by phone, and type its last 4
+  characters as your contact reads them out. Once confirmed, the contact is saved as trusted.
 - **When someone writes to you first**, their messages are shown, but they are not added to your trusted
   contacts. You cannot reply until you verify their fingerprint.
 - **If a contact's keys change**, for example after a reinstall or a key substitution by an attacker, NOX holds
