@@ -354,8 +354,18 @@
                         </Border>
                         <TextBlock Text="{DynamicResource NoxText.ChatWelcomeTitle}" FontSize="22" FontWeight="SemiBold" Margin="0,20,0,8" HorizontalAlignment="Center"/>
                         <TextBlock Classes="muted" Text="{DynamicResource NoxText.ChatWelcomeText}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="21"/>
-                        <Button x:Name="HomeNewChatButton" Classes="primary" HorizontalAlignment="Center" Margin="0,22,0,0" Padding="22,0" MinWidth="180"
-                                Click="NewChatButton_Click" Content="{DynamicResource NoxText.ChatNew}"/>
+                        <!-- New chat: the username is typed here, the "+" of the sidebar brings the focus to this bar. -->
+                        <Grid x:Name="NewChatBar" Margin="0,24,0,0" Width="420" ColumnDefinitions="*,Auto">
+                            <TextBox x:Name="NewChatUsernameBox" Padding="41,0,14,0" MaxLength="64"
+                                     Watermark="{DynamicResource NoxText.ChatNewPlaceholder}"
+                                     AutomationProperties.Name="{DynamicResource NoxText.ChatNew}"/>
+                            <TextBlock Text="@" Margin="17,0,0,1" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource NoxAccentInkBrush}" IsHitTestVisible="False"/>
+                            <Button x:Name="NewChatStartButton" Grid.Column="1" Classes="primary" Margin="8,0,0,0" MinHeight="46" Padding="20,0" MinWidth="120"
+                                    IsEnabled="False" Click="NewChatStartButton_Click" Content="{DynamicResource NoxText.ChatStart}"/>
+                        </Grid>
+                        <TextBlock x:Name="NewChatStatus" Classes="muted" Text="{DynamicResource NoxText.ChatNewExplanation}" TextWrapping="Wrap"
+                                   TextAlignment="Center" Margin="0,10,0,0" MinHeight="36" FontSize="13"/>
                     </StackPanel>
                     <!-- Shown instead of the welcome when the local chat archive cannot be opened with this account's keys. -->
                     <StackPanel x:Name="HomeArchiveBlockedPanel" IsVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440" Margin="0,0,0,40">

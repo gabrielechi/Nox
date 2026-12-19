@@ -299,7 +299,9 @@ Fingerprint pubblicata dal server:
   <data name="ChatNew" xml:space="preserve"><value>Nuova chat</value></data>
   <data name="ChatNewContactBanner" xml:space="preserve"><value>Nuovo contatto: verifica il fingerprint per essere sicuro di parlare con la persona giusta.</value></data>
   <data name="ChatNewExplanation" xml:space="preserve"><value>Scrivi il nome utente: NOX controlla le sue chiavi e ti chiede di verificarne il fingerprint.</value></data>
+  <data name="ChatNewChecking" xml:space="preserve"><value>Controllo delle chiavi di @{0}…</value></data>
   <data name="ChatNewMessages" xml:space="preserve"><value>Nuovi messaggi</value></data>
+  <data name="ChatNewPlaceholder" xml:space="preserve"><value>nome utente</value></data>
   <data name="ChatNoConversations" xml:space="preserve"><value>Nessuna conversazione. Premi + per iniziarne una.</value></data>
   <data name="ChatNoMessagesYet" xml:space="preserve"><value>Nessun messaggio</value></data>
   <data name="ChatNotVerified" xml:space="preserve"><value>Non verificato</value></data>

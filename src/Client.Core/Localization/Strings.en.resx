@@ -299,7 +299,9 @@ Fingerprint published by the server:
   <data name="ChatNew" xml:space="preserve"><value>New chat</value></data>
   <data name="ChatNewContactBanner" xml:space="preserve"><value>New contact: verify the fingerprint to be sure you are talking to the right person.</value></data>
   <data name="ChatNewExplanation" xml:space="preserve"><value>Type the username: NOX checks their keys and asks you to verify the fingerprint.</value></data>
+  <data name="ChatNewChecking" xml:space="preserve"><value>Checking the keys of @{0}…</value></data>
   <data name="ChatNewMessages" xml:space="preserve"><value>New messages</value></data>
+  <data name="ChatNewPlaceholder" xml:space="preserve"><value>username</value></data>
   <data name="ChatNoConversations" xml:space="preserve"><value>No conversations. Press + to start one.</value></data>
   <data name="ChatNoMessagesYet" xml:space="preserve"><value>No messages</value></data>
   <data name="ChatNotVerified" xml:space="preserve"><value>Not verified</value></data>

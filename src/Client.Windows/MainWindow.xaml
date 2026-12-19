@@ -851,8 +851,21 @@
                                        HorizontalAlignment="Center" Foreground="{DynamicResource NoxTextBrush}"/>
                             <TextBlock Text="{DynamicResource NoxText.ChatWelcomeText}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="21"
                                        Foreground="{DynamicResource NoxTextMutedBrush}"/>
-                            <Button x:Name="HomeNewChatButton" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Center" Margin="0,22,0,0"
-                                    Padding="22,0" MinWidth="180" Click="NewChatButton_Click" Content="{DynamicResource NoxText.ChatNew}"/>
+                            <!-- New chat: the username is typed here, the "+" of the sidebar brings the focus to this bar. -->
+                            <Grid x:Name="NewChatBar" Margin="0,24,0,0" Width="420">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="NewChatUsernameBox" Padding="41,0,14,0" MaxLength="64"
+                                         TextChanged="NewChatUsernameBox_TextChanged" PreviewKeyDown="NewChatUsernameBox_PreviewKeyDown"
+                                         AutomationProperties.Name="{DynamicResource NoxText.ChatNew}"/>
+                                <TextBlock Text="@" Margin="17,0,0,1" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource NoxAccentInkBrush}" IsHitTestVisible="False"/>
+                                <TextBlock x:Name="NewChatPlaceholder" Text="{DynamicResource NoxText.ChatNewPlaceholder}" Margin="43,0,14,0" VerticalAlignment="Center"
+                                           FontSize="14" IsHitTestVisible="False" Foreground="{DynamicResource NoxTextDisabledBrush}" TextTrimming="CharacterEllipsis"/>
+                                <Button x:Name="NewChatStartButton" Grid.Column="1" Style="{StaticResource PrimaryButtonStyle}" Margin="8,0,0,0" MinWidth="120"
+                                        IsEnabled="False" Click="NewChatStartButton_Click" Content="{DynamicResource NoxText.ChatStart}"/>
+                            </Grid>
+                            <TextBlock x:Name="NewChatStatus" Text="{DynamicResource NoxText.ChatNewExplanation}" TextWrapping="Wrap" TextAlignment="Center"
+                                       Margin="0,10,0,0" MinHeight="36" FontSize="13" Foreground="{DynamicResource NoxTextMutedBrush}"/>
                         </StackPanel>
                         <!-- Shown instead of the welcome when the local chat archive cannot be opened with this account's keys. -->
                         <StackPanel x:Name="HomeArchiveBlockedPanel" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center"

@@ -56,6 +56,8 @@ public partial class MainWindow
         ConversationListBox.ItemsSource = _visibleConversations;
         ConversationListBox.SelectionChanged += ConversationListBox_SelectionChanged;
         ChatSearchBox.TextChanged += (_, _) => ApplyConversationFilter();
+        NewChatUsernameBox.TextChanged += NewChatUsernameBox_TextChanged;
+        NewChatUsernameBox.AddHandler(KeyDownEvent, NewChatUsernameBox_KeyDown, RoutingStrategies.Tunnel);
         ChatMessagesList.ItemsSource = _bubbles;
         ChatMessagesList.AddHandler(Button.ClickEvent, ChatMessagesList_ButtonClick);
         // Bubbles up to about 72% of the conversation column (at most 980 px wide, see ListBox.messages).
@@ -141,6 +143,8 @@ public partial class MainWindow
         _chatRetryPassword = null;
         ShowChatArchiveBlocked();
         _outdatedRecipients.Clear();
+        NewChatUsernameBox.Clear();
+        SetNewChatStatus(null);
         _chatProgressTimer.Stop();
         _bubbles.Clear();
         _conversationItems.Clear();
@@ -815,7 +819,7 @@ public partial class MainWindow
         if (contact is not { MlDsaIdentityPublicKey: not null } || conversation.NeedsReverification)
         {
             // No trusted keys of NOX 5.0 (e.g. a contact verified with NOX 4.x): the keys come from the server and are
-            // compared with the dialog of "New chat", which also marks the conversation verified.
+            // compared as for a new chat, which also marks the conversation verified.
             await StartNewChatAsync(conversation.Username);
             return;
         }
@@ -880,15 +884,115 @@ public partial class MainWindow
 
     // ------------------------------------------------------------------ new chat
 
-    private async void NewChatButton_Click(object? sender, RoutedEventArgs e)
+    /// <summary>The "+" of the sidebar: back to "Your chats", with the focus in the username bar.</summary>
+    private void NewChatButton_Click(object? sender, RoutedEventArgs e)
     {
         if (_chatSession is null || _session is null || _vault is null) return;
-        string? username = await ShowNewChatDialogAsync();
-        if (username is not null)
-            await StartNewChatAsync(username);
+        CloseConversation();
+        SelectPage(0);
+        // The page has just been shown: focus once it is laid out.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!HomePanel.IsEffectivelyVisible || !NewChatUsernameBox.IsEnabled) return;
+            NewChatUsernameBox.Focus();
+            NewChatUsernameBox.SelectAll();
+        }, DispatcherPriority.Input);
     }
 
-    internal async Task<bool> StartNewChatAsync(string username)
+    private bool _newChatBusy;
+
+    private void NewChatUsernameBox_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        string text = NewChatUsernameBox.Text ?? string.Empty;
+        string cleaned = NewChatInput.Clean(text);
+        if (cleaned != text)
+        {
+            int caret = Math.Max(0, NewChatUsernameBox.CaretIndex - (text.Length - cleaned.Length));
+            NewChatUsernameBox.Text = cleaned; // raises TextChanged again with the clean text
+            NewChatUsernameBox.CaretIndex = Math.Min(caret, cleaned.Length);
+            return;
+        }
+        NewChatStartButton.IsEnabled = cleaned.Length > 0 && !_newChatBusy;
+        if (!_newChatBusy) SetNewChatStatus(null);
+    }
+
+    private void NewChatUsernameBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            if (NewChatStartButton.IsEnabled) _ = StartNewChatFromBarAsync();
+        }
+        else if (e.Key == Key.Escape && !string.IsNullOrEmpty(NewChatUsernameBox.Text))
+        {
+            e.Handled = true;
+            NewChatUsernameBox.Clear();
+        }
+    }
+
+    private void NewChatStartButton_Click(object? sender, RoutedEventArgs e) => _ = StartNewChatFromBarAsync();
+
+    /// <summary>Starts the chat with the username of the bar; problems are shown under the bar, not in a dialog.</summary>
+    private async Task StartNewChatFromBarAsync()
+    {
+        string username = NewChatInput.Clean(NewChatUsernameBox.Text);
+        if (username.Length == 0 || _newChatBusy) return;
+        _newChatBusy = true;
+        NewChatUsernameBox.IsEnabled = NewChatStartButton.IsEnabled = false;
+        NewChatStatus.Text = Texts.T("ChatNewChecking", username);
+        SetThemeBrush(NewChatStatus, TextBlock.ForegroundProperty, "NoxTextMutedBrush");
+
+        string? error = null;
+        bool barFree = false;
+        void FreeBar(bool clear)
+        {
+            if (barFree) return;
+            barFree = true;
+            _newChatBusy = false;
+            NewChatUsernameBox.IsEnabled = true;
+            if (clear) NewChatUsernameBox.Clear();
+            NewChatStartButton.IsEnabled = NewChatInput.Clean(NewChatUsernameBox.Text).Length > 0;
+            SetNewChatStatus(null);
+        }
+
+        bool started = false;
+        try
+        {
+            // Keys found: the bar is free again while the fingerprint is compared in the conversation.
+            started = await StartNewChatAsync(username, message => error = message, () => FreeBar(clear: true));
+        }
+        finally
+        {
+            FreeBar(clear: started);
+        }
+        if (error is null) return;
+        SetNewChatStatus(error);
+        if (HomePanel.IsEffectivelyVisible)
+        {
+            NewChatUsernameBox.Focus();
+            NewChatUsernameBox.SelectAll();
+        }
+    }
+
+    /// <summary>Under the bar: the explanation, or the problem of the last attempt.</summary>
+    private void SetNewChatStatus(string? error)
+    {
+        NewChatStatus.Text = error ?? Texts.T("ChatNewExplanation");
+        SetThemeBrush(NewChatStatus, TextBlock.ForegroundProperty, error is null ? "NoxTextMutedBrush" : "NoxErrorTextBrush");
+    }
+
+    private async Task ReportNewChatErrorAsync(string message, Action<string>? showError)
+    {
+        if (showError is not null) showError(message);
+        else await ShowInfoAsync(message, Texts.T("ChatNew"));
+    }
+
+    /// <summary>
+    /// Checks the user and its fingerprint (compared in the conversation), then opens the conversation.
+    /// Without <paramref name="showError"/> problems are shown in a dialog; <paramref name="keysFound"/> runs once the
+    /// user's keys have arrived, before the fingerprint check.
+    /// </summary>
+    internal async Task<bool> StartNewChatAsync(string username, Action<string>? showError = null, Action? keysFound = null)
     {
         if (_chatSession is null || _session is null || _vault is null) return false;
         ChatService service = _chatSession.Service;
@@ -906,6 +1010,7 @@ public partial class MainWindow
             bool alreadyTrusted = IsRecipientAlreadyTrusted(bundle);
             string fingerprint = service.Fingerprint(bundle.Username, bundle.X25519IdentityPublicKey, bundle.Ed25519IdentityPublicKey, bundle.MlDsaIdentityPublicKey!);
             NewChatButton.IsEnabled = true; // the check below can stay open: another chat can still be started
+            keysFound?.Invoke();
             if (!await EnsureRecipientTrustedAsync(bundle, fingerprint) || _chatSession is null || _vault is null)
                 return false;
             if (!alreadyTrusted && _sessionPassword is not null)
@@ -922,60 +1027,18 @@ public partial class MainWindow
         catch (ChatUnavailableException ex)
         {
             if (ex.Reason == ChatUnavailableReason.ServerOutdated) _chatUnavailable = ChatUnavailableReason.ServerOutdated;
-            await ShowInfoAsync(ex.Message, Texts.T("ChatNew"));
+            await ReportNewChatErrorAsync(ex.Message, showError);
             return false;
         }
         catch (Exception ex)
         {
-            await ShowInfoAsync(GetUserFacingError(ex), Texts.T("ChatNew"));
+            await ReportNewChatErrorAsync(GetUserFacingError(ex), showError);
             return false;
         }
         finally
         {
             NewChatButton.IsEnabled = true;
         }
-    }
-
-    private async Task<string?> ShowNewChatDialogAsync()
-    {
-        var dialog = new Window
-        {
-            Title = Texts.T("ChatNew"),
-            Width = 400,
-            SizeToContent = SizeToContent.Height,
-            CanResize = false,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = Res("NoxWindowBrush")
-        };
-        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
-        panel.Children.Add(new TextBlock { Text = Texts.T("ChatNew"), FontSize = 20, FontWeight = FontWeight.SemiBold, Foreground = Res("NoxAccentInkBrush") });
-        panel.Children.Add(new TextBlock { Text = Texts.T("ChatNewExplanation"), TextWrapping = TextWrapping.Wrap, Foreground = Res("NoxTextMutedBrush") });
-        var input = new TextBox { Watermark = Texts.T("Username") };
-        input.TextChanged += (_, _) =>
-        {
-            // Usernames have no spaces, as in the sign-in screen.
-            string text = input.Text ?? string.Empty;
-            if (text.Any(char.IsWhiteSpace))
-            {
-                int caret = input.CaretIndex;
-                input.Text = new string(text.Where(character => !char.IsWhiteSpace(character)).ToArray());
-                input.CaretIndex = Math.Min(caret, input.Text.Length);
-            }
-        };
-        panel.Children.Add(input);
-        var cancel = new Button { Content = Texts.T("Cancel"), IsCancel = true };
-        var start = new Button { Content = Texts.T("ChatStart"), IsDefault = true, IsEnabled = false, Classes = { "primary" } };
-        input.TextChanged += (_, _) => start.IsEnabled = (input.Text ?? string.Empty).Trim().Length > 0;
-        cancel.Click += (_, _) => dialog.Close(null);
-        start.Click += (_, _) => dialog.Close((input.Text ?? string.Empty).Trim());
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
-        buttons.Children.Add(cancel);
-        buttons.Children.Add(start);
-        panel.Children.Add(buttons);
-        dialog.Content = panel;
-        dialog.Opened += (_, _) => input.Focus();
-        return await dialog.ShowDialog<string?>(this);
     }
 
     // ------------------------------------------------------------------ language
@@ -991,6 +1054,7 @@ public partial class MainWindow
         if (_openConversation is not null) UpdateConversationHeader();
         UpdateUnreadBadge();
         UpdateSettingsPage();
+        NewChatStatus.Text = Texts.Refresh(NewChatStatus.Text ?? string.Empty);
         string status = Texts.Refresh(ComposerStatus.Text ?? string.Empty);
         if (status != ComposerStatus.Text) ComposerStatus.Text = status;
     }
