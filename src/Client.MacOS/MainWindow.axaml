@@ -262,7 +262,7 @@
                     <Border Height="1" Margin="4,0,4,8" Background="{DynamicResource NoxBorderBrush}"/>
                     <Button x:Name="NavIdentity" Classes="nav" Click="Nav_Click" Tag="2">
                         <StackPanel Orientation="Horizontal">
-                            <Viewbox Width="18" Height="18" Margin="0,0,12,0"><Path Classes="icon" Data="{StaticResource NoxIconShield}"/></Viewbox>
+                            <Viewbox Width="18" Height="18" Margin="0,0,12,0"><Path Classes="icon" Data="{StaticResource NoxIconFingerprint}"/></Viewbox>
                             <TextBlock Text="Fingerprint" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
@@ -385,8 +385,8 @@
                 </Grid>
 
                 <!-- ===== IDENTITY ===== -->
-                <Grid x:Name="IdentityPage" IsVisible="False">
-                    <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="720"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <!-- Grows with the window up to the conversation width, centred like the chat. -->
+                <Grid x:Name="IdentityPage" IsVisible="False" MaxWidth="980">
                     <Grid RowDefinitions="Auto,Auto">
                     <TextBlock Classes="title" Text="{DynamicResource NoxText.Identity}" Margin="0,0,0,28"/>
                     <Border Grid.Row="1" Classes="card" Padding="24" Margin="0,0,12,0">
@@ -416,8 +416,8 @@
                 </Grid>
 
                 <!-- ===== TRUSTED CONTACTS ===== -->
-                <Grid x:Name="ContactsPage" IsVisible="False">
-                    <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="720"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <!-- Grows with the window up to the conversation width, centred like the chat. -->
+                <Grid x:Name="ContactsPage" IsVisible="False" MaxWidth="980">
                     <Grid RowDefinitions="Auto,*,Auto">
                     <TextBlock Classes="title" Text="{DynamicResource NoxText.TrustedContactsAlt}" Margin="0,0,0,28"/>
                     <ListBox x:Name="TrustedContactsListBox" Grid.Row="1" Classes="cards" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -460,8 +460,7 @@
 
                 <!-- ===== SETTINGS ===== -->
                 <ScrollViewer x:Name="SettingsPage" IsVisible="False" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0" Padding="0,0,12,0">
-                    <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="720"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Grid MaxWidth="980">
                     <StackPanel>
                         <TextBlock Classes="title" Text="{DynamicResource NoxText.Settings}" Margin="0,0,0,24"/>
 
@@ -640,6 +639,8 @@
 
                 <!-- ===== CHAT: one conversation ===== -->
                 <Grid x:Name="ChatPage" IsVisible="False" Margin="-36,-24,-36,-32" RowDefinitions="Auto,Auto,*,Auto" DragDrop.AllowDrop="True">
+                    <!-- Plain surface under the header: the graph paper shows only in the header strip of a conversation. -->
+                    <Border Grid.Row="1" Grid.RowSpan="3" Background="{DynamicResource NoxWindowBrush}"/>
                     <Border BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,0,1" Padding="24,10,16,10">
                         <DockPanel>
                             <Button x:Name="ChatMenuButton" DockPanel.Dock="Right" Classes="iconButton" Width="40" Height="40"

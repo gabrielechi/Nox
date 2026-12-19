@@ -26,7 +26,6 @@
         <!-- Widest message bubble: updated from code to about 72% of the conversation width. -->
         <sys:Double x:Key="ChatBubbleMaxWidth">520</sys:Double>
         <!-- Widest reading column of the pages (fingerprint, contacts, settings) and of a conversation. -->
-        <sys:Double x:Key="NoxPageMaxWidth">720</sys:Double>
         <sys:Double x:Key="NoxConversationMaxWidth">980</sys:Double>
     </Window.Resources>
 
@@ -523,13 +522,13 @@
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal">
                             <Viewbox Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center">
-                                <Path Style="{StaticResource NoxNavIconPath}" Data="{StaticResource NoxIconShield}"/>
+                                <Path Style="{StaticResource NoxNavIconPath}" Data="{StaticResource NoxIconFingerprint}"/>
                             </Viewbox>
                             <TextBlock Text="Fingerprint" VerticalAlignment="Center"/>
                         </StackPanel>
                     </TabItem.Header>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{StaticResource NoxPageMaxWidth}"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <!-- Grows with the window up to the conversation width, centred like the chat. -->
+                        <Grid MaxWidth="{StaticResource NoxConversationMaxWidth}">
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                         <TextBlock Text="{DynamicResource NoxText.Identity}" Style="{StaticResource NoxTitleText}" Margin="0,0,0,28"/>
@@ -572,8 +571,8 @@
                             <TextBlock Text="{DynamicResource NoxText.TrustedContactsAlt}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </TabItem.Header>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{StaticResource NoxPageMaxWidth}"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <!-- Grows with the window up to the conversation width, centred like the chat. -->
+                        <Grid MaxWidth="{StaticResource NoxConversationMaxWidth}">
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                         <TextBlock Text="{DynamicResource NoxText.TrustedContactsAlt}" Style="{StaticResource NoxTitleText}" Margin="0,0,0,28"/>
@@ -630,8 +629,8 @@
                         </StackPanel>
                     </TabItem.Header>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0" Padding="0,0,12,0">
-                        <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="{StaticResource NoxPageMaxWidth}"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <!-- Grows with the window up to the conversation width, centred like the chat. -->
+                        <Grid MaxWidth="{StaticResource NoxConversationMaxWidth}">
                         <StackPanel>
                             <TextBlock Text="{DynamicResource NoxText.Settings}" Style="{StaticResource NoxTitleText}" Margin="0,0,0,24"/>
 
@@ -918,7 +917,7 @@
                                         <ContextMenu x:Name="ChatMenu">
                                             <MenuItem Header="{DynamicResource NoxText.ChatVerifyFingerprint}" Click="VerifyChatFingerprint_Click">
                                                 <MenuItem.Icon>
-                                                    <Viewbox><Path Style="{StaticResource NoxIconPath}" Data="{StaticResource NoxIconShield}"/></Viewbox>
+                                                    <Viewbox><Path Style="{StaticResource NoxIconPath}" Data="{StaticResource NoxIconFingerprint}"/></Viewbox>
                                                 </MenuItem.Icon>
                                             </MenuItem>
                                             <Separator Style="{StaticResource NoxMenuSeparator}"/>
@@ -954,6 +953,9 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+
+                        <!-- Plain surface under the header: the graph paper shows only in the header strip of a conversation. -->
+                        <Border Grid.Row="1" Grid.RowSpan="3" Background="{DynamicResource NoxWindowBrush}"/>
 
                         <!-- Banners -->
                         <StackPanel x:Name="ChatBanners" Grid.Row="1" Margin="24,12,24,0" MaxWidth="{StaticResource NoxConversationMaxWidth}">
