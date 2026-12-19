@@ -11,8 +11,9 @@
 
     <!-- Text -->
     <Style Selector="TextBlock.title">
+        <Setter Property="FontFamily" Value="{StaticResource NoxTitleFontFamily}"/>
         <Setter Property="FontSize" Value="28"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="TextBlock.section">
@@ -54,7 +55,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
-        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="CornerRadius" Value="2"/>
         <Setter Property="MinHeight" Value="44"/>
         <Setter Property="Padding" Value="16,0"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -176,7 +177,7 @@
         <Setter Property="MinHeight" Value="36"/>
         <Setter Property="Margin" Value="0"/>
         <Setter Property="Padding" Value="8,0"/>
-        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="CornerRadius" Value="2"/>
     </Style>
     <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.menu:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource NoxCardHoverBrush}"/>
@@ -210,7 +211,7 @@
         <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource NoxAccentBrush}"/>
         <Setter Property="SelectionBrush" Value="{DynamicResource NoxSelectionBrush}"/>
-        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="CornerRadius" Value="2"/>
         <Setter Property="MinHeight" Value="46"/>
         <Setter Property="Padding" Value="14,0"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -249,7 +250,7 @@
         <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
-        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="CornerRadius" Value="2"/>
         <Setter Property="MinHeight" Value="46"/>
         <Setter Property="Padding" Value="14,0,8,0"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -269,7 +270,7 @@
         <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
     </Style>
     <Style Selector="CheckBox /template/ Border#NormalRectangle">
-        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="CornerRadius" Value="2"/>
     </Style>
 
     <!-- On/off switch: a CheckBox with a sliding knob followed by the label. -->
@@ -311,7 +312,7 @@
         <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource NoxAccentInkBrush}"/>
         <Setter Property="MinHeight" Value="6"/>
-        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="CornerRadius" Value="2"/>
     </Style>
 
     <!-- Lists of cards (inbox, contacts) -->
@@ -323,7 +324,7 @@
     <Style Selector="ListBox.cards ListBoxItem">
         <Setter Property="Padding" Value="14,12"/>
         <Setter Property="Margin" Value="0,0,0,8"/>
-        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="CornerRadius" Value="2"/>
         <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
@@ -351,7 +352,7 @@
         <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Name="Frame" CornerRadius="12" BorderThickness="2" Padding="8"
+                <Border Name="Frame" CornerRadius="2" BorderThickness="2" Padding="8"
                         BorderBrush="{DynamicResource NoxBorderBrush}" Background="{DynamicResource NoxRaisedBrush}">
                     <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                                       ContentTemplate="{TemplateBinding ContentTemplate}"/>
@@ -367,11 +368,13 @@
     </Style>
 
     <!-- Cards -->
+    <!-- Cards: retro panels of noxft.it, square, framed in ink, with a stepped "8-bit" extrusion up and to the right. -->
     <Style Selector="Border.card">
         <Setter Property="Background" Value="{DynamicResource NoxCardBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource NoxBorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="14"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NoxRetroBorderBrush}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="BoxShadow" Value="{DynamicResource NoxRetroShadow}"/>
     </Style>
 
     <!-- Chat: conversation list of the sidebar (compact rows, highlighted like the navigation). -->
@@ -383,7 +386,7 @@
     <Style Selector="ListBox.conversations ListBoxItem">
         <Setter Property="Padding" Value="8,7"/>
         <Setter Property="Margin" Value="0,0,0,2"/>
-        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="CornerRadius" Value="2"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
@@ -412,15 +415,15 @@
     </Style>
     <Style Selector="Border.bubble">
         <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
-        <Setter Property="CornerRadius" Value="14,14,14,4"/>
+        <Setter Property="CornerRadius" Value="2,2,2,2"/>
         <Setter Property="Padding" Value="12,8,12,6"/>
     </Style>
     <Style Selector="Border.bubble.outgoing">
         <Setter Property="Background" Value="{DynamicResource NoxAccentMutedBrush}"/>
-        <Setter Property="CornerRadius" Value="14,14,4,14"/>
+        <Setter Property="CornerRadius" Value="2,2,2,2"/>
     </Style>
     <Style Selector="Border.banner">
-        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="CornerRadius" Value="2"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,10"/>
         <Setter Property="Margin" Value="0,0,0,8"/>

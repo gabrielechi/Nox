@@ -48,6 +48,9 @@ namespace Client.Windows.Themes
             ("NoxHoverOverlayBrush", "#FFFFFFFF", "#FF000000"),
             ("NoxBubbleOutTimeBrush", "#B5D8C6", "#4F7A63"),
             ("NoxInputBackgroundBrush", "#111827", "#FBF9F4"),
+            // Retro cards as on noxft.it: ink frame and the outline of their stepped mint extrusion.
+            ("NoxRetroBorderBrush", "#E8EBED", "#141414"),
+            ("NoxRetroLineBrush", "#000000", "#141414"),
             // Older keys, still used by XAML and by the dialogs built in code.
             ("AppBackgroundBrush", "#0E1116", "#F2EDE3"),
             ("SidebarBackgroundBrush", "#12171D", "#EAE3D7"),

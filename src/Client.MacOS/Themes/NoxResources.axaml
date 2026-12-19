@@ -6,6 +6,9 @@
          picks the palette, so the XAML refers to these brushes with DynamicResource. -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
+            <!-- Retro panels of noxft.it: white frame at night, black outline of the stepped extrusion. -->
+            <SolidColorBrush x:Key="NoxRetroBorderBrush" Color="#E8EBED"/>
+            <BoxShadows x:Key="NoxRetroShadow">9 -9 0 2 #000000, 6 -6 0 2 #000000, 3 -3 0 2 #000000, 9 -9 0 0 #4ADE9A, 6 -6 0 0 #4ADE9A, 3 -3 0 0 #4ADE9A</BoxShadows>
             <SolidColorBrush x:Key="NoxWindowBrush" Color="#0E1116"/>
             <SolidColorBrush x:Key="NoxSidebarBrush" Color="#12171D"/>
             <SolidColorBrush x:Key="NoxCardBrush" Color="#151A21"/>
@@ -44,6 +47,8 @@
             <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#26453A"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="NoxRetroBorderBrush" Color="#141414"/>
+            <BoxShadows x:Key="NoxRetroShadow">9 -9 0 2 #141414, 6 -6 0 2 #141414, 3 -3 0 2 #141414, 9 -9 0 0 #4ADE9A, 6 -6 0 0 #4ADE9A, 3 -3 0 0 #4ADE9A</BoxShadows>
             <SolidColorBrush x:Key="NoxWindowBrush" Color="#F2EDE3"/>
             <SolidColorBrush x:Key="NoxSidebarBrush" Color="#EAE3D7"/>
             <SolidColorBrush x:Key="NoxCardBrush" Color="#F8F5EE"/>
@@ -86,6 +91,7 @@
     <SolidColorBrush x:Key="NoxPrimaryPressedBrush" Color="#3BC587"/>
 
     <FontFamily x:Key="NoxFontFamily">fonts:Inter#Inter, $Default</FontFamily>
+    <FontFamily x:Key="NoxTitleFontFamily">fonts:Inter#Inter, $Default</FontFamily>
     <FontFamily x:Key="NoxMonoFontFamily">Menlo, Consolas, monospace</FontFamily>
 
     <!-- Fluent theme accent, mapped to the NOX mint. -->
