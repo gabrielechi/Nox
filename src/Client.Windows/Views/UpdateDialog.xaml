@@ -11,7 +11,7 @@
         Foreground="{DynamicResource TextPrimaryBrush}"
         PreviewKeyDown="Window_PreviewKeyDown">
 
-    <Border x:Name="Frame" Margin="8" Padding="24" CornerRadius="2" BorderThickness="1"
+    <Border x:Name="Frame" Margin="8" Padding="24" CornerRadius="16" BorderThickness="1"
             Background="{DynamicResource NoxCardBrush}" BorderBrush="{DynamicResource NoxBorderStrongBrush}"
             MouseLeftButtonDown="Frame_MouseLeftButtonDown">
         <StackPanel>

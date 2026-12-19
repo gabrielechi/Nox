@@ -95,7 +95,7 @@ internal static class NoxDialogs
         {
             Margin = new Thickness(0, 12, 0, 0),
             Padding = new Thickness(12, 10),
-            CornerRadius = new CornerRadius(2),
+            CornerRadius = new CornerRadius(10),
             BorderThickness = new Thickness(1),
             BorderBrush = Brush("NoxBorderBrush"),
             Background = Brush("NoxSidebarBrush"),
