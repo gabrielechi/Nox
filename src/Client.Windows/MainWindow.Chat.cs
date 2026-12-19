@@ -44,6 +44,11 @@ public partial class MainWindow
     // user sets it aside. Both are null while the chat works.
     private string? _blockedChatArchive;
     private string? _chatRetryPassword;
+    // The message list was filled with another conversation and is not yet scrolled to its last message: it stays
+    // transparent meanwhile (see ShowMessages).
+    private bool _messagesAwaitPosition;
+    private bool _messagesPositionQueued;
+    private int _messagesPositionAttempts;
 
     private void InitializeChatUi()
     {
@@ -61,6 +66,7 @@ public partial class MainWindow
             live.IsLiveSorting = true;
         }
         ChatMessagesList.ItemsSource = _bubbles;
+        ChatMessagesList.LayoutUpdated += ChatMessagesList_LayoutUpdated;
         _chatProgressTimer.Tick += (_, _) => UpdateTransferProgress();
         Activated += (_, _) => MarkOpenConversationRead();
         StateChanged += (_, _) => UpdateMaximizedLayout();
@@ -276,17 +282,16 @@ public partial class MainWindow
             ComposerStatus.Text = string.Empty;
         }
 
-        _bubbles.Clear();
-        foreach (ChatBubble bubble in ChatTimeline.Build(conversation.Messages))
-            _bubbles.Add(bubble);
+        ShowMessages(conversation.Messages);
         UpdateConversationHeader();
         SelectConversationItem(conversation.Username);
         WorkspaceTabs.SelectedItem = ChatTab;
         NewMessagesButton.Visibility = Visibility.Collapsed;
         UpdateTransferTimer();
+        PositionMessages(layOutPage: true);
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            ScrollMessagesToEnd();
+            PositionMessages();
             if (IsFingerprintCheckOpen) FingerprintCheckSuffixBox.Focus();
             else ComposerTextBox.Focus();
         });
@@ -333,6 +338,8 @@ public partial class MainWindow
         EndFingerprintCheck(verified: false);
         _openConversation = null;
         _bubbles.Clear();
+        _messagesAwaitPosition = false;
+        ChatMessagesList.Opacity = 1;
         _chatProgressTimer.Stop();
         SelectConversationItem(null);
     }
@@ -466,6 +473,63 @@ public partial class MainWindow
 
     private bool IsScrolledToEnd() =>
         MessagesScroll is not { } scroll || scroll.ScrollableHeight - scroll.VerticalOffset < 40;
+
+    /// <summary>
+    /// Fills the message list with a conversation that is shown from its last message. The list keeps the scroll offset
+    /// of the conversation shown before it, so a frame drawn before the scroll to the end would show older messages of
+    /// this conversation (from another day, or what looks like another chat) and then jump. The list stays transparent
+    /// until <see cref="PositionMessages"/> has scrolled it to the end.
+    /// </summary>
+    private void ShowMessages(IEnumerable<ChatMessage> messages)
+    {
+        _bubbles.Clear();
+        foreach (ChatBubble bubble in ChatTimeline.Build(messages))
+            _bubbles.Add(bubble);
+        _messagesAwaitPosition = true;
+        _messagesPositionAttempts = 0;
+        ChatMessagesList.Opacity = 0;
+    }
+
+    /// <summary>
+    /// Lays out the list filled by <see cref="ShowMessages"/>, scrolls it to the end and shows it, before the next frame.
+    /// While the list cannot be laid out (page or window not shown) it waits for a layout pass that can.
+    /// </summary>
+    private void PositionMessages(bool layOutPage = false)
+    {
+        if (!_messagesAwaitPosition) return;
+        if (_bubbles.Count > 0)
+        {
+            // A page selected just now is laid out first, so that the list is in it. Not when called after a layout
+            // pass: with the window hidden that layout would only start the next pass, and so on.
+            if (layOutPage) ChatMessagesList.UpdateLayout();
+            if (!ChatMessagesList.IsVisible) return;
+            ChatMessagesList.UpdateLayout();
+            if (MessagesScroll is not { } scroll) return;
+            // Heights of the messages not laid out yet are estimates: the end moves as they are measured.
+            for (int pass = 0; pass < 4 && !IsAtEnd(scroll); pass++)
+            {
+                scroll.ScrollToEnd();
+                ChatMessagesList.UpdateLayout();
+            }
+            if (!IsAtEnd(scroll) && ++_messagesPositionAttempts < 10) return;
+        }
+        _messagesAwaitPosition = false;
+        ChatMessagesList.Opacity = 1;
+        NewMessagesButton.Visibility = Visibility.Collapsed;
+    }
+
+    private static bool IsAtEnd(ScrollViewer scroll) => scroll.VerticalOffset >= scroll.ScrollableHeight - 0.5;
+
+    private void ChatMessagesList_LayoutUpdated(object? sender, EventArgs e)
+    {
+        if (!_messagesAwaitPosition || _messagesPositionQueued) return;
+        _messagesPositionQueued = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            _messagesPositionQueued = false;
+            PositionMessages();
+        });
+    }
 
     private void ScrollMessagesToEnd()
     {
