@@ -8,14 +8,16 @@ namespace Client.Windows;
 /// <summary>
 /// "Remember the password with Windows Hello": offered only when Windows Hello is backed by a TPM 2.0. At startup
 /// the saved account is filled in (server, username and, after Windows Hello, the password); the user still
-/// presses Sign in. After signing out the account is filled in again and Windows Hello is asked when Sign in is
-/// pressed with the password field empty. Unchecking the box at sign-in or "Forget the password" removes it.
+/// presses Sign in. An available update comes first: Windows Hello is asked only after its prompt is closed. After
+/// signing out the account is filled in again and Windows Hello is asked when Sign in is pressed with the password
+/// field empty. Unchecking the box at sign-in or "Forget the password" removes it.
 /// </summary>
 public partial class MainWindow
 {
     private readonly ISavedPasswordStore _savedPasswords = new WindowsHelloPasswordStore();
     private bool _savedPasswordAvailable;
     private bool _savedLoginPrefillStarted;
+    private bool _savedLoginPrefillRunning;
     // The password filled in from Windows Hello: signing in with it again does not need to save it again.
     private string? _prefilledPassword;
 
@@ -32,6 +34,13 @@ public partial class MainWindow
     /// <param name="unlockNow">True at startup: Windows Hello is asked at once. False after signing out: it is asked
     /// when Sign in is pressed (<see cref="UnlockSavedPasswordAsync"/>).</param>
     private async Task PrefillSavedLoginAsync(bool unlockNow)
+    {
+        _savedLoginPrefillRunning = unlockNow;
+        try { await FillInSavedLoginAsync(unlockNow); }
+        finally { _savedLoginPrefillRunning = false; }
+    }
+
+    private async Task FillInSavedLoginAsync(bool unlockNow)
     {
         _savedPasswordAvailable = await _savedPasswords.IsAvailableAsync();
         if (_usernameExists == true && _savedPasswordAvailable)
@@ -78,6 +87,10 @@ public partial class MainWindow
             SignInButton.Focus();
             return;
         }
+
+        // The update prompt has priority: Windows Hello is asked only once it was declined, or when there is none.
+        await _startupUpdatePrompt.Task;
+        if (UsernameTextBox.Text.Trim() != username || _usernameExists != true || AuthScreen.Visibility != Visibility.Visible) return;
 
         string? password = await _savedPasswords.LoadAsync(serverUrl, username);
         if (UsernameTextBox.Text.Trim() != username || _usernameExists != true || AuthScreen.Visibility != Visibility.Visible) return;

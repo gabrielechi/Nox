@@ -13,6 +13,9 @@ public partial class MainWindow
     private UpdateCheckService? _updateService;
     private AvailableUpdate? _availableUpdate;
     private bool _updateDialogOpen;
+    // Completed once the update check at startup is over and its prompt, if any, was closed without installing.
+    // The saved password waits for it, so an available update is offered before Windows Hello is asked.
+    private readonly TaskCompletionSource _startupUpdatePrompt = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Checks GitHub for a newer release once, in the background, after the window is shown.</summary>
     private void InitializeUpdateCheck()
@@ -24,18 +27,28 @@ public partial class MainWindow
 
     private async Task CheckForUpdatesAsync()
     {
-        Version current = typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 0);
-        _updateService = new UpdateCheckService(current);
-        AvailableUpdate? update = await _updateService.CheckAsync();
-        if (update is null || !IsLoaded) return;
+        bool installing = false;
+        try
+        {
+            Version current = typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 0);
+            _updateService = new UpdateCheckService(current);
+            AvailableUpdate? update = await _updateService.CheckAsync();
+            if (update is null || !IsLoaded) return;
 
-        _availableUpdate = update;
-        ShowUpdateOnVersionLabel();
+            _availableUpdate = update;
+            ShowUpdateOnVersionLabel();
 
-        if (string.Equals(LoadDismissedUpdateVersion(), update.Version.ToString(), StringComparison.Ordinal)) return;
-        // Pop up only on the sign-in screen: installing closes NOX and must never interrupt a session or a transfer.
-        if (AuthScreen.Visibility != Visibility.Visible || _authRequestBusy) return;
-        ShowUpdateDialog();
+            if (string.Equals(LoadDismissedUpdateVersion(), update.Version.ToString(), StringComparison.Ordinal)) return;
+            // Pop up only on the sign-in screen: installing closes NOX and must never interrupt a session or a transfer.
+            // Filling in the saved account at startup is not a sign-in: it waits for this prompt.
+            if (AuthScreen.Visibility != Visibility.Visible || (_authRequestBusy && !_savedLoginPrefillRunning)) return;
+            installing = ShowUpdateDialog();
+        }
+        finally
+        {
+            // When the installer starts NOX closes, and the saved password is never unlocked.
+            if (!installing) _startupUpdatePrompt.TrySetResult();
+        }
     }
 
     /// <summary>The version label turns accent green and opens the update prompt when clicked.</summary>
@@ -48,9 +61,10 @@ public partial class MainWindow
         ClientVersionLabel.ToolTip = Texts.T("UpdateVersionTooltip", UpdateCheckService.Display(_availableUpdate.Version));
     }
 
-    private void ShowUpdateDialog()
+    /// <returns>True when the installer was started and NOX is closing.</returns>
+    private bool ShowUpdateDialog()
     {
-        if (_availableUpdate is null || _updateService is null || _updateDialogOpen) return;
+        if (_availableUpdate is null || _updateService is null || _updateDialogOpen) return false;
         AvailableUpdate update = _availableUpdate;
         string version = update.Version.ToString();
 
@@ -66,11 +80,10 @@ public partial class MainWindow
 
         SaveDismissedUpdateVersion(dialog.DontShowAgain ? version : string.Empty);
 
-        if (result == true && dialog.InstallerPath is string installer)
-            StartInstallerAndExit(installer);
+        return result == true && dialog.InstallerPath is string installer && StartInstallerAndExit(installer);
     }
 
-    private void StartInstallerAndExit(string installerPath)
+    private bool StartInstallerAndExit(string installerPath)
     {
         try
         {
@@ -79,10 +92,11 @@ public partial class MainWindow
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
         {
             MessageBox.Show(this, Texts.T("UpdateInstallerStartFailed"), "NOX", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            return false;
         }
         // Close NOX for real (also from the notification area) so the installer can replace NOX.exe.
         App.ExitApplication();
+        return true;
     }
 
     private string LoadDismissedUpdateVersion()

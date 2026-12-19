@@ -8,15 +8,17 @@ namespace Client.MacOS;
 
 /// <summary>
 /// "Remember the password in the Keychain". At startup the saved account is filled in (server, username and
-/// password from the Keychain); the user still presses Sign in. After signing out the account is filled in again and
-/// the Keychain is read when Sign in is pressed with the password field empty. Unchecking the box at sign-in or
-/// "Forget the password" removes it. Same flow as Client.Windows/MainWindow.SavedPassword.cs.
+/// password from the Keychain); the user still presses Sign in. An available update comes first: the Keychain is read
+/// only after its prompt is closed. After signing out the account is filled in again and the Keychain is read when
+/// Sign in is pressed with the password field empty. Unchecking the box at sign-in or "Forget the password" removes
+/// it. Same flow as Client.Windows/MainWindow.SavedPassword.cs.
 /// </summary>
 public partial class MainWindow
 {
     private readonly ISavedPasswordStore _savedPasswords = new KeychainPasswordStore();
     private bool _savedPasswordAvailable;
     private bool _savedLoginPrefillStarted;
+    private bool _savedLoginPrefillRunning;
     // The password filled in from the Keychain: signing in with it again does not need to save it again.
     private string? _prefilledPassword;
 
@@ -33,6 +35,13 @@ public partial class MainWindow
     /// <param name="unlockNow">True at startup: the Keychain is read at once. False after signing out: it is read
     /// when Sign in is pressed (<see cref="UnlockSavedPasswordAsync"/>).</param>
     private async Task PrefillSavedLoginAsync(bool unlockNow)
+    {
+        _savedLoginPrefillRunning = unlockNow;
+        try { await FillInSavedLoginAsync(unlockNow); }
+        finally { _savedLoginPrefillRunning = false; }
+    }
+
+    private async Task FillInSavedLoginAsync(bool unlockNow)
     {
         _savedPasswordAvailable = await _savedPasswords.IsAvailableAsync();
         if (_usernameExists == true && _savedPasswordAvailable)
@@ -82,6 +91,10 @@ public partial class MainWindow
             SignInButton.Focus();
             return;
         }
+
+        // The update prompt has priority: the Keychain is read only once it was declined, or when there is none.
+        await _startupUpdatePrompt.Task;
+        if ((UsernameTextBox.Text ?? string.Empty).Trim() != username || _usernameExists != true || !AuthScreen.IsVisible) return;
 
         string? password = await _savedPasswords.LoadAsync(serverUrl, username);
         if ((UsernameTextBox.Text ?? string.Empty).Trim() != username || _usernameExists != true || !AuthScreen.IsVisible) return;

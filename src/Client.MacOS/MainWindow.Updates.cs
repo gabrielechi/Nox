@@ -21,6 +21,9 @@ public partial class MainWindow
     private UpdateCheckService? _updateService;
     private AvailableUpdate? _availableUpdate;
     private bool _updateDialogOpen;
+    // Completed once the update check at startup is over and its prompt, if any, was closed without installing.
+    // The saved password waits for it, so an available update is offered before the Keychain is read.
+    private readonly TaskCompletionSource _startupUpdatePrompt = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private void InitializeUpdateCheck()
     {
@@ -36,18 +39,28 @@ public partial class MainWindow
     private async Task CheckForUpdatesAsync()
     {
         if (_updateService is not null) return;
-        Version current = typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 0);
-        _updateService = new UpdateCheckService(current);
-        AvailableUpdate? update = await _updateService.CheckAsync();
-        if (update is null || !IsVisible) return;
+        bool installing = false;
+        try
+        {
+            Version current = typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 0);
+            _updateService = new UpdateCheckService(current);
+            AvailableUpdate? update = await _updateService.CheckAsync();
+            if (update is null || !IsVisible) return;
 
-        _availableUpdate = update;
-        ShowUpdateOnVersionLabel();
+            _availableUpdate = update;
+            ShowUpdateOnVersionLabel();
 
-        if (string.Equals(LoadDismissedUpdateVersion(), update.Version.ToString(), StringComparison.Ordinal)) return;
-        // Pop up only on the sign-in screen: installing closes NOX and must never interrupt a session or a transfer.
-        if (!AuthScreen.IsVisible || _authRequestBusy) return;
-        await ShowUpdateDialogAsync();
+            if (string.Equals(LoadDismissedUpdateVersion(), update.Version.ToString(), StringComparison.Ordinal)) return;
+            // Pop up only on the sign-in screen: installing closes NOX and must never interrupt a session or a transfer.
+            // Filling in the saved account at startup is not a sign-in: it waits for this prompt.
+            if (!AuthScreen.IsVisible || (_authRequestBusy && !_savedLoginPrefillRunning)) return;
+            installing = await ShowUpdateDialogAsync();
+        }
+        finally
+        {
+            // When the installer starts NOX closes, and the saved password is never read.
+            if (!installing) _startupUpdatePrompt.TrySetResult();
+        }
     }
 
     /// <summary>The version label turns accent green and opens the update prompt when clicked.</summary>
@@ -65,9 +78,10 @@ public partial class MainWindow
         ToolTip.SetTip(ClientVersionLabel, Texts.T("UpdateVersionTooltip", UpdateCheckService.Display(_availableUpdate.Version)));
     }
 
-    private async Task ShowUpdateDialogAsync()
+    /// <returns>True when the installer was started and NOX is closing.</returns>
+    private async Task<bool> ShowUpdateDialogAsync()
     {
-        if (_availableUpdate is null || _updateService is null || _updateDialogOpen) return;
+        if (_availableUpdate is null || _updateService is null || _updateDialogOpen) return false;
         AvailableUpdate update = _availableUpdate;
         string version = update.Version.ToString();
 
@@ -84,13 +98,13 @@ public partial class MainWindow
 
         SaveDismissedUpdateVersion(dialog.DontShowAgain ? version : string.Empty);
 
-        if (!result) return;
+        if (!result) return false;
         if (bundle is null || dialog.Downloaded is not { } files)
         {
             OpenReleasePage(update.ReleasePageUrl);
-            return;
+            return false;
         }
-        await StartInstallerAndExitAsync(files.Installer, files.Package, update, bundle);
+        return await StartInstallerAndExitAsync(files.Installer, files.Package, update, bundle);
     }
 
     /// <summary>Path of the running NOX.app, or null when NOX does not run from a bundle that can be replaced.</summary>
@@ -106,7 +120,7 @@ public partial class MainWindow
         return bundle.FullName;
     }
 
-    private async Task StartInstallerAndExitAsync(string installer, string package, AvailableUpdate update, string bundle)
+    private async Task<bool> StartInstallerAndExitAsync(string installer, string package, AvailableUpdate update, string bundle)
     {
         string logFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs", "NOX");
         try
@@ -126,13 +140,14 @@ public partial class MainWindow
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             await ShowInfoAsync(Texts.T("UpdateInstallerStartFailed"), "NOX");
-            return;
+            return false;
         }
         // Close NOX: the script waits for this process to end before replacing NOX.app.
         if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown();
         else
             Close();
+        return true;
     }
 
     private static void OpenReleasePage(string url)
