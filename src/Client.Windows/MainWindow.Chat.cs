@@ -130,6 +130,8 @@ public partial class MainWindow
         service.ExpireOldAttachments();
         RefreshConversationList();
         UpdateSettingsPage();
+        // Right after signing in NOX shows "Your chats": ready to type a username.
+        if (HomeTab.IsSelected) FocusNewChatBar();
     }
 
     private async Task StopChatAsync()
@@ -890,7 +892,11 @@ public partial class MainWindow
         if (_chatSession is null || _session is null || _vault is null) return;
         CloseConversation();
         ShowHome();
-        // The page has just been selected: focus once it is laid out.
+        FocusNewChatBar();
+    }
+
+    /// <summary>Puts the cursor in the "New chat" bar once "Your chats" is laid out.</summary>
+    private void FocusNewChatBar() =>
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
             if (!HomePanel.IsVisible || !NewChatUsernameBox.IsEnabled) return;
@@ -898,7 +904,6 @@ public partial class MainWindow
             Keyboard.Focus(NewChatUsernameBox);
             NewChatUsernameBox.SelectAll();
         });
-    }
 
     private void NewChatUsernameBox_TextChanged(object sender, TextChangedEventArgs e)
     {

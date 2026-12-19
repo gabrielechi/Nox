@@ -343,6 +343,9 @@
                 </Border>
             </Grid>
 
+            <!-- Graph paper as on noxft.it under the whole "Your chats" page, with a millimetre ruler along the title bar. -->
+            <views:GraphPaper x:Name="HomeGraphPaper" Grid.Column="1" RulerY="34" IsVisible="{Binding #HomePage.IsVisible}"/>
+
             <!-- Pages -->
             <Panel Grid.Column="1" Margin="36,58,36,32">
 

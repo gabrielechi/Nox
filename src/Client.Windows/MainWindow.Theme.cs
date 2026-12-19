@@ -52,6 +52,10 @@ namespace Client.Windows
             string label = light ? "NoxText.SwitchToDarkTheme" : "NoxText.SwitchToLightTheme";
             ThemeToggleButton.SetResourceReference(ToolTipProperty, label);
             ThemeToggleButton.SetResourceReference(AutomationProperties.NameProperty, label);
+            ShowHomeBackdrop(light);
         }
+
+        /// <summary>The graph paper behind "Your chats" follows the theme: black ink on light paper, white on dark.</summary>
+        private void ShowHomeBackdrop(bool light) => HomeGraphPaper.IsLight = CaptionGraphPaper.IsLight = light;
     }
 }

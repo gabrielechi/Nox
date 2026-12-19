@@ -78,6 +78,23 @@
             <Border Width="240" HorizontalAlignment="Left"
                     Background="{DynamicResource NoxSidebarBrush}" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,1,0"
                     Visibility="{Binding Visibility, ElementName=MainShell}"/>
+            <!-- On "Your chats" the page's graph paper runs up under the caption, with a millimetre ruler on its lower edge. -->
+            <views:GraphPaper x:Name="CaptionGraphPaper" Grid.ColumnSpan="4" Margin="240,0,0,0" RulerY="34">
+                <views:GraphPaper.Style>
+                    <Style TargetType="views:GraphPaper">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Visibility, ElementName=MainShell}" Value="Visible"/>
+                                    <Condition Binding="{Binding IsSelected, ElementName=HomeTab}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </views:GraphPaper.Style>
+            </views:GraphPaper>
             <Button x:Name="MinimizeWindowButton" Grid.Column="1" Style="{StaticResource CaptionAction}"
                     AutomationProperties.Name="{DynamicResource NoxText.Minimize}" Click="MinimizeWindow_Click">
                 <Path Data="M0,0 L10,0" Stroke="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"
@@ -841,6 +858,8 @@
                 <!-- ===== HOME: shown when no conversation is open ===== -->
                 <TabItem x:Name="HomeTab" Visibility="Collapsed">
                     <Grid>
+                        <!-- Graph paper as on noxft.it under the whole page; it continues the strip with the ruler in the caption bar. -->
+                        <views:GraphPaper x:Name="HomeGraphPaper" Margin="-36,-24,-36,-32" OriginY="34"/>
                         <StackPanel x:Name="HomePanel" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440" Margin="0,0,0,40">
                             <Border Width="76" Height="76" CornerRadius="38" Background="{DynamicResource NoxAccentSubtleBrush}" HorizontalAlignment="Center">
                                 <Viewbox Width="34" Height="34">

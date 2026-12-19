@@ -55,5 +55,9 @@ public partial class MainWindow
         string label = Texts.T(light ? "SwitchToDarkTheme" : "SwitchToLightTheme");
         ToolTip.SetTip(ThemeToggleButton, label);
         AutomationProperties.SetName(ThemeToggleButton, label);
+        ShowHomeBackdrop(light);
     }
+
+    /// <summary>The graph paper behind "Your chats" follows the theme: black ink on light paper, white on dark.</summary>
+    private void ShowHomeBackdrop(bool light) => HomeGraphPaper.IsLight = light;
 }
