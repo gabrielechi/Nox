@@ -9,5 +9,6 @@ captures/
 *.jks
 *.keystore
 app/screenshots/
-# The root .gitignore ignores every data/ folder (server runtime data): this one is source code.
+# The root .gitignore ignores every data/ folder (server runtime data): these are source code.
 !/app/src/main/java/com/gabrielechi/nox/data/
+!/app/src/test/java/com/gabrielechi/nox/data/

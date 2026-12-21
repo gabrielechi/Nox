@@ -1,6 +1,7 @@
 package com.gabrielechi.nox.ui.conversation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,7 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -57,6 +57,7 @@ import com.gabrielechi.nox.ui.components.IconCircleButton
 import com.gabrielechi.nox.ui.components.PrimaryButton
 import com.gabrielechi.nox.ui.components.pressScale
 import com.gabrielechi.nox.ui.icons.NoxIcons
+import com.gabrielechi.nox.ui.theme.ControlShape
 import com.gabrielechi.nox.ui.theme.NoxMotion
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.tr
@@ -66,8 +67,8 @@ import com.gabrielechi.nox.ui.tr
 data class StagedFile(val key: String, val name: String, val size: Long)
 
 /**
- * The composer: a floating rounded bar with the attach button, the text (up to six lines) and the send button, which
- * grows in with a spring as soon as there is something to send. Chosen files wait above it as chips.
+ * The composer: a field with the attach button, the text (up to six lines) and the send button, which
+ * lights up with a spring as soon as there is something to send. Chosen files wait above it as chips.
  */
 @Composable
 fun Composer(
@@ -84,6 +85,8 @@ fun Composer(
     val haptics = LocalHapticFeedback.current
     val canSend = text.isNotBlank() || staged.isNotEmpty()
     var menu by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val border by animateColorAsState(if (focused) colors.primary else colors.outlineVariant, label = "composer-border")
     Column(modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
         AnimatedVisibility(staged.isNotEmpty(), enter = expandVertically(NoxMotion.size) + fadeIn(), exit = shrinkVertically(NoxMotion.size) + fadeOut()) {
             LazyRow(
@@ -98,20 +101,20 @@ fun Composer(
             Row(
                 Modifier
                     .weight(1f)
-                    .heightIn(min = 52.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(colors.surfaceContainerHigh.copy(alpha = if (colors.isDark) 0.96f else 1f))
-                    .border(1.dp, colors.outline.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
+                    .heightIn(min = 50.dp)
+                    .clip(ControlShape)
+                    .background(colors.surfaceContainerHigh)
+                    .border(if (focused) 2.dp else 1.dp, border, ControlShape)
                     .padding(start = 4.dp, end = 14.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Box {
-                    IconCircleButton(NoxIcons.Paperclip, tr("ChatAttach"), { menu = true }, size = 44.dp, tint = colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+                    IconCircleButton(NoxIcons.Paperclip, tr("ChatAttach"), { menu = true }, size = 44.dp, tint = colors.onSurfaceVariant, modifier = Modifier.padding(vertical = 3.dp))
                     DropdownMenu(
                         expanded = menu,
                         onDismissRequest = { menu = false },
-                        shape = RoundedCornerShape(20.dp),
-                        containerColor = colors.surfaceContainerHighest,
+                        shape = ControlShape,
+                        containerColor = colors.surfaceContainerHigh,
                     ) {
                         DropdownMenuItem(
                             text = { Text(tr("AndroidAttachPhoto"), style = MaterialTheme.typography.titleSmall) },
@@ -120,12 +123,12 @@ fun Composer(
                         )
                         DropdownMenuItem(
                             text = { Text(tr("AndroidAttachFile"), style = MaterialTheme.typography.titleSmall) },
-                            leadingIcon = { Icon(NoxIcons.File, contentDescription = null, tint = colors.secondary) },
+                            leadingIcon = { Icon(NoxIcons.File, contentDescription = null, tint = colors.primary) },
                             onClick = { menu = false; onPickFiles() },
                         )
                     }
                 }
-                Box(Modifier.weight(1f).padding(vertical = 15.dp)) {
+                Box(Modifier.weight(1f).padding(vertical = 13.dp)) {
                     if (text.isEmpty()) {
                         Text(tr("ChatWriteMessage"), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceFaint, maxLines = 1)
                     }
@@ -136,7 +139,7 @@ fun Composer(
                         cursorBrush = SolidColor(colors.primary),
                         maxLines = 6,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.fillMaxWidth().animateContentSize(NoxMotion.size),
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.animateContentSize(NoxMotion.size),
                     )
                 }
             }
@@ -162,25 +165,23 @@ fun Composer(
 private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
     val colors = NoxTheme.colors
     val interaction = remember { MutableInteractionSource() }
-    val scale by animateFloatAsState(if (enabled) 1f else 0.86f, NoxMotion.bouncy(), label = "send-scale")
+    val scale by animateFloatAsState(if (enabled) 1f else 0.94f, NoxMotion.bouncy(), label = "send-scale")
+    val container by animateColorAsState(if (enabled) colors.mint else colors.surfaceContainerHigh, label = "send-container")
     val rotation by animateFloatAsState(if (enabled) 0f else -35f, NoxMotion.bouncy(), label = "send-rotation")
     Box(
         Modifier
             .pressScale(interaction, 0.88f)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .size(52.dp)
-            .clip(CircleShape)
-            .background(
-                if (enabled) Brush.linearGradient(listOf(colors.outgoingStart, colors.outgoingEnd))
-                else Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.surfaceContainerHigh)),
-            )
+            .size(50.dp)
+            .clip(ControlShape)
+            .background(container)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             NoxIcons.Send,
             contentDescription = tr("Send"),
-            tint = if (enabled) colors.onOutgoing else colors.onSurfaceFaint,
+            tint = if (enabled) colors.onMint else colors.onSurfaceFaint,
             modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = rotation },
         )
     }
@@ -192,9 +193,9 @@ private fun StagedChip(file: StagedFile, onRemove: () -> Unit, modifier: Modifie
     Row(
         modifier
             .widthIn(max = 220.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(colors.surfaceContainerHigh)
-            .border(1.dp, colors.outline.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+            .border(1.dp, colors.outlineVariant, RoundedCornerShape(10.dp))
             .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -216,10 +217,10 @@ fun VerifyToReply(text: String, actionLabel: String, onVerify: () -> Unit, modif
         modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(colors.surfaceContainerHigh)
-            .border(1.dp, colors.tertiary.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
-            .padding(16.dp),
+            .clip(ControlShape)
+            .background(colors.tertiaryContainer)
+            .border(1.dp, colors.tertiary.copy(alpha = 0.45f), ControlShape)
+            .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Icon(NoxIcons.ShieldAlert, contentDescription = null, tint = colors.tertiary, modifier = Modifier.size(20.dp))

@@ -17,7 +17,7 @@ solo come riferimento: tutto è riscritto.
 | Linguaggio/UI | Kotlin, Jetpack Compose, Material 3 | Toolkit nativo moderno, animazioni e temi dinamici |
 | Struttura | `android/` con due moduli: `:core` (JVM puro: protocollo) e `:app` (Android, Compose). Le schermate sono composable senza stato (`UiState` + `Actions`) | Il protocollo si testa sulla JVM senza emulatore; le schermate si fotografano con Roborazzi/Robolectric senza dispositivo. Il piano iniziale con Compose Multiplatform e un modulo desktop è caduto quando Google Maven è diventato raggiungibile |
 | Toolchain | AGP 9.5.3 (Kotlin integrato), Gradle 9.6.1, Kotlin 2.5.0, Compose BOM 2026.12.00 (Material 3 1.5), `compileSdk` 37.2, `targetSdk` 36, `minSdk` 29 | Compose di dicembre 2026 richiede di compilare con Android 17 QPR2 (API 37.2) |
-| Design | Tema "Notte" (scuro, menta `#4ADE9A`, predefinito) e "Carta" (chiaro, come il tema chiaro desktop), scelti nell'app e indipendenti dal sistema, senza colori Material You (tolti nella 5.2.1), Manrope + JetBrains Mono, icone Lucide come i client desktop, logo gufo del client macOS | Stessa identità dei client desktop, aspetto Android moderno |
+| Design | Tema "Notte" (scuro, menta `#4ADE9A`, predefinito) e "Carta" (chiaro, come il tema chiaro desktop), scelti nell'app e indipendenti dal sistema, senza colori Material You (tolti nella 5.2.1), Inter + JetBrains Mono, icone Lucide, gufo vettoriale; dal passo 10 carta millimetrata e card "retro" come i client 5.6 | Stessa identità dei client desktop, aspetto Android moderno |
 | Rete in chiaro | HTTP consentito (`network_security_config.xml`), con avviso nella schermata di accesso; certificati utente accettati | Il server di default ascolta in HTTP sulla rete locale, come accettano i client desktop |
 | Crittografia | BouncyCastle 1.87 (X25519, Ed25519, Argon2id, HKDF, ML-KEM-768, ML-DSA-65), AES-GCM della piattaforma (JCA) | Stesse primitive del CryptoEngine .NET; AES-GCM hardware su Android |
 | Rete | OkHttp 5 + kotlinx.serialization; client SignalR minimale su WebSocket | Nessuna dipendenza da librerie Microsoft per Java |
@@ -244,6 +244,61 @@ Una volta sola, nelle impostazioni del repository su GitHub:
 1. Pages → Build and deployment → Source: **GitHub Actions**.
 2. Secrets and variables → Actions → `NOX_KEYSTORE_BASE64` (il keystore in base64) e `NOX_KEYSTORE_PASSWORD`. Finché
    mancano, il workflow resta verde con un avviso e non pubblica nulla.
+
+### 2026-12-21: passo 9, le novità dei client desktop dalla 5.3 alla 5.6
+
+- Richiesta di Gabriele: analizzare le modifiche di Windows e macOS e portarle su Android. Confrontato `main` da
+  `c5c2108` (Android 5.2.1) a `24a470d` (desktop 5.6): **protocollo e server non cambiano**, le novità sono
+  nell'interfaccia. Il ramo `feat/linux-client`, non ancora in `main`, non ha nulla da portare.
+- Testi: `DesktopStrings.kt` rigenerato con `tools/generate_strings.py`. In `:core` le classi gemelle di `Client.Core`
+  con gli stessi test: `NewChatInput`, `GraphPaper`, `PublicServer`.
+- "Nuova chat" è una barra nell'elenco delle chat con la "@" fissa (`NewChatBar`, `NewChatModel`): prende il posto della
+  ricerca, senza chat è sempre aperta, gli errori compaiono sotto e il testo resta. Spariti i fogli `NewChatSheet` e
+  `VerifySheet`.
+- Il fingerprint si confronta dentro la conversazione, al posto del campo di scrittura (`FingerprintCheck`,
+  `FingerprintCheckCard`). Con una persona nuova la conversazione è un'anteprima (`NewContact.preview`): chiusa la
+  verifica, o aperta un'altra conversazione, non resta nulla nell'archivio. Prima di fidarsi il fingerprint viene riletto:
+  se nel frattempo è cambiato, quello nuovo va confrontato da capo.
+- Accesso: interruttore "Usa il server pubblico" (srv2.noxft.it, si connette subito e torna spento se il server non
+  risponde); "Accedi" senza password sblocca quella salvata.
+- La conversazione si disegna quando i messaggi sono pronti, già sull'ultimo. Le righe dell'elenco stanno sopra la
+  navigazione, così tornando indietro non si vede un elenco vuoto.
+- Avviso di nuova versione (`UpdateCheck`, `Updates`, `UpdateDialog`): legge `android.json` di GitHub Pages (passo 8) al
+  massimo una volta l'ora, propone la versione nella schermata di accesso e la tiene nelle impostazioni; l'APK lo scarica
+  il browser. Ogni problema di rete vale come "nessuna novità". Spento nelle build di debug.
+- Difetto corretto, già presente nella 5.2.1: i messaggi in arrivo in fondo a una conversazione aperta restavano sotto
+  il campo di scrittura, perché `LazyColumn` tiene ferma la riga che mostrava. Ora chi è in fondo li segue, chi legge
+  più su non viene spostato.
+- Test nuovi: `SignedInFlowTest` usa l'app vera, con la sessione vera, contro `FakeNoxServer` e due account
+  (`flows/Person.kt`); `PublicServerTest`, `NavigatorTest`, `UpdatesTest`. `FirstRunTest` e `PublishedApkTest` seguono
+  la barra nuova; il secondo chiude l'avviso di aggiornamento, che può comparire se è online una versione più recente.
+
+### 2026-12-21: passo 10, nuova interfaccia per telefono e tablet
+
+- Richiesta di Gabriele: interfaccia rifatta, bella e funzionante, con animazioni fluide; campi del login mai coperti
+  dalla tastiera; tablet; un caricamento decente dopo il login (su tablet si vedeva "un quadrato brutto").
+- Difetti riprodotti prima di cambiare. Il quadrato: la card di accesso era larga quanto il tablet
+  (`fillMaxWidth().widthIn(max)` non limita: l'ordine giusto è `widthIn(max).fillMaxWidth()`), e a fine accesso il
+  modulo ricompariva per un istante, seguito dal riquadro "Nessuna conversazione" prima che le righe fossero lette. La
+  tastiera: Compose tiene in vista solo la riga che si scrive, quindi metà campo e il pulsante restavano sotto.
+- Aspetto (`ui/theme`, `ui/components`): colori del desktop 5.6, Inter, carta millimetrata dietro le pagine e mai dietro
+  una conversazione (`GraphPaper`), card a spigoli vivi con i tre gradini menta che si alzano alla comparsa (`NoxCard`),
+  righello come barra di navigazione con il cursore che scorre (`RulerNavigationBar`, `RulerNavigationRail`), gufo
+  vettoriale di 14 facce (`Owl`). Tolti lo sfondo "aurora", la barra a pillola e Manrope.
+- Tastiera: `Modifier.keepAboveKeyboard()` va messo sul gruppo campo + pulsante, dentro un contenitore che scorre con
+  `imePadding()`; segue ogni passo dell'animazione della tastiera e la crescita del gruppo (un errore sotto il campo).
+- Accesso: il modulo lascia il posto a una pagina intera (`UnlockingPage`) in cui le facce del gufo si accendono a turno;
+  il gufo è lo stesso elemento nelle due pagine. `AuthModel.signedIn` evita che il modulo ricompaia.
+- Finestre (`WindowLayout`, segue la finestra e non il dispositivo): sotto 600 dp una pagina e navigazione in basso; da
+  600 navigazione a sinistra; da 720 elenco e conversazione affiancati (`ChatPanes`), con "Nuova chat" accanto
+  all'elenco (`StartChatPage`). Contatti a griglia con il fingerprint intero, impostazioni in una colonna di 720 dp.
+- Navigazione: il gesto indietro trascina la pagina (`StackedPages`, `SeekableTransitionState`), schede e conversazioni
+  entrano con molle interrompibili, l'avatar passa dall'elenco alla conversazione. `baseline-prof.txt` fa compilare in
+  anticipo le schermate di NOX.
+- Test: `KeyboardLayoutTest` (5 finestre, tastiera simulata: campo e pulsante interi sopra la tastiera),
+  `TabletScreenshotTest`, `SignedInFlowTest` anche su tablet. Sull'emulatore `smoke/device-look.sh` ripete
+  `PublishedApkTest` con la tastiera vera su telefono, tablet verticale e tablet orizzontale e filma il percorso
+  (artifact `nox-android-device-look`); se un pulsante finisce sotto la tastiera il job fallisce e non si pubblica.
 
 ## Prossimi passi
 

@@ -1,18 +1,23 @@
 package com.gabrielechi.nox.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -22,13 +27,13 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.gabrielechi.nox.ui.theme.NoxTheme
 
-/** A dialog of NOX: colored icon on top, title, text and actions. */
+/** A dialog of NOX: a retro card with icon and title, text and actions. */
 @Composable
 fun NoxDialog(
     title: String,
@@ -44,55 +49,68 @@ fun NoxDialog(
 ) {
     val colors = NoxTheme.colors
     val accent = colors.toneColor(tone)
-    AlertDialog(
+    BasicAlertDialog(
         onDismissRequest = { if (dismissible) onDismiss() },
-        modifier = modifier,
-        properties = DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible, usePlatformDefaultWidth = true),
-        shape = RoundedCornerShape(32.dp),
-        containerColor = colors.surfaceContainer,
-        tonalElevation = 0.dp,
-        icon = icon?.let {
-            {
-                Box(Modifier.size(56.dp).clip(CircleShape).background(accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                    Icon(it, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
-                }
-            }
-        },
-        title = { Text(title, style = MaterialTheme.typography.headlineSmall, color = colors.onSurface) },
-        text = if (text == null && body == null) null else {
-            {
-                Column {
-                    if (text != null) Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    if (body != null) {
-                        if (text != null) Spacer(Modifier.height(16.dp))
-                        body()
+        modifier = modifier.padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 460.dp),
+        properties = DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible, usePlatformDefaultWidth = false),
+    ) {
+        NoxCard(Modifier.fillMaxWidth(), padding = 0.dp, steps = if (tone == Tone.Danger) colors.error else colors.mint) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) {
+                        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(12.dp))
                     }
+                    Text(title, style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+                }
+                if (text != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+                if (body != null) {
+                    Spacer(Modifier.height(16.dp))
+                    body()
                 }
             }
-        },
-        confirmButton = confirm,
-        dismissButton = dismiss,
-    )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+                dismiss?.invoke()
+                confirm()
+            }
+        }
+    }
 }
 
-/** A bottom sheet of NOX: large radius, a handle and the content padded above the navigation bar. */
+/** A bottom sheet of NOX: square, with the ruler along its top edge. The content stays above the keyboard. */
 @Composable
 fun NoxSheet(
     onDismiss: () -> Unit,
     state: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = NoxTheme.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = colors.surfaceContainer,
+        shape = RectangleShape,
+        containerColor = colors.surface,
         scrimColor = colors.scrim,
         dragHandle = {
-            Box(Modifier.padding(top = 12.dp, bottom = 8.dp).size(width = 40.dp, height = 4.dp).clip(CircleShape).background(colors.outline))
+            Box(
+                Modifier.fillMaxWidth().height(26.dp).background(colors.surface).ruler(RulerEdge.Top),
+                contentAlignment = Alignment.BottomCenter,
+            ) { Box(Modifier.size(width = 36.dp, height = 3.dp).background(colors.outline)) }
         },
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp), content = content)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = 20.dp)
+                .padding(top = 14.dp, bottom = 20.dp),
+            content = content,
+        )
     }
 }

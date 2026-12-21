@@ -24,6 +24,15 @@ object NoxMotion {
     fun <T> enter(duration: Int = MEDIUM): FiniteAnimationSpec<T> = tween(duration, easing = EmphasizedDecelerate)
     fun <T> exit(duration: Int = SHORT): FiniteAnimationSpec<T> = tween(duration, easing = EmphasizedAccelerate)
 
+    /** The entrance of a page in place of another one, once that has gone in [exit]: the two are never seen together. */
+    fun <T> enterAfter(exit: Int, duration: Int = MEDIUM): FiniteAnimationSpec<T> = tween(duration, exit, EmphasizedDecelerate)
+
     val offset: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.86f, stiffness = 380f, visibilityThreshold = IntOffset(1, 1))
     val size: FiniteAnimationSpec<IntSize> = spring(dampingRatio = 0.9f, stiffness = 420f, visibilityThreshold = IntSize(1, 1))
+
+    /** What presses into the paper: a button or a card following the finger. */
+    fun <T> press(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.62f, stiffness = 900f)
+
+    /** Elements entering one after the other: the delay of the element at [index]. */
+    fun stagger(index: Int, step: Int = 45, limit: Int = 8): Int = index.coerceAtMost(limit) * step
 }

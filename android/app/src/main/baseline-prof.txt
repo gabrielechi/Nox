@@ -1,0 +1,6 @@
+# Compiled ahead of time instead of interpreted, so the first animations after an update are already smooth. Compose
+# brings its own rules; these are the screens of NOX.
+Lcom/gabrielechi/nox/**;
+HSPLcom/gabrielechi/nox/ui/**->**(**)**
+HSPLcom/gabrielechi/nox/MainActivity;->**(**)**
+HSPLcom/gabrielechi/nox/NoxApplication;->**(**)**

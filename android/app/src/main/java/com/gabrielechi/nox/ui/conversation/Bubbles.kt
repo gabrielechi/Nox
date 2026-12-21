@@ -40,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -74,20 +73,15 @@ interface BubbleActions {
     fun onOpen(item: ChatItem.Bubble)
 }
 
-/** A message: gradient bubble on the right for the user, surface bubble on the left for the other person. */
+/** A message: mint bubble on the right for the user, grey on the left for the other person, as on the desktop. */
 @Composable
 fun MessageBubble(item: ChatItem.Bubble, progress: Float?, maxWidth: Dp, actions: BubbleActions, modifier: Modifier = Modifier) {
     val colors = NoxTheme.colors
     val outgoing = item.outgoing
     val message = item.message
     val shape = if (outgoing) BubbleShapes.outgoing(item.first, item.last) else BubbleShapes.incoming(item.first, item.last)
-    val background = if (outgoing) {
-        Modifier.background(Brush.linearGradient(listOf(colors.outgoingStart, colors.outgoingEnd)), shape)
-    } else {
-        Modifier.background(colors.incoming, shape).border(1.dp, colors.incomingBorder, shape)
-    }
     val content = if (outgoing) colors.onOutgoing else colors.onIncoming
-    val meta = if (outgoing) colors.outgoingMeta else colors.onSurfaceFaint
+    val meta = if (outgoing) colors.outgoingMeta else colors.onSurfaceVariant
     val failed = message.status == ChatMessageStatus.Failed
 
     Column(
@@ -100,7 +94,7 @@ fun MessageBubble(item: ChatItem.Bubble, progress: Float?, maxWidth: Dp, actions
             Modifier
                 .widthIn(max = maxWidth)
                 .clip(shape)
-                .then(background)
+                .background(if (outgoing) colors.outgoing else colors.incoming)
                 .combinedClickable(
                     onClick = { if (message.kind == ChatMessageKind.File) actions.onOpen(item) },
                     onLongClick = { actions.onLongPress(item) },
@@ -225,7 +219,7 @@ private fun AttachmentContent(item: ChatItem.Bubble, progress: Float?, content: 
 private fun MediaPreview(bitmap: Bitmap, video: Boolean, progress: Float?) {
     val ratio = (bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)).coerceIn(0.6f, 1.8f)
     Box(
-        Modifier.padding(4.dp).fillMaxWidth().aspectRatio(ratio).heightIn(max = 300.dp).clip(RoundedCornerShape(18.dp)),
+        Modifier.padding(4.dp).fillMaxWidth().aspectRatio(ratio).heightIn(max = 300.dp).clip(RoundedCornerShape(13.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
@@ -262,7 +256,7 @@ private fun FileRow(
         if (!compact) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(46.dp)) {
                 Box(
-                    Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(content.copy(alpha = if (item.outgoing) 0.16f else 0.08f)),
+                    Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(content.copy(alpha = 0.10f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(fileIcon(attachment.fileName), contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
@@ -306,9 +300,9 @@ private fun FileRow(
         if (incomingReady) {
             Spacer(Modifier.width(10.dp))
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(colors.primary).clickable { actions.onDownload(item) },
+                Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(colors.mint).clickable { actions.onDownload(item) },
                 contentAlignment = Alignment.Center,
-            ) { Icon(NoxIcons.Download, contentDescription = tr("Download"), tint = colors.onPrimary, modifier = Modifier.size(20.dp)) }
+            ) { Icon(NoxIcons.Download, contentDescription = tr("Download"), tint = colors.onMint, modifier = Modifier.size(20.dp)) }
         }
     }
 }
@@ -319,7 +313,7 @@ fun NoticeRow(item: ChatItem.Notice) {
     val colors = NoxTheme.colors
     Box(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Row(
-            Modifier.clip(RoundedCornerShape(16.dp)).background(colors.tertiary.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier.clip(RoundedCornerShape(8.dp)).background(colors.tertiaryContainer).padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -339,10 +333,10 @@ fun DayRow(item: ChatItem.Day) {
             style = MaterialTheme.typography.labelMedium,
             color = colors.onSurfaceVariant,
             modifier = Modifier
-                .clip(CircleShape)
-                .background(colors.surfaceContainerHigh.copy(alpha = 0.85f))
-                .border(1.dp, colors.outlineVariant, CircleShape)
-                .padding(horizontal = 14.dp, vertical = 6.dp),
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.surface)
+                .border(1.dp, colors.outlineVariant, RoundedCornerShape(8.dp))
+                .padding(horizontal = 11.dp, vertical = 5.dp),
         )
     }
 }
@@ -351,13 +345,13 @@ fun DayRow(item: ChatItem.Day) {
 fun UnreadRow(item: ChatItem.UnreadMarker) {
     val colors = NoxTheme.colors
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, colors.primary.copy(alpha = 0.6f)))))
+        Box(Modifier.weight(1f).height(1.dp).background(colors.primary.copy(alpha = 0.5f)))
         Text(
             tr("ChatNewMessages") + " · " + item.count,
             style = MaterialTheme.typography.labelMedium,
             color = colors.primary,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
-        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(colors.primary.copy(alpha = 0.6f), Color.Transparent))))
+        Box(Modifier.weight(1f).height(1.dp).background(colors.primary.copy(alpha = 0.5f)))
     }
 }

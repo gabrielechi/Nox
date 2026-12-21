@@ -1,6 +1,7 @@
 package com.gabrielechi.nox.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,7 +13,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,15 +40,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gabrielechi.nox.ui.theme.ControlShape
 import com.gabrielechi.nox.ui.theme.NoxMotion
 import com.gabrielechi.nox.ui.theme.NoxTheme
 
@@ -55,11 +57,11 @@ import com.gabrielechi.nox.ui.theme.NoxTheme
 @Composable
 fun Modifier.pressScale(interaction: MutableInteractionSource, pressed: Float = 0.96f): Modifier {
     val isPressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (isPressed) pressed else 1f, NoxMotion.bouncy(), label = "press")
+    val scale by animateFloatAsState(if (isPressed) pressed else 1f, NoxMotion.press(), label = "press")
     return this.graphicsLayer { scaleX = scale; scaleY = scale }
 }
 
-/** The main action of a screen: a pill with the NOX gradient. */
+/** The main action of a screen: mint with dark text. */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -68,37 +70,35 @@ fun PrimaryButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     icon: ImageVector? = null,
-    height: Dp = 56.dp,
+    height: Dp = 52.dp,
 ) {
     val colors = NoxTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val haptics = LocalHapticFeedback.current
     val active = enabled && !loading
-    val brush = if (enabled) {
-        Brush.horizontalGradient(listOf(colors.outgoingStart, colors.outgoingEnd))
-    } else {
-        Brush.horizontalGradient(listOf(colors.surfaceContainerHigh, colors.surfaceContainerHigh))
-    }
+    val container by animateColorAsState(if (enabled) colors.mint else colors.surfaceContainerHigh, label = "button-container")
+    val border by animateColorAsState(if (enabled) colors.primary else colors.outlineVariant, label = "button-border")
+    val content by animateColorAsState(if (enabled) colors.onMint else colors.onSurfaceFaint, label = "button-content")
     Box(
         modifier = modifier
             .pressScale(interaction, 0.97f)
             .height(height)
             .defaultMinSize(minWidth = 120.dp)
-            .clip(CircleShape)
-            .background(brush)
+            .clip(ControlShape)
+            .background(container)
+            .border(1.dp, border, ControlShape)
             .clickable(
                 interactionSource = interaction,
-                indication = ripple(color = colors.onOutgoing),
+                indication = ripple(color = colors.onMint),
                 enabled = active,
                 role = Role.Button,
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 onClick()
             }
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val content = if (enabled) colors.onOutgoing else colors.onSurfaceFaint
         AnimatedContent(
             targetState = loading,
             transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.8f)) },
@@ -109,17 +109,17 @@ fun PrimaryButton(
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     if (icon != null) {
-                        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
+                        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(9.dp))
                     }
-                    Text(text, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+                    Text(text, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
     }
 }
 
-/** A secondary action: tonal pill with a thin border. */
+/** A secondary action: raised surface with a thin border. */
 @Composable
 fun SecondaryButton(
     text: String,
@@ -128,7 +128,7 @@ fun SecondaryButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
     tint: Color = NoxTheme.colors.onSurface,
-    height: Dp = 52.dp,
+    height: Dp = 48.dp,
 ) {
     val colors = NoxTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -136,11 +136,11 @@ fun SecondaryButton(
         modifier = modifier
             .pressScale(interaction, 0.97f)
             .height(height)
-            .clip(CircleShape)
-            .background(colors.surfaceContainerHigh.copy(alpha = if (colors.isDark) 0.7f else 1f))
-            .border(BorderStroke(1.dp, colors.outline.copy(alpha = 0.6f)), CircleShape)
+            .clip(ControlShape)
+            .background(colors.surfaceContainerHigh)
+            .border(1.dp, colors.outline, ControlShape)
             .clickable(interactionSource = interaction, indication = ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -149,7 +149,7 @@ fun SecondaryButton(
             Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -167,9 +167,10 @@ fun TextAction(
     Row(
         modifier = modifier
             .pressScale(interaction)
-            .clip(CircleShape)
+            .clip(MaterialTheme.shapes.medium)
             .clickable(interactionSource = interaction, indication = ripple(color = color), enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {

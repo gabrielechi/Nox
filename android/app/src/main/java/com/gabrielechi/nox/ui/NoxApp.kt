@@ -4,13 +4,14 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -22,14 +23,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.lifecycleScope
 import com.gabrielechi.nox.AppGraph
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.data.SessionState
 import com.gabrielechi.nox.platform.Biometrics
+import com.gabrielechi.nox.platform.FileActions
 import com.gabrielechi.nox.platform.findActivity
 import com.gabrielechi.nox.ui.auth.AuthModel
 import com.gabrielechi.nox.ui.auth.AuthScreen
+import com.gabrielechi.nox.ui.components.GraphPaper
 import com.gabrielechi.nox.ui.lock.LockScreen
 import com.gabrielechi.nox.ui.main.SignedInApp
 import com.gabrielechi.nox.ui.navigation.LaunchRequest
@@ -51,15 +55,21 @@ fun NoxApp(graph: AppGraph, launchRequests: MutableStateFlow<LaunchRequest?>) {
 
     LaunchedEffect(Unit) { graph.sessions.notices.collect { notices.show(it) } }
 
+    val updates by graph.updates.values.collectAsState()
+    LifecycleStartEffect(Unit) {
+        val check = scope.launch { graph.updates.refresh() }
+        onStopOrDispose { check.cancel() }
+    }
+
     NoxTheme(mode = settings.theme) {
         CompositionLocalProvider(LocalLanguage provides language, LocalNotices provides notices) {
-            Box(Modifier.fillMaxSize()) {
+            // The same paper under every page: it stays still while one leaves and the next one comes.
+            GraphPaper(Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = state,
                     contentKey = { (it as? SessionState.Active)?.session ?: "signed-out" },
                     transitionSpec = {
-                        (fadeIn(NoxMotion.enter(420)) + scaleIn(NoxMotion.smooth(), initialScale = 1.04f)) togetherWith
-                            (fadeOut(NoxMotion.exit(220)) + scaleOut(NoxMotion.smooth(), targetScale = 0.97f))
+                        fadeIn(NoxMotion.enterAfter(NoxMotion.SHORT)) togetherWith fadeOut(NoxMotion.exit())
                     },
                     label = "session",
                 ) { current ->
@@ -75,6 +85,17 @@ fun NoxApp(graph: AppGraph, launchRequests: MutableStateFlow<LaunchRequest?>) {
                                     graph.settings.update { it.copy(language = if (it.language == Texts.ITALIAN) Texts.ENGLISH else Texts.ITALIAN) }
                                 },
                             )
+                            // Only here, never over a session, and before the saved password is unlocked.
+                            updates.toOffer(settings)?.takeIf { model.state.busy == null }?.let { update ->
+                                UpdateDialog(
+                                    update,
+                                    onDownload = {
+                                        graph.updates.postpone(forever = false)
+                                        FileActions.browse(activity, update.url)?.let(notices::show)
+                                    },
+                                    onLater = graph.updates::postpone,
+                                )
+                            }
                         }
                     }
                 }
@@ -92,7 +113,7 @@ fun NoxApp(graph: AppGraph, launchRequests: MutableStateFlow<LaunchRequest?>) {
                     LockScreen(session?.username.orEmpty(), unlock)
                 }
 
-                NoticeHost(notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
+                NoticeHost(notices, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = 72.dp))
             }
         }
     }

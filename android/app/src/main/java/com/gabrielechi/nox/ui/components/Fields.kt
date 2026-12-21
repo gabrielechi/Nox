@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -46,12 +45,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gabrielechi.nox.ui.icons.NoxIcons
+import com.gabrielechi.nox.ui.theme.ControlShape
 import com.gabrielechi.nox.ui.theme.NoxMotion
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.tr
 
 /**
- * The text field of NOX: label above, a soft container whose border lights up in the accent color when focused (red
+ * The text field of NOX: label above, a raised container whose border lights up in the accent color when focused (red
  * on error), an optional leading icon and, for passwords, the eye to show the text.
  */
 @Composable
@@ -81,16 +81,12 @@ fun NoxTextField(
         when {
             error != null -> colors.error
             focused -> colors.primary
-            else -> colors.outline.copy(alpha = 0.7f)
+            else -> colors.outlineVariant
         },
         label = "field-border",
     )
-    val borderWidth by animateDpAsState(if (focused || error != null) 1.6.dp else 1.dp, label = "field-border-width")
-    val container by animateColorAsState(
-        if (focused) colors.surfaceContainerHigh else colors.surfaceContainer.copy(alpha = if (colors.isDark) 0.85f else 1f),
-        label = "field-container",
-    )
-    val shape = RoundedCornerShape(18.dp)
+    val borderWidth by animateDpAsState(if (focused || error != null) 2.dp else 1.dp, label = "field-border-width")
+    val shape = ControlShape
 
     Column(modifier) {
         if (label != null) {
@@ -98,24 +94,24 @@ fun NoxTextField(
                 label,
                 style = MaterialTheme.typography.labelMedium,
                 color = if (error != null) colors.error else if (focused) colors.primary else colors.onSurfaceVariant,
-                modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 2.dp, bottom = 7.dp),
             )
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .clip(shape)
-                .background(container)
+                .background(colors.surfaceContainerHigh)
                 .border(borderWidth, border, shape)
-                .padding(horizontal = 16.dp),
+                .padding(start = 14.dp, end = if (isPassword || trailing != null) 6.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leadingIcon != null) {
                 Icon(leadingIcon, contentDescription = null, tint = if (focused) colors.primary else colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
             }
-            Box(Modifier.weight(1f).padding(vertical = 16.dp)) {
+            Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
                 if (value.isEmpty() && placeholder != null) {
                     Text(placeholder, style = textStyle, color = colors.onSurfaceFaint, maxLines = 1)
                 }
@@ -152,7 +148,7 @@ fun NoxTextField(
             enter = fadeIn(NoxMotion.enter()) + expandVertically(NoxMotion.size),
             exit = fadeOut(NoxMotion.exit()) + shrinkVertically(NoxMotion.size),
         ) {
-            Row(Modifier.padding(start = 6.dp, top = 8.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.padding(start = 2.dp, top = 7.dp, end = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (error != null) {
                     Icon(NoxIcons.Alert, contentDescription = null, tint = colors.error, modifier = Modifier.size(15.dp).padding(top = 1.dp))
                 }

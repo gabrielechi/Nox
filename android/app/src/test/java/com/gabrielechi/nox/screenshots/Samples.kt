@@ -11,7 +11,11 @@ import com.gabrielechi.nox.core.chat.ChatDirection
 import com.gabrielechi.nox.core.chat.ChatMessage
 import com.gabrielechi.nox.core.chat.ChatMessageKind
 import com.gabrielechi.nox.core.chat.ChatMessageStatus
+import com.gabrielechi.nox.data.AppSettings
 import com.gabrielechi.nox.ui.chats.ConversationRow
+import com.gabrielechi.nox.ui.contacts.ContactRow
+import com.gabrielechi.nox.ui.settings.SettingsUiState
+import com.gabrielechi.nox.ui.theme.ThemeMode
 import java.io.ByteArrayOutputStream
 import java.time.Duration
 import java.time.Instant
@@ -37,6 +41,24 @@ object Samples {
         ConversationRow("elena_b", "elena_b", "Ti ho mandato le foto della gita!", "Lun", 5, verified = false, attention = true, isSelf = false, fingerprint = "C3"),
         ConversationRow("team-ops", "team-ops", "Tu: Il deploy di stasera è confermato", "Dom", 0, verified = true, attention = false, isSelf = false, fingerprint = "D4"),
         ConversationRow("lucab", "lucab", "Grazie mille, davvero 🙏", "02/12/26", 0, verified = true, attention = false, isSelf = false, fingerprint = "E5"),
+    )
+
+    val contacts = listOf(
+        ContactRow("giulia", FINGERPRINT, Instant.parse("2026-10-02T10:00:00Z"), true),
+        ContactRow("lucab", OWN_FINGERPRINT, Instant.parse("2026-11-12T10:00:00Z"), true),
+        ContactRow("marco.rossi", "A4C1 0E9B 77D2 5F10 C3A8 E4B6 1D09 F27C", Instant.parse("2025-03-02T10:00:00Z"), false),
+        ContactRow("team-ops", "9B2E 4C7A D1F0 63E8 B5A2 0C9D 7E41 F8B3 26AD 5C0E 91F7 B3D4 E8A6 2C15 7F09 D4B1", Instant.parse("2026-12-01T10:00:00Z"), true),
+    )
+
+    fun settings(theme: ThemeMode) = SettingsUiState(
+        username = "gabriele",
+        server = "nox.example.com",
+        fingerprint = OWN_FINGERPRINT,
+        settings = AppSettings(theme = theme, backgroundConnection = true, appLock = true),
+        version = "5.6.0",
+        archiveStats = "1,2 MB · 6 conversazioni · 418 messaggi",
+        hasSavedPassword = true,
+        newVersion = "5.6.3",
     )
 
     fun thumbnail(): ByteArray {

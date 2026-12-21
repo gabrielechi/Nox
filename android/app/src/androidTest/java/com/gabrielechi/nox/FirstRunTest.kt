@@ -90,10 +90,8 @@ class FirstRunTest {
         compose.onAllNodes(hasSetTextAction())[1].performTextInput(password)
         compose.onAllNodes(hasSetTextAction())[1].performImeAction()
 
-        // Registration, sign-in, Argon2id and the prekeys: then the empty chat list.
-        waitForText(t("ChatNew"), 180_000)
-        press(t("ChatNew"))
-        waitForText(t("ChatYourDevicesOnly"), 15_000)
+        // Registration, sign-in, Argon2id and the prekeys: then the empty chat list, with the "New chat" bar open.
+        waitForText(t("ChatYourDevicesOnly"), 180_000)
         press(t("ChatYourDevicesOnly"))
 
         // The conversation with oneself: write and send.

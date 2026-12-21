@@ -13,12 +13,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -34,57 +36,61 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gabrielechi.nox.core.chat.ChatFormat
 import com.gabrielechi.nox.ui.icons.NoxIcons
 import com.gabrielechi.nox.ui.theme.CodeDigitStyle
+import com.gabrielechi.nox.ui.theme.ControlShape
 import com.gabrielechi.nox.ui.theme.FingerprintStyle
 import com.gabrielechi.nox.ui.theme.NoxMotion
 import com.gabrielechi.nox.ui.theme.NoxTheme
 
+/** From this width on, the 16 groups of a fingerprint stand in two rows of eight instead of four rows of four. */
+private val WIDE_FINGERPRINT = 460.dp
+
 /**
- * A fingerprint in rows of four groups, in a monospaced font. With [masked] the last four characters are hidden: the
- * user types them as read by the other person, which proves the comparison really happened.
+ * A fingerprint, its groups spread over the whole width in a monospaced font. With [masked] the last four characters
+ * are hidden: the user types them as read by the other person, which proves the comparison really happened. [framed]
+ * puts it on a raised plate, for where it does not already have a card to itself.
  */
 @Composable
-fun FingerprintBlock(fingerprint: String, modifier: Modifier = Modifier, masked: Boolean = false) {
+fun FingerprintBlock(fingerprint: String, modifier: Modifier = Modifier, masked: Boolean = false, framed: Boolean = true) {
     val colors = NoxTheme.colors
     val shown = if (masked) ChatFormat.maskFingerprint(fingerprint).first else fingerprint
-    val rows = ChatFormat.fingerprintRows(shown)
-    val shape = RoundedCornerShape(20.dp)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.surfaceContainer.copy(alpha = if (colors.isDark) 0.9f else 1f))
-            .border(1.dp, colors.outline.copy(alpha = 0.6f), shape)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    BoxWithConstraints(
+        modifier.fillMaxWidth().then(
+            if (framed) Modifier.clip(ControlShape).background(colors.surfaceContainerHigh).border(1.dp, colors.outlineVariant, ControlShape).padding(horizontal = 14.dp, vertical = 14.dp)
+            else Modifier,
+        ),
     ) {
-        rows.forEachIndexed { index, row ->
-            Text(
-                buildAnnotatedString {
-                    val hidden = row.indexOf('•')
-                    if (hidden < 0) {
-                        append(row)
-                    } else {
-                        append(row.substring(0, hidden))
-                        withStyle(SpanStyle(color = colors.tertiary)) { append(row.substring(hidden)) }
+        val columns = if (maxWidth >= WIDE_FINGERPRINT) 8 else 4
+        val rows = remember(shown, columns) { shown.split(' ').filter { it.isNotEmpty() }.chunked(columns) }
+        // Narrow, or with large text: the groups shrink instead of being cut.
+        val size = with(LocalDensity.current) { minOf(18.sp.toPx(), maxWidth.toPx() / columns / 3.3f).toSp() }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (row in rows) {
+                Row(Modifier.fillMaxWidth()) {
+                    for (group in row) {
+                        val hidden = group.any { it == '•' }
+                        Text(
+                            group,
+                            style = FingerprintStyle.copy(fontSize = size),
+                            color = if (hidden) colors.tertiary else colors.onSurface,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
-                },
-                style = FingerprintStyle,
-                color = if (index % 2 == 0) colors.onSurface else colors.onSurface.copy(alpha = 0.78f),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
         }
     }
 }
@@ -144,17 +150,17 @@ fun CodeInput(
                             error -> colors.error
                             current -> colors.primary.copy(alpha = 0.8f)
                             char != null -> colors.outline
-                            else -> colors.outline.copy(alpha = 0.6f)
+                            else -> colors.outlineVariant
                         },
                         label = "code-border",
                     )
                     val width by animateDpAsState(if (current || success || error) 2.dp else 1.dp, label = "code-border-width")
-                    val shape = RoundedCornerShape(16.dp)
+                    val shape = ControlShape
                     Box(
                         Modifier
                             .size(width = 56.dp, height = 64.dp)
                             .clip(shape)
-                            .background(if (success) colors.primary.copy(alpha = 0.14f) else colors.surfaceContainerHigh.copy(alpha = 0.8f))
+                            .background(if (success) colors.primaryContainer else colors.surfaceContainerHigh)
                             .border(width, border, shape),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -169,8 +175,8 @@ fun CodeInput(
                 }
                 AnimatedContent(targetState = success, label = "code-success") { ok ->
                     if (ok) {
-                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(colors.primary), contentAlignment = Alignment.Center) {
-                            Icon(NoxIcons.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(20.dp))
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(colors.mint), contentAlignment = Alignment.Center) {
+                            Icon(NoxIcons.Check, contentDescription = null, tint = colors.onMint, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
