@@ -64,14 +64,15 @@ class PublishedApkTest {
         aboveKeyboard("1-server", t("Connect"))
         submit("the server field", onlyField)
 
-        // Username: new, so the app offers to create the account.
-        waitForText(t("AndroidAccountTitle"), 30_000)
+        // Username: new, so the app offers to create the account. On a small screen the title of a step leaves from the
+        // top when the keyboard opens: a step is recognized by the label of its first field.
+        waitForLabel(t("Username"), 30_000)
         type("the username field", onlyField, username)
         aboveKeyboard("2-username", t("Continue").removeSuffix("→").trim())
         submit("the username field", onlyField)
 
         // On a phone screen the second field is below the visible area: each field is found under its label.
-        waitForText(t("AndroidCreateAccountTitle", username), 30_000)
+        waitForLabel(t("Password"), 30_000)
         type("the password field", fieldUnder(t("Password")), password)
         type("the repeated password field", fieldUnder(t("ConfirmPassword")), password)
         aboveKeyboard("3-register", t("Register"))
@@ -205,6 +206,9 @@ class PublishedApkTest {
 
     private fun waitForText(text: String, timeoutMs: Long) =
         waitFor("\"$text\"", timeoutMs) { all -> all.firstOrNull { label(it).contains(text) } }
+
+    private fun waitForLabel(text: String, timeoutMs: Long) =
+        waitFor("the \"$text\" field", timeoutMs) { all -> all.firstOrNull { label(it) == text } }
 
     /** The screen's only text field: found once the step's animation has ended and the previous step's are gone. */
     private val onlyField: Finder = { all -> all.filter { it.isEditable }.singleOrNull() }
