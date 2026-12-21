@@ -120,7 +120,6 @@ internal object AndroidStrings {
         Triple("ThisIsTheFirstTimeYou", "Primo contatto con {0}.", "First contact with {0}."),
         Triple("CompareTheFingerprintWithTheRecipient", "Confronta il fingerprint con il destinatario su un canale separato.", "Compare the fingerprint with the recipient over a separate channel."),
         Triple("VerifyTheNewFingerprintWithThe", "Verifica il nuovo fingerprint con il destinatario su un canale separato.", "Verify the new fingerprint with the recipient over a separate channel."),
-        Triple("NewFingerprintDetected", "Nuovo fingerprint", "New fingerprint"),
         Triple("FullFingerprint", "Fingerprint completo", "Full fingerprint"),
         Triple("EnterTheLast4CharactersProvided", "Inserisci gli ultimi 4 caratteri del suo fingerprint", "Enter the last 4 characters of their fingerprint"),
         Triple("TheCharactersDoNotMatchCheck", "I caratteri non corrispondono.", "The characters do not match."),
