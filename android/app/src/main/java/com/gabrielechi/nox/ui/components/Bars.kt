@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,9 +27,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -168,7 +170,7 @@ fun RulerNavigationBar(items: List<NavItem>, selected: String, onSelect: (String
             .navigationBarsPadding(),
         contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.fillMaxWidth().widthIn(max = 560.dp).height(66.dp)) {
+        Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().height(66.dp)) {
             for (item in items) {
                 NavigationItem(
                     item, item.key == selected, onSelect,
@@ -196,7 +198,8 @@ fun RulerNavigationRail(
             .fillMaxHeight()
             .background(colors.surfaceContainerLow)
             .ruler(RulerEdge.End, rulerCursor(selected, places), cursorThickness = 4.dp)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
+            // Not the keyboard: it slides over the navigation, which stays where it is.
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
             .width(88.dp)
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

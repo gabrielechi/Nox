@@ -2,19 +2,20 @@ package com.gabrielechi.nox.screenshots
 
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -26,8 +27,18 @@ import com.gabrielechi.nox.ui.auth.AuthBusy
 import com.gabrielechi.nox.ui.auth.AuthScreen
 import com.gabrielechi.nox.ui.auth.AuthStep
 import com.gabrielechi.nox.ui.auth.AuthUiState
+import com.gabrielechi.nox.ui.chats.ChatListScreen
+import com.gabrielechi.nox.ui.chats.ChatListUiState
+import com.gabrielechi.nox.ui.chats.NewChatUiState
+import com.gabrielechi.nox.ui.conversation.ConversationScreen
+import com.gabrielechi.nox.ui.conversation.ConversationUiState
+import com.gabrielechi.nox.ui.main.StartChatPage
+import com.gabrielechi.nox.ui.navigation.HomeTab
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.theme.ThemeMode
+import com.gabrielechi.nox.ui.verify.FingerprintCheckState
+import com.gabrielechi.nox.ui.verify.VerifyKind
+import com.gabrielechi.nox.ui.verify.VerifyTarget
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -40,13 +51,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The sign-in screen on phones and tablets, with and without the keyboard: whatever is focused, the field and its
- * button must be whole above the keyboard, without scrolling by hand. Also writes the screenshots `auth_<device>_*`.
+ * The screens where one types, on phones and tablets, with and without the keyboard: whatever is focused, the field and
+ * its button must be whole above the keyboard, without scrolling by hand. Also writes the screenshots `auth_<device>_*`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = android.app.Application::class)
-class AuthLayoutTest(private val device: Device) {
+class KeyboardLayoutTest(private val device: Device) {
     /** [keyboard] is the height in dp of the keyboard with its suggestions, as Gboard draws it on that screen. */
     enum class Device(val qualifiers: String, val keyboard: Int, val theme: ThemeMode) {
         SmallPhone("w360dp-h640dp-port-xhdpi", 270, ThemeMode.Dark),
@@ -72,12 +83,16 @@ class AuthLayoutTest(private val device: Device) {
 
     private fun show(initial: AuthUiState) {
         state = initial
+        show { AuthScreen(state, NoAuth, onLanguage = {}, language = "it") }
+    }
+
+    private fun show(content: @Composable () -> Unit) {
         compose.runOnUiThread { compose.activity.enableEdgeToEdge() }
         compose.setContent {
             val scope = rememberCoroutineScope()
             NoxTheme(mode = device.theme) {
                 CompositionLocalProvider(LocalLanguage provides Texts.ITALIAN, LocalNotices provides Notices(scope)) {
-                    AuthScreen(state, NoAuth, onLanguage = {}, language = "it")
+                    content()
                 }
             }
         }
@@ -167,6 +182,28 @@ class AuthLayoutTest(private val device: Device) {
         show(signIn.copy(busy = AuthBusy.SigningIn))
         compose.mainClock.advanceTimeBy(900)
         shot("unlocking")
+    }
+
+    /** The four boxes of the fingerprint check, at the end of a card taller than the space left on a small phone. */
+    @Test
+    fun fingerprintCheck() {
+        val check = FingerprintCheckState(VerifyTarget("marco.rossi", Samples.FINGERPRINT, VerifyKind.FirstUse), code = "B9E5", codeError = true, error = t("TheCharactersDoNotMatchCheck"))
+        show { ConversationScreen(ConversationUiState("marco.rossi", "marco.rossi", preview = true, check = check), NoConversation, autoFocus = false) }
+        typing(0, null)
+        shot("check_keyboard")
+    }
+
+    @Test
+    fun newChat() {
+        val twoPanes = device.qualifiers.substringAfter('w').substringBefore("dp").toInt() >= 720
+        show {
+            Home(HomeTab.Chats) {
+                if (twoPanes) StartChatPage(NewChatUiState("marco"), NoNewChat, focus = 0)
+                else ChatListScreen(ChatListUiState("gabriele", Samples.rows, newChat = NewChatUiState("marco")), {}, {}, NoNewChat.entry)
+            }
+        }
+        typing(0, null)
+        shot("new_chat_keyboard")
     }
 
     companion object {
