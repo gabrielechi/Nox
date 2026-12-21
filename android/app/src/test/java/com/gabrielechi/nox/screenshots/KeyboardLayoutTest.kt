@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -120,6 +121,10 @@ class KeyboardLayoutTest(private val device: Device) {
     private fun typing(field: Int, button: String?) {
         compose.onAllNodes(hasSetTextAction())[field].performSemanticsAction(SemanticsActions.RequestFocus)
         insets(keyboard = device.keyboard)
+        requireWhole(field, button)
+    }
+
+    private fun requireWhole(field: Int, button: String?) {
         val height = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
         val top = 28 * density
         val bottom = height - device.keyboard * density
@@ -174,6 +179,29 @@ class KeyboardLayoutTest(private val device: Device) {
         typing(0, null)
         typing(1, t("Register"))
         shot("register_keyboard")
+    }
+
+    /** Closed and opened again at once, the keyboard may not come back: the focus goes from field to field. */
+    @Test
+    fun theKeyboardStaysOpenFromOneStepToTheNext() {
+        val server = AuthUiState(server = "http://192.168.1.10:5080")
+        show(server)
+        typing(0, t("Connect"))
+        fun next(busy: AuthUiState, step: AuthUiState, button: String?) {
+            state = busy
+            compose.waitForIdle()
+            compose.onAllNodes(hasSetTextAction())[0].assertIsFocused()
+            state = step
+            compose.waitForIdle()
+            compose.onAllNodes(hasSetTextAction())[0].assertIsFocused()
+            requireWhole(0, button)
+        }
+        val username = server.copy(step = AuthStep.Username, serverUrl = server.server, username = "giulia")
+        next(server.copy(busy = AuthBusy.Connecting), username, t("Continue").removeSuffix("→").trim())
+        next(username.copy(busy = AuthBusy.Checking), username.copy(step = AuthStep.Register), null)
+        state = username
+        compose.waitForIdle()
+        next(username.copy(busy = AuthBusy.Checking), username.copy(step = AuthStep.SignIn, canRemember = true), t("SignIn"))
     }
 
     @Test

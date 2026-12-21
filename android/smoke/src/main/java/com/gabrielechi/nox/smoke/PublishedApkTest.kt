@@ -67,12 +67,14 @@ class PublishedApkTest {
         // Username: new, so the app offers to create the account. On a small screen the title of a step leaves from the
         // top when the keyboard opens: a step is recognized by the label of its first field.
         waitForLabel(t("Username"), 30_000)
+        keyboardStillOpen()
         type("the username field", onlyField, username)
         aboveKeyboard("2-username", t("Continue").removeSuffix("→").trim())
         submit("the username field", onlyField)
 
         // On a phone screen the second field is below the visible area: each field is found under its label.
         waitForLabel(t("Password"), 30_000)
+        keyboardStillOpen()
         type("the password field", fieldUnder(t("Password")), password)
         type("the repeated password field", fieldUnder(t("ConfirmPassword")), password)
         aboveKeyboard("3-register", t("Register"))
@@ -146,6 +148,12 @@ class PublishedApkTest {
             bounds?.takeIf { it.height() >= height && it.bottom <= (keyboardTop() ?: Int.MAX_VALUE) }
         }
         snapshot(step)
+    }
+
+    /** From one step to the next the keyboard never closes: opened again at once, Android sometimes loses it. */
+    private fun keyboardStillOpen() = repeat(10) {
+        assertTrue("the keyboard closed between two steps:\n${dump()}", keyboardTop() != null)
+        SystemClock.sleep(100)
     }
 
     private fun keyboardTop(): Int? = automation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }

@@ -52,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -69,6 +70,7 @@ import com.gabrielechi.nox.core.account.PasswordStrength
 import com.gabrielechi.nox.ui.components.Avatar
 import com.gabrielechi.nox.ui.components.FingerprintBlock
 import com.gabrielechi.nox.ui.components.GraphPaper
+import com.gabrielechi.nox.ui.components.LocalFormScroll
 import com.gabrielechi.nox.ui.components.NoxCard
 import com.gabrielechi.nox.ui.components.NoxDialog
 import com.gabrielechi.nox.ui.components.NoxSwitch
@@ -231,17 +233,20 @@ private fun SignInPage(state: AuthUiState, actions: AuthActions, beside: Boolean
 /** Centres the form in the space that the keyboard leaves, and scrolls when it does not fit. */
 @Composable
 private fun FormColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier
-            .fillMaxSize()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .safeDrawingPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        content = content,
-    )
+    val scroll = rememberScrollState()
+    CompositionLocalProvider(LocalFormScroll provides scroll) {
+        Column(
+            modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(scroll)
+                .safeDrawingPadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -261,12 +266,15 @@ private fun StepCard(state: AuthUiState, actions: AuthActions) {
     }
 }
 
-/** The field of a step reached while typing takes the focus, so the keyboard stays open from one step to the next. */
+/**
+ * The field of a step reached while typing takes the focus, so the keyboard stays open from one step to the next. Not
+ * [wanted] where typing is not the first choice, as with a saved password.
+ */
 @Composable
-private fun rememberStepFocus(): FocusRequester {
+private fun rememberStepFocus(wanted: Boolean = true): FocusRequester {
     val focus = remember { FocusRequester() }
     val typing = keyboardVisible()
-    LaunchedEffect(Unit) { if (typing) runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { if (typing && wanted) runCatching { focus.requestFocus() } }
     return focus
 }
 
@@ -330,7 +338,7 @@ private fun ServerStep(state: AuthUiState, actions: AuthActions) = Column {
             placeholder = tr("AndroidServerHint"),
             leadingIcon = NoxIcons.Globe,
             error = state.error,
-            enabled = state.busy == null,
+            busy = state.busy != null,
             focusRequester = rememberStepFocus(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
             keyboardActions = KeyboardActions(onGo = { actions.connect() }),
@@ -369,7 +377,7 @@ private fun UsernameStep(state: AuthUiState, actions: AuthActions) = Column {
             label = tr("Username"),
             leadingIcon = NoxIcons.AtSign,
             error = state.error,
-            enabled = state.busy == null,
+            busy = state.busy != null,
             focusRequester = rememberStepFocus(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
             keyboardActions = KeyboardActions(onNext = { actions.submitUsername() }),
@@ -404,7 +412,7 @@ private fun SignInStep(state: AuthUiState, actions: AuthActions) = Column {
             isPassword = true,
             error = state.error,
             enabled = state.busy == null,
-            focusRequester = rememberStepFocus(),
+            focusRequester = rememberStepFocus(wanted = !state.hasSavedPassword),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { actions.signIn() }),
         )
