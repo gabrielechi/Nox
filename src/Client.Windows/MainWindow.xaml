@@ -903,6 +903,9 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
+                        <!-- A conversation sits on a plain surface: no graph paper behind the header or the messages. -->
+                        <Border Grid.RowSpan="4" Background="{DynamicResource NoxWindowBrush}"/>
+
                         <!-- Header -->
                         <Border BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,0,1" Padding="24,12,16,12">
                             <DockPanel>
@@ -953,9 +956,6 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
-
-                        <!-- A conversation sits on a plain surface: no graph paper behind the header or the messages. -->
-                        <Border Grid.RowSpan="4" Background="{DynamicResource NoxWindowBrush}"/>
 
                         <!-- Banners -->
                         <StackPanel x:Name="ChatBanners" Grid.Row="1" Margin="24,12,24,0" MaxWidth="{StaticResource NoxConversationMaxWidth}">
