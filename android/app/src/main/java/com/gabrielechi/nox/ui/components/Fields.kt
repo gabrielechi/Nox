@@ -52,7 +52,9 @@ import com.gabrielechi.nox.ui.tr
 
 /**
  * The text field of NOX: label above, a raised container whose border lights up in the accent color when focused (red
- * on error), an optional leading icon and, for passwords, the eye to show the text.
+ * on error), an optional leading icon and, for passwords, the eye to show the text. While [busy] what is typed is
+ * ignored but the field keeps the focus, and with it the keyboard: a field that is not [enabled] loses both, and Android
+ * can miss the request to open the keyboard again right after it closed.
  */
 @Composable
 fun NoxTextField(
@@ -66,6 +68,7 @@ fun NoxTextField(
     error: String? = null,
     supporting: String? = null,
     enabled: Boolean = true,
+    busy: Boolean = false,
     singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -117,7 +120,7 @@ fun NoxTextField(
                 }
                 BasicTextField(
                     value = value,
-                    onValueChange = onValueChange,
+                    onValueChange = { if (!busy) onValueChange(it) },
                     enabled = enabled,
                     singleLine = singleLine,
                     textStyle = textStyle.copy(color = colors.onSurface),

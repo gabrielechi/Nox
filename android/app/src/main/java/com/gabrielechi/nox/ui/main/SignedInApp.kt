@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gabrielechi.nox.AppGraph
@@ -142,10 +143,13 @@ fun SignedInApp(graph: AppGraph, session: ActiveSession, launchRequests: Mutable
     var newChatOpen by rememberSaveable { mutableStateOf(false) }
     var newChatFocus by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
     val newChat = remember(session) {
         NewChatModel(
             session.service, scope, session.username,
             onOpen = {
+                // The conversation opens to be read: the keyboard of the bar leaves with it.
+                focus.clearFocus()
                 newChatOpen = false
                 tab = HomeTab.Chats
                 navigator.open(Destination.Conversation(it))

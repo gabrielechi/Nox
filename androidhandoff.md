@@ -287,6 +287,9 @@ Una volta sola, nelle impostazioni del repository su GitHub:
   vettoriale di 14 facce (`Owl`). Tolti lo sfondo "aurora", la barra a pillola e Manrope.
 - Tastiera: `Modifier.keepAboveKeyboard()` va messo sul gruppo campo + pulsante, dentro un contenitore che scorre con
   `imePadding()`; segue ogni passo dell'animazione della tastiera e la crescita del gruppo (un errore sotto il campo).
+- Tra un passo e l'altro dell'accesso la tastiera non si chiude mai: mentre il server risponde il campo è `busy` (ignora
+  ciò che si scrive ma tiene il focus), non `enabled = false`, e il campo del passo nuovo prende il focus. Chiusa e
+  riaperta subito, a volte Android perde la riapertura e la tastiera non compare. Lo stesso vale per "Nuova chat".
 - Accesso: il modulo lascia il posto a una pagina intera (`UnlockingPage`) in cui le facce del gufo si accendono a turno;
   il gufo è lo stesso elemento nelle due pagine. `AuthModel.signedIn` evita che il modulo ricompaia.
 - Finestre (`WindowLayout`, segue la finestra e non il dispositivo): sotto 600 dp una pagina e navigazione in basso; da

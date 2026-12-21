@@ -57,7 +57,7 @@ fun NewChatBar(
                 onValueChange = actions::usernameChanged,
                 placeholder = tr("ChatNewPlaceholder"),
                 leadingIcon = NoxIcons.AtSign,
-                enabled = !state.busy,
+                busy = state.busy,
                 error = state.error,
                 supporting = if (state.busy) tr("ChatNewChecking", state.username) else null,
                 focusRequester = requester,
