@@ -305,7 +305,6 @@ private fun HomeScreen(
             )
         }
     }
-
 }
 
 @Composable
