@@ -102,8 +102,8 @@ fun AuthScreen(state: AuthUiState, actions: AuthActions, onLanguage: () -> Unit,
             AnimatedContent(
                 targetState = working,
                 transitionSpec = {
-                    if (targetState) fadeIn(NoxMotion.enter(420)) togetherWith (fadeOut(NoxMotion.exit(200)) + slideOutVertically(NoxMotion.offset) { it / 12 })
-                    else (fadeIn(NoxMotion.enter()) + slideInVertically(NoxMotion.offset) { it / 12 }) togetherWith fadeOut(NoxMotion.exit(200))
+                    if (targetState) fadeIn(NoxMotion.enterAfter(NoxMotion.SHORT, 420)) togetherWith (fadeOut(NoxMotion.exit()) + slideOutVertically(NoxMotion.offset) { it / 12 })
+                    else (fadeIn(NoxMotion.enterAfter(NoxMotion.SHORT)) + slideInVertically(NoxMotion.offset) { it / 12 }) togetherWith fadeOut(NoxMotion.exit())
                 },
                 label = "auth-page",
             ) { unlocking ->

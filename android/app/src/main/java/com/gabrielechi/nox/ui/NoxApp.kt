@@ -2,11 +2,9 @@ package com.gabrielechi.nox.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +33,7 @@ import com.gabrielechi.nox.platform.FileActions
 import com.gabrielechi.nox.platform.findActivity
 import com.gabrielechi.nox.ui.auth.AuthModel
 import com.gabrielechi.nox.ui.auth.AuthScreen
+import com.gabrielechi.nox.ui.components.GraphPaper
 import com.gabrielechi.nox.ui.lock.LockScreen
 import com.gabrielechi.nox.ui.main.SignedInApp
 import com.gabrielechi.nox.ui.navigation.LaunchRequest
@@ -64,13 +63,13 @@ fun NoxApp(graph: AppGraph, launchRequests: MutableStateFlow<LaunchRequest?>) {
 
     NoxTheme(mode = settings.theme) {
         CompositionLocalProvider(LocalLanguage provides language, LocalNotices provides notices) {
-            Box(Modifier.fillMaxSize()) {
+            // The same paper under every page: it stays still while one leaves and the next one comes.
+            GraphPaper(Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = state,
                     contentKey = { (it as? SessionState.Active)?.session ?: "signed-out" },
                     transitionSpec = {
-                        // Both sides are drawn on the same paper: only what stands on it changes.
-                        fadeIn(tween(320, delayMillis = 80, easing = NoxMotion.EmphasizedDecelerate)) togetherWith fadeOut(NoxMotion.exit(220))
+                        fadeIn(NoxMotion.enterAfter(NoxMotion.SHORT)) togetherWith fadeOut(NoxMotion.exit())
                     },
                     label = "session",
                 ) { current ->

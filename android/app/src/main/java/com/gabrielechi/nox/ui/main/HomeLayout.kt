@@ -180,7 +180,7 @@ fun ChatPanes(
             modifier = Modifier.weight(1f).fillMaxHeight(),
             transitionSpec = {
                 val leaving: ExitTransition = fadeOut(NoxMotion.exit(110))
-                val entering: EnterTransition = fadeIn(NoxMotion.enter(240)) + slideInHorizontally(NoxMotion.offset) { it / 24 }
+                val entering: EnterTransition = fadeIn(NoxMotion.enterAfter(110, 240)) + slideInHorizontally(NoxMotion.offset) { it / 24 }
                 entering togetherWith leaving
             },
             label = "open-chat",
