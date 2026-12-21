@@ -60,6 +60,8 @@ data class SettingsUiState(
     val canLock: Boolean = true,
     val hasSavedPassword: Boolean = false,
     val notificationsAllowed: Boolean = true,
+    /** A newer version to download. */
+    val newVersion: String? = null,
 )
 
 interface SettingsActions {
@@ -69,6 +71,7 @@ interface SettingsActions {
     fun forgetPassword()
     fun exportArchive()
     fun importArchive()
+    fun downloadUpdate()
     fun licenses()
     fun logout()
 }
@@ -170,6 +173,10 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
 
             SettingsGroup(tr("AndroidAbout")) {
                 SettingsRow(NoxIcons.Info, "NOX", subtitle = tr("AndroidVersion", state.version))
+                if (state.newVersion != null) {
+                    SettingsDivider()
+                    SettingsRow(NoxIcons.Download, tr("UpdateAvailableTitle"), subtitle = tr("AndroidVersion", state.newVersion), onClick = actions::downloadUpdate)
+                }
                 SettingsDivider()
                 SettingsRow(NoxIcons.FileText, tr("AndroidLicenses"), onClick = actions::licenses, tint = colors.secondary)
                 SettingsDivider()

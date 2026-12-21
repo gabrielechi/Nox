@@ -1,12 +1,19 @@
 package com.gabrielechi.nox.ui.conversation
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -37,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +77,8 @@ import com.gabrielechi.nox.ui.icons.NoxIcons
 import com.gabrielechi.nox.ui.theme.NoxMotion
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.tr
+import com.gabrielechi.nox.ui.verify.FingerprintCheckCard
+import com.gabrielechi.nox.ui.verify.FingerprintCheckState
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -85,11 +95,19 @@ data class ConversationUiState(
     val progress: Map<UUID, Float> = emptyMap(),
     val text: String = "",
     val staged: List<StagedFile> = emptyList(),
+    /** The messages are still being read from the archive: nothing is shown yet, not even "No messages". */
+    val loading: Boolean = false,
+    /** Someone new, not in the archive yet: only the fingerprint check can start this conversation. */
+    val preview: Boolean = false,
+    /** The fingerprint check, in place of the composer. */
+    val check: FingerprintCheckState? = null,
 )
 
 interface ConversationActions : BubbleActions {
     fun back()
     fun verify()
+    fun checkCode(value: String)
+    fun cancelCheck()
     fun ignoreIdentity()
     fun text(value: String)
     fun send()
@@ -100,12 +118,28 @@ interface ConversationActions : BubbleActions {
     fun delete()
 }
 
-/** A conversation: header, banner, messages from the bottom, the composer (or "verify to reply"). */
+/** What is at the bottom of a conversation. */
+private sealed interface BottomSlot {
+    data class Check(val state: FingerprintCheckState) : BottomSlot
+    data object Composer : BottomSlot
+    data object VerifyToReply : BottomSlot
+    data object Nothing : BottomSlot
+}
+
+private fun ConversationUiState.bottomSlot(): BottomSlot = when {
+    check != null -> BottomSlot.Check(check)
+    preview -> BottomSlot.Nothing
+    canWrite -> BottomSlot.Composer
+    else -> BottomSlot.VerifyToReply
+}
+
+/** A conversation: header, banner, messages from the bottom, the composer (or the fingerprint check in its place). */
 @Composable
 fun ConversationScreen(
     state: ConversationUiState,
     actions: ConversationActions,
     listState: LazyListState = rememberLazyListState(),
+    autoFocus: Boolean = true,
     avatar: @Composable (Modifier) -> Unit = { Avatar(state.username, it, fingerprint = state.fingerprint, verified = state.verified && !state.isSelf) },
 ) {
     val colors = NoxTheme.colors
@@ -115,18 +149,30 @@ fun ConversationScreen(
     val scope = rememberCoroutineScope()
     val atBottom by remember { derivedStateOf { listState.firstVisibleItemIndex <= 1 } }
 
+    // The list stays on the message it was showing, so one added at the end would be left under the composer: whoever
+    // is at the end follows it, whoever is reading further up is not moved.
+    val newest = state.items.firstOrNull()?.key
+    val shown = remember { mutableStateOf(newest) }
+    SideEffect {
+        if (shown.value == newest) return@SideEffect
+        shown.value = newest
+        if (atBottom) listState.requestScrollToItem(0)
+    }
+
     Box(Modifier.fillMaxSize().background(colors.background)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val bubbleWidth = maxWidth * 0.8f
-            if (state.items.isEmpty()) {
+            // The fingerprint's card takes its place too.
+            if (state.items.isEmpty() && !state.loading && state.check == null) {
                 EmptyState(
                     icon = if (state.isSelf) NoxIcons.Smartphone else NoxIcons.ShieldCheck,
                     title = if (state.isSelf) tr("ChatYourDevicesOnly") else state.title,
                     text = if (state.isSelf) tr("ChatEmptySelf") else tr("ChatEmpty", state.title),
-                    modifier = Modifier.align(Alignment.Center).padding(top = with(density) { topHeight.toDp() }),
+                    modifier = Modifier.align(Alignment.Center).padding(top = with(density) { topHeight.toDp() }, bottom = with(density) { bottomHeight.toDp() }),
                 )
             }
-            LazyColumn(
+            // Drawn once the messages are there, already at the last one: no frame of an empty or half-filled list.
+            if (!state.loading) LazyColumn(
                 state = listState,
                 reverseLayout = true,
                 modifier = Modifier.fillMaxSize(),
@@ -158,7 +204,8 @@ fun ConversationScreen(
                 .onSizeChanged { topHeight = it.height },
         ) {
             ConversationTopBar(state, actions, avatar)
-            AnimatedVisibility(state.banner != null, enter = expandVertically(NoxMotion.size) + fadeIn(), exit = shrinkVertically(NoxMotion.size) + fadeOut()) {
+            // While the fingerprint is being compared its card says it all.
+            AnimatedVisibility(state.banner != null && state.check == null, enter = expandVertically(NoxMotion.size) + fadeIn(), exit = shrinkVertically(NoxMotion.size) + fadeOut()) {
                 state.banner?.let { Banner(it, state.title, actions) }
             }
         }
@@ -167,31 +214,52 @@ fun ConversationScreen(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                // Never taller than what is left under the header: the check scrolls on a small screen.
+                .padding(top = with(density) { topHeight.toDp() })
                 .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.9f), colors.background)))
                 // Measured with the navigation bar and the keyboard: the last message stays above both.
                 .onSizeChanged { bottomHeight = it.height }
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
-            if (state.canWrite) {
-                Composer(
-                    text = state.text,
-                    onText = actions::text,
-                    staged = state.staged,
-                    onRemoveStaged = actions::removeStaged,
-                    onPickMedia = actions::pickMedia,
-                    onPickFiles = actions::pickFiles,
-                    onSend = {
-                        actions.send()
-                        scope.launch { listState.animateScrollToItem(0) }
-                    },
-                )
-            } else {
-                VerifyToReply(
-                    text = if (state.banner == ConversationBanner.IdentityChanged) tr("AndroidIdentityChangedReply") else tr("AndroidVerifyToReply"),
-                    actionLabel = if (state.banner == ConversationBanner.IdentityChanged) tr("ChatVerifyAndAccept") else tr("ChatVerify"),
-                    onVerify = actions::verify,
-                )
+            AnimatedContent(
+                targetState = state.bottomSlot(),
+                contentKey = { it::class },
+                transitionSpec = {
+                    (slideInVertically(NoxMotion.offset) { it / 3 } + fadeIn(NoxMotion.enter())) togetherWith
+                        (slideOutVertically(NoxMotion.offset) { it / 3 } + fadeOut(NoxMotion.exit(140))) using SizeTransform(clip = false)
+                },
+                contentAlignment = Alignment.BottomCenter,
+                label = "bottom-slot",
+            ) { slot ->
+                when (slot) {
+                    is BottomSlot.Check -> FingerprintCheckCard(
+                        username = state.title,
+                        state = slot.state,
+                        onCode = actions::checkCode,
+                        onCancel = actions::cancelCheck,
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        autoFocus = autoFocus,
+                    )
+                    BottomSlot.Composer -> Composer(
+                        text = state.text,
+                        onText = actions::text,
+                        staged = state.staged,
+                        onRemoveStaged = actions::removeStaged,
+                        onPickMedia = actions::pickMedia,
+                        onPickFiles = actions::pickFiles,
+                        onSend = {
+                            actions.send()
+                            scope.launch { listState.animateScrollToItem(0) }
+                        },
+                    )
+                    BottomSlot.VerifyToReply -> VerifyToReply(
+                        text = if (state.banner == ConversationBanner.IdentityChanged) tr("AndroidIdentityChangedReply") else tr("AndroidVerifyToReply"),
+                        actionLabel = if (state.banner == ConversationBanner.IdentityChanged) tr("ChatVerifyAndAccept") else tr("ChatVerify"),
+                        onVerify = actions::verify,
+                    )
+                    BottomSlot.Nothing -> Spacer(Modifier.fillMaxWidth())
+                }
             }
         }
 
@@ -217,11 +285,12 @@ fun ConversationScreen(
 private fun ConversationTopBar(state: ConversationUiState, actions: ConversationActions, avatar: @Composable (Modifier) -> Unit) {
     val colors = NoxTheme.colors
     var menu by remember { mutableStateOf(false) }
+    val canVerify = !state.isSelf && state.check == null && !state.preview
     NoxTopBar(
         onBack = actions::back,
         title = {
             Row(
-                Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = !state.isSelf, onClick = actions::verify).padding(4.dp),
+                Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = canVerify, onClick = actions::verify).padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 avatar(Modifier.size(42.dp))
@@ -245,13 +314,13 @@ private fun ConversationTopBar(state: ConversationUiState, actions: Conversation
             }
         },
         actions = {
-            if (!state.isSelf) {
+            if (canVerify) {
                 IconCircleButton(NoxIcons.Fingerprint, tr("ChatVerify"), actions::verify, tint = colors.onSurfaceVariant)
             }
-            Box {
+            if (!state.preview) Box {
                 IconCircleButton(NoxIcons.More, tr("ChatMoreActions"), { menu = true }, tint = colors.onSurfaceVariant)
                 DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(20.dp), containerColor = colors.surfaceContainerHighest) {
-                    if (!state.isSelf) MenuItem(NoxIcons.Fingerprint, tr("ChatVerifyFingerprint")) { menu = false; actions.verify() }
+                    if (canVerify) MenuItem(NoxIcons.Fingerprint, tr("ChatVerifyFingerprint")) { menu = false; actions.verify() }
                     MenuItem(NoxIcons.History, tr("ChatClear")) { menu = false; actions.clear() }
                     MenuItem(NoxIcons.Trash, tr("ChatDelete"), colors.error) { menu = false; actions.delete() }
                 }

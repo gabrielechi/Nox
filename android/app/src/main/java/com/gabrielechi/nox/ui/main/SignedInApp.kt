@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -54,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,14 +71,17 @@ import androidx.compose.ui.unit.dp
 import com.gabrielechi.nox.AppGraph
 import com.gabrielechi.nox.BuildConfig
 import com.gabrielechi.nox.core.chat.ChatFormat
+import com.gabrielechi.nox.core.chat.RecipientCheck
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.core.userFacingError
 import com.gabrielechi.nox.data.ActiveSession
 import com.gabrielechi.nox.platform.Biometrics
+import com.gabrielechi.nox.platform.FileActions
 import com.gabrielechi.nox.ui.LocalNotices
 import com.gabrielechi.nox.ui.chats.ChatListScreen
 import com.gabrielechi.nox.ui.chats.ChatListUiState
 import com.gabrielechi.nox.ui.chats.ConversationRow
+import com.gabrielechi.nox.ui.chats.NewChatModel
 import com.gabrielechi.nox.ui.components.AuroraBackground
 import com.gabrielechi.nox.ui.components.Avatar
 import com.gabrielechi.nox.ui.components.EdgeFade
@@ -98,6 +103,7 @@ import com.gabrielechi.nox.ui.navigation.Destination
 import com.gabrielechi.nox.ui.navigation.HomeTab
 import com.gabrielechi.nox.ui.navigation.LaunchRequest
 import com.gabrielechi.nox.ui.navigation.Navigator
+import com.gabrielechi.nox.ui.navigation.NewContact
 import com.gabrielechi.nox.ui.rememberArchiveValue
 import com.gabrielechi.nox.ui.settings.LicensesSheet
 import com.gabrielechi.nox.ui.settings.SettingsActions
@@ -106,8 +112,6 @@ import com.gabrielechi.nox.ui.settings.SettingsUiState
 import com.gabrielechi.nox.ui.theme.NoxMotion
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.tr
-import com.gabrielechi.nox.ui.verify.NewChatSheet
-import com.gabrielechi.nox.ui.verify.VerifyFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -124,6 +128,13 @@ fun SignedInApp(graph: AppGraph, session: ActiveSession, launchRequests: Mutable
     val notices = LocalNotices.current
     var tab by rememberSaveable { mutableStateOf(HomeTab.Chats) }
     var shareRequest by remember { mutableStateOf<LaunchRequest.Share?>(null) }
+
+    // The list of chats, kept while a conversation is on top: coming back finds it as it was.
+    val listState = rememberLazyListState()
+    val rows by rememberArchiveValue(session.store, null as List<ConversationRow>?) {
+        val fingerprints = runCatching { session.service.contacts().associate { it.username.lowercase(Locale.ROOT) to it.fingerprint } }.getOrDefault(emptyMap())
+        session.store.conversations().map { ConversationRow.from(it, session.username, fingerprints) }
+    }
 
     // Requests from outside: a tapped notification opens its conversation, shared files ask where to send them.
     val request by launchRequests.collectAsState()
@@ -169,7 +180,11 @@ fun SignedInApp(graph: AppGraph, session: ActiveSession, launchRequests: Mutable
                     session = session,
                     tab = tab,
                     onTab = { tab = it },
+                    chats = rows,
+                    listState = listState,
                     onOpen = { navigator.open(Destination.Conversation(it)) },
+                    // Someone not trusted yet: the fingerprint is compared in the conversation, as on the desktop.
+                    onCheck = { check -> navigator.open(NewContact(check, preview = session.store.find(check.username) == null)) },
                     sharedScope = this@SharedTransitionLayout,
                     animatedScope = this@AnimatedContent,
                 )
@@ -179,6 +194,8 @@ fun SignedInApp(graph: AppGraph, session: ActiveSession, launchRequests: Mutable
                     username = destination.username,
                     drafts = drafts,
                     onBack = navigator::back,
+                    newContact = navigator.newContact?.takeIf { it.username == destination.username },
+                    onNewContactChecked = navigator::newContactChecked,
                     avatar = { modifier, state ->
                         with(this@SharedTransitionLayout) {
                             Avatar(
@@ -218,19 +235,31 @@ private fun HomeScreen(
     session: ActiveSession,
     tab: HomeTab,
     onTab: (HomeTab) -> Unit,
+    chats: List<ConversationRow>?,
+    listState: LazyListState,
     onOpen: (String) -> Unit,
+    onCheck: (RecipientCheck) -> Unit,
     sharedScope: SharedTransitionScope,
     animatedScope: AnimatedVisibilityScope,
 ) {
     val scope = rememberCoroutineScope()
-    var newChat by remember { mutableStateOf(false) }
-    val verifyFlow = remember(session) { VerifyFlow(session.service, scope) }
-    val listState = rememberLazyListState()
-    val rows by rememberArchiveValue(session.store, emptyList<ConversationRow>()) {
-        val fingerprints = runCatching { session.service.contacts().associate { it.username.lowercase(Locale.ROOT) to it.fingerprint } }.getOrDefault(emptyMap())
-        session.store.conversations().map { ConversationRow.from(it, session.username, fingerprints) }
+    var newChatOpen by remember { mutableStateOf(false) }
+    val open by rememberUpdatedState(onOpen)
+    val check by rememberUpdatedState(onCheck)
+    val newChat = remember(session) {
+        NewChatModel(
+            session.service, scope, session.username,
+            onOpen = { newChatOpen = false; open(it) },
+            onCheck = { newChatOpen = false; check(it) },
+        )
     }
+    val rows = chats.orEmpty()
     val unread = rows.sumOf { it.unread }
+    val closeNewChat = {
+        newChatOpen = false
+        newChat.clear()
+    }
+    BackHandler(enabled = newChatOpen && tab == HomeTab.Chats) { closeNewChat() }
 
     AuroraBackground(Modifier.fillMaxSize(), strength = 0.55f) {
         AnimatedContent(
@@ -243,7 +272,7 @@ private fun HomeScreen(
             label = "home-tab",
         ) { current ->
             when (current) {
-                HomeTab.Chats -> ChatsTab(session, rows, listState, onOpen, onNewChat = { newChat = true }, onProfile = { onTab(HomeTab.Settings) }, sharedScope, animatedScope)
+                HomeTab.Chats -> ChatsTab(session, chats, listState, onOpen, newChat, newChatOpen, onProfile = { onTab(HomeTab.Settings) }, sharedScope, animatedScope)
                 HomeTab.Contacts -> ContactsTab(session, onOpen)
                 HomeTab.Settings -> SettingsTab(graph, session)
             }
@@ -254,12 +283,15 @@ private fun HomeScreen(
         val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 14.dp)) {
             AnimatedVisibility(
-                tab == HomeTab.Chats && rows.isNotEmpty(),
+                tab == HomeTab.Chats && rows.isNotEmpty() && !newChatOpen,
                 enter = scaleIn(NoxMotion.bouncy()) + fadeIn(),
                 exit = scaleOut() + fadeOut(),
                 modifier = Modifier.align(Alignment.End).padding(end = 20.dp, bottom = 14.dp),
             ) {
-                NewChatButton(expanded) { newChat = true }
+                NewChatButton(expanded) {
+                    newChatOpen = true
+                    scope.launch { listState.animateScrollToItem(0) }
+                }
             }
             PillNavigationBar(
                 items = listOf(
@@ -274,19 +306,6 @@ private fun HomeScreen(
         }
     }
 
-    if (newChat) {
-        NewChatSheet(
-            flow = verifyFlow,
-            onDismiss = { newChat = false; verifyFlow.reset(); verifyFlow.username = "" },
-            onOpen = { name ->
-                newChat = false
-                verifyFlow.reset()
-                verifyFlow.username = ""
-                onOpen(name)
-            },
-            selfName = session.username,
-        )
-    }
 }
 
 @Composable
@@ -314,10 +333,11 @@ private fun NewChatButton(expanded: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ChatsTab(
     session: ActiveSession,
-    rows: List<ConversationRow>,
-    listState: androidx.compose.foundation.lazy.LazyListState,
+    chats: List<ConversationRow>?,
+    listState: LazyListState,
     onOpen: (String) -> Unit,
-    onNewChat: () -> Unit,
+    newChat: NewChatModel,
+    newChatOpen: Boolean,
     onProfile: () -> Unit,
     sharedScope: SharedTransitionScope,
     animatedScope: AnimatedVisibilityScope,
@@ -326,10 +346,15 @@ private fun ChatsTab(
     val connected by session.chat.realtimeConnected.collectAsState()
     val chatAvailable by session.chat.serverSupportsChat.collectAsState()
     ChatListScreen(
-        state = ChatListUiState(session.username, rows, query, connected, !chatAvailable),
+        state = ChatListUiState(
+            session.username, chats.orEmpty(), query, connected, !chatAvailable,
+            loading = chats == null,
+            newChat = newChat.state.takeIf { newChatOpen || chats?.isEmpty() == true },
+            newChatFocused = newChatOpen,
+        ),
         onQuery = { query = it },
         onOpen = onOpen,
-        onNewChat = onNewChat,
+        newChat = newChat,
         onProfile = onProfile,
         listState = listState,
         avatar = { row, modifier ->
@@ -403,6 +428,7 @@ private fun SettingsTab(graph: AppGraph, session: ActiveSession) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val settings by graph.settings.values.collectAsState()
+    val updates by graph.updates.values.collectAsState()
     var licenses by remember { mutableStateOf(false) }
     var logout by remember { mutableStateOf(false) }
     var savedPassword by remember { mutableStateOf(graph.savedPasswords.has(session.serverUrl, session.username)) }
@@ -457,6 +483,7 @@ private fun SettingsTab(graph: AppGraph, session: ActiveSession) {
         canLock = Biometrics.canLock(context),
         hasSavedPassword = savedPassword,
         notificationsAllowed = notificationsAllowed,
+        newVersion = updates.available?.versionName,
     )
     val actions = remember(session) {
         object : SettingsActions {
@@ -479,6 +506,9 @@ private fun SettingsTab(graph: AppGraph, session: ActiveSession) {
             }
             override fun exportArchive() = exporter.launch(session.username.lowercase(Locale.ROOT) + ".noxchat")
             override fun importArchive() = importer.launch(arrayOf("*/*"))
+            override fun downloadUpdate() {
+                graph.updates.values.value.available?.let { FileActions.browse(context, it.url)?.let(notices::show) }
+            }
             override fun licenses() {
                 licenses = true
             }

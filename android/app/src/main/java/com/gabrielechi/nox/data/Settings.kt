@@ -21,6 +21,8 @@ data class AppSettings(
     val appLock: Boolean = false,
     /** Asked once after the first sign-in (Android 13+). */
     val notificationPermissionAsked: Boolean = false,
+    /** versionCode of the update the user does not want to be offered again (0: none). */
+    val dismissedUpdate: Int = 0,
 )
 
 class SettingsStore(context: Context) {
@@ -52,6 +54,7 @@ class SettingsStore(context: Context) {
             backgroundConnection = getBoolean(BACKGROUND, false),
             appLock = getBoolean(APP_LOCK, false),
             notificationPermissionAsked = getBoolean(PERMISSION_ASKED, false),
+            dismissedUpdate = getInt(DISMISSED_UPDATE, 0),
         )
     }
 
@@ -66,6 +69,7 @@ class SettingsStore(context: Context) {
         putBoolean(BACKGROUND, values.backgroundConnection)
         putBoolean(APP_LOCK, values.appLock)
         putBoolean(PERMISSION_ASKED, values.notificationPermissionAsked)
+        putInt(DISMISSED_UPDATE, values.dismissedUpdate)
     }
 
     private companion object {
@@ -80,5 +84,6 @@ class SettingsStore(context: Context) {
         const val BACKGROUND = "background_connection"
         const val APP_LOCK = "app_lock"
         const val PERMISSION_ASKED = "notification_permission_asked"
+        const val DISMISSED_UPDATE = "dismissed_update"
     }
 }

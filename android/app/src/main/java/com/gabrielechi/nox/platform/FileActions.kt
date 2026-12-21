@@ -39,6 +39,14 @@ object FileActions {
         }
     }
 
+    /** Opens a web address in the browser. */
+    fun browse(context: Context, url: String): String? = try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        null
+    } catch (_: ActivityNotFoundException) {
+        Texts.t("AndroidNoAppToOpenLink")
+    }
+
     /** Only content URIs can be handed to other apps (an archive imported from a desktop holds paths). */
     private fun uriOf(reference: String): Uri? = reference.takeIf { it.startsWith("content:") }?.let(Uri::parse)
 }

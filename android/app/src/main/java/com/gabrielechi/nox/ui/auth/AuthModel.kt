@@ -13,6 +13,7 @@ import com.gabrielechi.nox.core.account.PasswordRules
 import com.gabrielechi.nox.core.account.PasswordStrength
 import com.gabrielechi.nox.core.api.ApiClient
 import com.gabrielechi.nox.core.api.ApiException
+import com.gabrielechi.nox.core.api.PublicServer
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.core.userFacingError
 import com.gabrielechi.nox.platform.Biometrics
@@ -33,6 +34,8 @@ enum class AuthBusy { Connecting, Checking, SigningIn, Registering }
 data class AuthUiState(
     val step: AuthStep = AuthStep.Server,
     val server: String = "",
+    /** "Use the public server": fills in its address and connects. */
+    val usePublicServer: Boolean = false,
     val serverUrl: String? = null,
     val username: String = "",
     val password: String = "",
@@ -56,6 +59,7 @@ data class AuthUiState(
 /** The actions of the sign-in screen. */
 interface AuthActions {
     fun serverChanged(value: String)
+    fun usePublicServerChanged(value: Boolean)
     fun usernameChanged(value: String)
     fun passwordChanged(value: String)
     fun confirmChanged(value: String)
@@ -82,6 +86,7 @@ class AuthModel(
     private val graph: AppGraph,
     private val activity: FragmentActivity,
     private val scope: CoroutineScope,
+    private val publicServer: String = PublicServer.HOST,
 ) : AuthActions {
     var state by mutableStateOf(initialState())
         private set
@@ -113,7 +118,7 @@ class AuthModel(
         state = change(state)
     }
 
-    override fun serverChanged(value: String) = update { it.copy(server = value.trim(), error = null) }
+    override fun serverChanged(value: String) = update { it.copy(server = value.trim(), usePublicServer = false, error = null) }
     override fun usernameChanged(value: String) = update { it.copy(username = value.trim(), error = null) }
     override fun confirmChanged(value: String) = update { it.copy(confirm = value, error = null) }
     override fun rememberChanged(value: Boolean) = update { it.copy(remember = value) }
@@ -127,6 +132,13 @@ class AuthModel(
                 if (state.password == value) update { it.copy(strength = level) }
             }
         }
+    }
+
+    /** As if the user had typed the public server and pressed Connect; off again when it does not answer. */
+    override fun usePublicServerChanged(value: Boolean) {
+        if (state.busy != null || state.step != AuthStep.Server) return
+        update { it.copy(usePublicServer = value, server = if (value) publicServer else it.server, error = null) }
+        if (value) connect()
     }
 
     override fun connect() = work(AuthBusy.Connecting) {
@@ -156,7 +168,8 @@ class AuthModel(
     override fun signIn() {
         val password = state.password
         if (password.isEmpty()) {
-            update { it.copy(error = Texts.t("PasswordIsRequired")) }
+            // The saved password is asked for by signing in without typing one, as with Windows Hello and the Keychain.
+            if (state.hasSavedPassword) unlockWithBiometrics() else update { it.copy(error = Texts.t("PasswordIsRequired")) }
             return
         }
         work(AuthBusy.SigningIn) { signInWith(password, saved = false) }
@@ -253,15 +266,15 @@ class AuthModel(
     override fun back() = update {
         job?.cancel()
         when (it.step) {
-            AuthStep.Server -> it
-            AuthStep.Username -> it.copy(step = AuthStep.Server, error = null)
+            AuthStep.Server -> it.copy(usePublicServer = false)
+            AuthStep.Username -> it.copy(step = AuthStep.Server, error = null, usePublicServer = false)
             AuthStep.SignIn, AuthStep.Register -> it.copy(step = AuthStep.Username, password = "", confirm = "", error = null, busy = null)
         }
     }
 
     override fun changeServer() = update {
         job?.cancel()
-        it.copy(step = AuthStep.Server, password = "", confirm = "", error = null, busy = null)
+        it.copy(step = AuthStep.Server, password = "", confirm = "", error = null, busy = null, usePublicServer = false)
     }
 
     override fun otherAccount() = update {
@@ -295,7 +308,7 @@ class AuthModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                update { it.copy(error = userFacingError(e)) }
+                update { it.copy(error = userFacingError(e), usePublicServer = it.usePublicServer && it.step != AuthStep.Server) }
             } finally {
                 update { it.copy(busy = null) }
             }

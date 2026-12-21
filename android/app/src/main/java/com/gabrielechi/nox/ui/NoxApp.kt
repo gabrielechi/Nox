@@ -22,11 +22,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.lifecycleScope
 import com.gabrielechi.nox.AppGraph
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.data.SessionState
 import com.gabrielechi.nox.platform.Biometrics
+import com.gabrielechi.nox.platform.FileActions
 import com.gabrielechi.nox.platform.findActivity
 import com.gabrielechi.nox.ui.auth.AuthModel
 import com.gabrielechi.nox.ui.auth.AuthScreen
@@ -50,6 +52,12 @@ fun NoxApp(graph: AppGraph, launchRequests: MutableStateFlow<LaunchRequest?>) {
     val activity = LocalContext.current.findActivity() ?: return
 
     LaunchedEffect(Unit) { graph.sessions.notices.collect { notices.show(it) } }
+
+    val updates by graph.updates.values.collectAsState()
+    LifecycleStartEffect(Unit) {
+        val check = scope.launch { graph.updates.refresh() }
+        onStopOrDispose { check.cancel() }
+    }
 
     NoxTheme(mode = settings.theme) {
         CompositionLocalProvider(LocalLanguage provides language, LocalNotices provides notices) {
@@ -75,6 +83,17 @@ fun NoxApp(graph: AppGraph, launchRequests: MutableStateFlow<LaunchRequest?>) {
                                     graph.settings.update { it.copy(language = if (it.language == Texts.ITALIAN) Texts.ENGLISH else Texts.ITALIAN) }
                                 },
                             )
+                            // Only here, never over a session, and before the saved password is unlocked.
+                            updates.toOffer(settings)?.takeIf { model.state.busy == null }?.let { update ->
+                                UpdateDialog(
+                                    update,
+                                    onDownload = {
+                                        graph.updates.postpone(forever = false)
+                                        FileActions.browse(activity, update.url)?.let(notices::show)
+                                    },
+                                    onLater = graph.updates::postpone,
+                                )
+                            }
                         }
                     }
                 }

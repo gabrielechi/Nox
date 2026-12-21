@@ -24,10 +24,11 @@ import com.gabrielechi.nox.ui.auth.AuthStep
 import com.gabrielechi.nox.ui.auth.AuthUiState
 import com.gabrielechi.nox.ui.chats.ChatListScreen
 import com.gabrielechi.nox.ui.chats.ChatListUiState
+import com.gabrielechi.nox.ui.chats.NewChatActions
+import com.gabrielechi.nox.ui.chats.NewChatUiState
 import com.gabrielechi.nox.ui.components.AuroraBackground
 import com.gabrielechi.nox.ui.components.EdgeFade
 import com.gabrielechi.nox.ui.components.NavItem
-import com.gabrielechi.nox.ui.components.NoxCard
 import com.gabrielechi.nox.ui.components.PillNavigationBar
 import com.gabrielechi.nox.ui.contacts.ContactRow
 import com.gabrielechi.nox.ui.contacts.ContactsScreen
@@ -45,7 +46,7 @@ import com.gabrielechi.nox.ui.settings.SettingsScreen
 import com.gabrielechi.nox.ui.settings.SettingsUiState
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.theme.ThemeMode
-import com.gabrielechi.nox.ui.verify.VerifyContent
+import com.gabrielechi.nox.ui.verify.FingerprintCheckState
 import com.gabrielechi.nox.ui.verify.VerifyKind
 import com.gabrielechi.nox.ui.verify.VerifyTarget
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
@@ -122,10 +123,18 @@ class ScreenshotTest(private val mode: ThemeMode) {
     }
 
     @Test
-    fun chats() = shot("05_chats") { Home { ChatListScreen(ChatListUiState("gabriele", Samples.rows), {}, {}, {}, {}) } }
+    fun chats() = shot("05_chats") { Home { ChatListScreen(ChatListUiState("gabriele", Samples.rows), {}, {}, NoNewChat, {}) } }
 
     @Test
-    fun chatsEmpty() = shot("06_chats_empty") { Home { ChatListScreen(ChatListUiState("gabriele", emptyList(), connected = false), {}, {}, {}, {}) } }
+    fun chatsEmpty() = shot("06_chats_empty") {
+        Home { ChatListScreen(ChatListUiState("gabriele", emptyList(), connected = false, newChat = NewChatUiState()), {}, {}, NoNewChat, {}) }
+    }
+
+    @Test
+    fun chatsNewChat() = shot("14_chats_new_chat") {
+        val bar = NewChatUiState("marco.rosi", error = Texts.t("RecipientNotFoundOrMissingThe"))
+        Home { ChatListScreen(ChatListUiState("gabriele", Samples.rows, newChat = bar), {}, {}, NoNewChat, {}) }
+    }
 
     @Test
     fun conversation() = shot("07_conversation") {
@@ -175,22 +184,44 @@ class ScreenshotTest(private val mode: ThemeMode) {
         )
     }
 
+    /** Someone new: the fingerprint is compared in the conversation, which does not exist yet. */
     @Test
     fun verify() = shot("10_verify") {
-        AuroraBackground(Modifier.fillMaxSize(), strength = 0.5f) {
-            NoxCard(Modifier.padding(16.dp).padding(top = 40.dp)) {
-                VerifyContent(
-                    target = VerifyTarget("marco.rossi", Samples.FINGERPRINT, VerifyKind.FirstUse),
-                    code = "E6",
-                    onCode = {},
-                    error = null,
-                    codeError = false,
-                    success = false,
-                    onIgnore = null,
-                    autoFocus = false,
-                )
-            }
-        }
+        ConversationScreen(
+            ConversationUiState(
+                username = "marco.rossi",
+                title = "marco.rossi",
+                preview = true,
+                check = FingerprintCheckState(VerifyTarget("marco.rossi", Samples.FINGERPRINT, VerifyKind.FirstUse), code = "B9"),
+            ),
+            NoConversation,
+            autoFocus = false,
+        )
+    }
+
+    /** The keys of a contact changed, and the characters typed do not match. */
+    @Test
+    fun verifyChangedKeys() = shot("15_verify_changed_keys") {
+        ConversationScreen(
+            ConversationUiState(
+                username = "elena_b",
+                title = "elena_b",
+                banner = ConversationBanner.IdentityChanged,
+                canWrite = false,
+                items = ChatItems.build(Samples.conversation().take(2), null),
+                check = FingerprintCheckState(
+                    VerifyTarget("elena_b", Samples.FINGERPRINT, VerifyKind.PendingIdentity),
+                    code = "B9E5", codeError = true, error = Texts.t("TheCharactersDoNotMatchCheck"),
+                ),
+            ),
+            NoConversation,
+            autoFocus = false,
+        )
+    }
+
+    @Test
+    fun authPublicServer() = shot("16_auth_public_server") {
+        AuthScreen(AuthUiState(usePublicServer = true, server = "srv2.noxft.it", busy = AuthBusy.Connecting), NoAuth, onLanguage = {}, language = "it")
     }
 
     @Test
@@ -220,6 +251,7 @@ class ScreenshotTest(private val mode: ThemeMode) {
                     version = "5.2.0",
                     archiveStats = "1,2 MB · 6 conversazioni · 418 messaggi",
                     hasSavedPassword = true,
+                    newVersion = "5.6.3",
                 ),
                 NoSettings,
             )
@@ -257,6 +289,7 @@ class ScreenshotTest(private val mode: ThemeMode) {
 
 private object NoAuth : AuthActions {
     override fun serverChanged(value: String) = Unit
+    override fun usePublicServerChanged(value: Boolean) = Unit
     override fun usernameChanged(value: String) = Unit
     override fun passwordChanged(value: String) = Unit
     override fun confirmChanged(value: String) = Unit
@@ -274,9 +307,17 @@ private object NoAuth : AuthActions {
     override fun resolveArchive(startOver: Boolean) = Unit
 }
 
+private object NoNewChat : NewChatActions {
+    override fun usernameChanged(value: String) = Unit
+    override fun start() = Unit
+    override fun startWithSelf() = Unit
+}
+
 private object NoConversation : ConversationActions {
     override fun back() = Unit
     override fun verify() = Unit
+    override fun checkCode(value: String) = Unit
+    override fun cancelCheck() = Unit
     override fun ignoreIdentity() = Unit
     override fun text(value: String) = Unit
     override fun send() = Unit
@@ -298,6 +339,7 @@ private object NoSettings : SettingsActions {
     override fun forgetPassword() = Unit
     override fun exportArchive() = Unit
     override fun importArchive() = Unit
+    override fun downloadUpdate() = Unit
     override fun licenses() = Unit
     override fun logout() = Unit
 }

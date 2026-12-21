@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -60,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -73,6 +75,7 @@ import com.gabrielechi.nox.ui.components.Avatar
 import com.gabrielechi.nox.ui.components.FingerprintBlock
 import com.gabrielechi.nox.ui.components.NoxCard
 import com.gabrielechi.nox.ui.components.NoxDialog
+import com.gabrielechi.nox.ui.components.NoxSwitch
 import com.gabrielechi.nox.ui.components.NoxTextField
 import com.gabrielechi.nox.ui.components.PrimaryButton
 import com.gabrielechi.nox.ui.components.SecondaryButton
@@ -260,6 +263,8 @@ private fun continueLabel(text: String) = text.removeSuffix("→").trim()
 @Composable
 private fun ServerStep(state: AuthUiState, actions: AuthActions) = Column {
     StepTitle(tr("Server"), null)
+    PublicServerSwitch(state.usePublicServer, actions::usePublicServerChanged, enabled = state.busy == null)
+    Spacer(Modifier.height(16.dp))
     NoxTextField(
         value = state.server,
         onValueChange = actions::serverChanged,
@@ -273,6 +278,21 @@ private fun ServerStep(state: AuthUiState, actions: AuthActions) = Column {
     )
     Spacer(Modifier.height(24.dp))
     PrimaryButton(tr("Connect"), actions::connect, Modifier.fillMaxWidth(), loading = state.busy == AuthBusy.Connecting, icon = NoxIcons.ArrowRight)
+}
+
+@Composable
+private fun PublicServerSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(tr("UsePublicServer"), style = MaterialTheme.typography.titleSmall, color = NoxTheme.colors.onSurface, modifier = Modifier.weight(1f))
+        NoxSwitch(checked, onCheckedChange = null, enabled = enabled)
+    }
 }
 
 @Composable

@@ -3,6 +3,7 @@ package com.gabrielechi.nox.ui.conversation
 import android.content.ClipData
 import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
@@ -45,11 +47,11 @@ import com.gabrielechi.nox.ui.components.SettingsRow
 import com.gabrielechi.nox.ui.components.TextAction
 import com.gabrielechi.nox.ui.components.Tone
 import com.gabrielechi.nox.ui.icons.NoxIcons
+import com.gabrielechi.nox.ui.navigation.NewContact
 import com.gabrielechi.nox.ui.rememberArchiveValue
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.tr
-import com.gabrielechi.nox.ui.verify.VerifyFlow
-import com.gabrielechi.nox.ui.verify.VerifySheet
+import com.gabrielechi.nox.ui.verify.FingerprintCheck
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -64,7 +66,10 @@ class Drafts {
     fun key(username: String) = username.lowercase(Locale.ROOT)
 }
 
-/** The conversation with its data: archive, sending, downloads, pickers, verification. */
+/**
+ * The conversation with its data: archive, sending, downloads, pickers, verification. [newContact] is set when "New
+ * chat" opened it to compare the fingerprint; [onNewContactChecked] when that check is over and the conversation stays.
+ */
 @Composable
 fun ConversationRoute(
     session: ActiveSession,
@@ -72,6 +77,8 @@ fun ConversationRoute(
     username: String,
     drafts: Drafts,
     onBack: () -> Unit,
+    newContact: NewContact? = null,
+    onNewContactChecked: () -> Unit = {},
     avatar: (@Composable (Modifier, ConversationUiState) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -106,10 +113,12 @@ fun ConversationRoute(
 
     val downloading = remember { mutableStateListOf<UUID>() }
     val progress = remember { mutableStateMapOf<UUID, Float>() }
-    var verifyOpen by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<ChatItem.Bubble?>(null) }
     var confirm by remember { mutableStateOf<String?>(null) }
-    val verifyFlow = remember(username) { VerifyFlow(service, scope) }
+    val check = remember(username) { FingerprintCheck(service, scope).also { if (newContact != null) it.open(newContact.check) } }
+    LaunchedEffect(newContact) {
+        if (newContact != null && check.state?.target?.check !== newContact.check) check.open(newContact.check)
+    }
 
     // Progress of uploads and downloads, read a few times a second while something moves.
     val transferring = archive?.items?.filterIsInstance<ChatItem.Bubble>()
@@ -139,7 +148,9 @@ fun ConversationRoute(
     }
 
     val data = archive
-    val conversation = data?.conversation
+    // Known before the messages are read, so the composer (or what replaces it) is right from the first frame.
+    val opened = remember(username) { store.find(username) }
+    val conversation = if (data != null) data.conversation else opened
     val isSelf = service.isSelf(username)
     val banner = conversation?.banner(isSelf)
     val state = ConversationUiState(
@@ -149,20 +160,32 @@ fun ConversationRoute(
         verified = conversation?.verified == true,
         fingerprint = data?.fingerprint,
         banner = banner,
-        canWrite = conversation == null || isSelf || (!conversation.awaitsVerification && conversation.pendingIdentity == null),
+        canWrite = isSelf || (conversation != null && !conversation.awaitsVerification && conversation.pendingIdentity == null),
         items = data?.items.orEmpty(),
         progress = progress.toMap(),
         text = drafts.texts[draftKey].orEmpty(),
         staged = drafts.files[draftKey].orEmpty().map { StagedFile(it.reference, it.name, it.length) },
+        loading = data == null,
+        preview = conversation == null && !isSelf,
+        check = check.state,
     )
 
+    val currentOnNewContactChecked by rememberUpdatedState(onNewContactChecked)
     val actions = remember(username) {
         object : ConversationActions {
             override fun back() = onBack()
             override fun verify() {
-                verifyFlow.reset()
-                verifyFlow.load(username)
-                verifyOpen = true
+                if (!check.isOpen) check.open(username)
+            }
+            override fun checkCode(value: String) = check.codeChanged(value, onTrusted = currentOnNewContactChecked)
+            override fun cancelCheck() {
+                // Someone new who is not in the archive: the conversation closes with its check, and nothing is kept.
+                if (store.find(username) == null) {
+                    onBack()
+                } else {
+                    check.close()
+                    currentOnNewContactChecked()
+                }
             }
             override fun ignoreIdentity() = service.ignorePendingIdentity(username)
             override fun text(value: String) {
@@ -230,6 +253,8 @@ fun ConversationRoute(
         }
     }
 
+    BackHandler(enabled = check.isOpen) { actions.cancelCheck() }
+
     ConversationScreen(
         state = state,
         actions = actions,
@@ -238,10 +263,6 @@ fun ConversationRoute(
             com.gabrielechi.nox.ui.components.Avatar(state.username, modifier, fingerprint = state.fingerprint, verified = state.verified && !isSelf)
         }),
     )
-
-    if (verifyOpen) {
-        VerifySheet(verifyFlow, onDismiss = { verifyOpen = false; verifyFlow.reset() })
-    }
 
     selected?.let { item ->
         MessageActionsSheet(

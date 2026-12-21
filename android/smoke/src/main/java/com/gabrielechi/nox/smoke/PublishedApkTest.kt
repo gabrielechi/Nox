@@ -72,9 +72,8 @@ class PublishedApkTest {
         type("the repeated password field", fieldUnder(t("ConfirmPassword")), password)
         submit("the repeated password field", fieldUnder(t("ConfirmPassword")))
 
-        // Registration, sign-in, Argon2id and the prekeys: then the empty chat list.
-        waitForText(t("ChatNew"), 180_000)
-        press(t("ChatNew"))
+        // Registration, sign-in, Argon2id and the prekeys: then the empty chat list, with the "New chat" bar open.
+        waitForText(t("ChatYourDevicesOnly"), 180_000)
         press(t("ChatYourDevicesOnly"))
 
         // The conversation with oneself: write and send.
@@ -142,7 +141,8 @@ class PublishedApkTest {
     private fun <T : Any> waitFor(what: String, timeoutMs: Long, find: (List<AccessibilityNodeInfo>) -> T?): T {
         val end = SystemClock.uptimeMillis() + timeoutMs
         while (true) {
-            find(nodes())?.let { return it }
+            val all = nodes()
+            if (!postponeUpdate(all)) find(all)?.let { return it }
             if (SystemClock.uptimeMillis() > end) {
                 val screen = dump()
                 Log.e(TAG, "Not done after ${timeoutMs / 1000} s: $what\n$screen")
@@ -150,6 +150,13 @@ class PublishedApkTest {
             }
             SystemClock.sleep(250)
         }
+    }
+
+    /** A published version newer than the one under test is offered on the sign-in screen, at any moment: "Later". */
+    private fun postponeUpdate(all: List<AccessibilityNodeInfo>): Boolean {
+        if (all.none { label(it) == t("UpdateAvailableTitle") }) return false
+        all.firstOrNull { label(it) == t("UpdateLater") }?.clickable()?.performAction(AccessibilityAction.ACTION_CLICK.id)
+        return true
     }
 
     private fun waitForText(text: String, timeoutMs: Long) =

@@ -1,11 +1,13 @@
 package com.gabrielechi.nox.ui.chats
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +50,6 @@ import com.gabrielechi.nox.ui.components.EmptyState
 import com.gabrielechi.nox.ui.components.IconCircleButton
 import com.gabrielechi.nox.ui.components.LargeHeader
 import com.gabrielechi.nox.ui.components.NoxTextField
-import com.gabrielechi.nox.ui.components.PrimaryButton
 import com.gabrielechi.nox.ui.components.StatusBanner
 import com.gabrielechi.nox.ui.components.Tone
 import com.gabrielechi.nox.ui.icons.NoxIcons
@@ -98,6 +99,10 @@ data class ChatListUiState(
     val connected: Boolean = true,
     val serverWithoutChat: Boolean = false,
     val loading: Boolean = false,
+    /** The "New chat" bar, when open: it takes the place of the search. Without chats it is always there. */
+    val newChat: NewChatUiState? = null,
+    /** Opened by the "New chat" button: the keyboard opens with the bar. */
+    val newChatFocused: Boolean = false,
 )
 
 /** The list of chats: big title, connection state, search and the conversations, newest first. */
@@ -106,7 +111,7 @@ fun ChatListScreen(
     state: ChatListUiState,
     onQuery: (String) -> Unit,
     onOpen: (String) -> Unit,
-    onNewChat: () -> Unit,
+    newChat: NewChatActions,
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -140,19 +145,28 @@ fun ChatListScreen(
                         }
                     },
                 )
-                if (state.rows.isNotEmpty()) {
-                    NoxTextField(
-                        value = state.query,
-                        onValueChange = onQuery,
-                        placeholder = tr("AndroidSearchChats"),
-                        leadingIcon = NoxIcons.Search,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                        trailing = {
-                            AnimatedVisibility(state.query.isNotEmpty(), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
-                                IconCircleButton(NoxIcons.Close, tr("Cancel"), { onQuery("") }, size = 36.dp, iconSize = 18.dp, tint = colors.onSurfaceVariant)
-                            }
-                        },
-                    )
+                AnimatedContent(
+                    targetState = state.newChat,
+                    contentKey = { it != null },
+                    transitionSpec = { fadeIn(NoxMotion.enter()) togetherWith fadeOut(NoxMotion.exit(120)) },
+                    label = "new-chat",
+                ) { bar ->
+                    val field = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    when {
+                        bar != null -> NewChatBar(bar, newChat, field, autoFocus = state.newChatFocused)
+                        state.rows.isNotEmpty() -> NoxTextField(
+                            value = state.query,
+                            onValueChange = onQuery,
+                            placeholder = tr("AndroidSearchChats"),
+                            leadingIcon = NoxIcons.Search,
+                            modifier = field,
+                            trailing = {
+                                AnimatedVisibility(state.query.isNotEmpty(), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+                                    IconCircleButton(NoxIcons.Close, tr("Cancel"), { onQuery("") }, size = 36.dp, iconSize = 18.dp, tint = colors.onSurfaceVariant)
+                                }
+                            },
+                        )
+                    }
                 }
                 if (state.serverWithoutChat) {
                     StatusBanner(tr("ServerDoesNotSupportChat"), Tone.Warning, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), icon = NoxIcons.Server)
@@ -167,7 +181,6 @@ fun ChatListScreen(
                     title = tr("ChatNoConversations"),
                     text = null,
                     modifier = Modifier.fillMaxWidth().padding(top = 48.dp).animateItem(),
-                    action = { PrimaryButton(tr("ChatNew"), onNewChat, icon = NoxIcons.Plus) },
                 )
             }
         } else if (filtered.isEmpty() && state.query.isNotBlank()) {

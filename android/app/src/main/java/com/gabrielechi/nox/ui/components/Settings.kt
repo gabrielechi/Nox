@@ -117,7 +117,7 @@ fun SettingsSwitchRow(
 }
 
 @Composable
-fun NoxSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
+fun NoxSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true) {
     val colors = NoxTheme.colors
     Switch(
         checked = checked,

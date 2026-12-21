@@ -42,15 +42,14 @@ internal object AndroidStrings {
         Triple("AndroidChooseConversation", "Scegli a chi inviare", "Choose who to send to"),
         Triple("AndroidOpenWith", "Apri con…", "Open with…"),
         Triple("AndroidNoAppToOpen", "Nessuna app può aprire questo file.", "No app can open this file."),
+        Triple("AndroidNoAppToOpenLink", "Nessuna app può aprire questo link.", "No app can open this link."),
         Triple("AndroidSaved", "Salvato in {0}", "Saved to {0}"),
         Triple("AndroidSendingProgress", "Invio {0}%", "Sending {0}%"),
         Triple("AndroidDownloadingProgress", "Download {0}%", "Downloading {0}%"),
         Triple("AndroidScrollToBottom", "Vai in fondo", "Scroll to bottom"),
         // Fingerprint verification
-        Triple("AndroidVerifyTitle", "Verifica identità", "Verify identity"),
         Triple("AndroidYourFingerprint", "Il tuo fingerprint", "Your fingerprint"),
         Triple("AndroidShowMyFingerprint", "Mostra il mio fingerprint", "Show my fingerprint"),
-        Triple("AndroidFingerprintHowTo", "L'altra persona li legge dal suo fingerprint in NOX.", "The other person reads them from their fingerprint in NOX."),
         // Settings
         Triple("AndroidAbout", "Informazioni", "About"),
         Triple("AndroidVersion", "Versione {0}", "Version {0}"),

@@ -79,6 +79,13 @@ android {
         }
     }
 
+    // The in-memory NOX server of the :core tests, to drive the signed-in app against it (flows/).
+    sourceSets {
+        getByName("test") {
+            kotlin.directories.add("../core/src/test/kotlin/com/gabrielechi/nox/core/fake")
+        }
+    }
+
     lint {
         abortOnError = false
     }
@@ -123,6 +130,7 @@ dependencies {
     implementation(libs.splashscreen)
 
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
