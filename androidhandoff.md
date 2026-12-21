@@ -227,6 +227,33 @@ Pubblicare una nuova versione:
 - Run 48659625676 verde. Pubblicata su noxft.it: https://noxft.it/download/NOX-Android-5.2.1.apk (firmata v2+v3 con la
   chiave NOX, voci dello zip identiche all'APK provato da `:smoke`); la 5.2.0 è tolta dal sito.
 
+### 2026-12-21: passo 9, le novità dei client desktop dalla 5.3 alla 5.6
+
+- Richiesta di Gabriele: analizzare le modifiche di Windows e macOS e portarle su Android. Confrontato `main` da
+  `c5c2108` (Android 5.2.1) a `24a470d` (desktop 5.6): **protocollo e server non cambiano**, le novità sono
+  nell'interfaccia. Il ramo `feat/linux-client`, non ancora in `main`, non ha nulla da portare.
+- Testi: `DesktopStrings.kt` rigenerato con `tools/generate_strings.py`. In `:core` le classi gemelle di `Client.Core`
+  con gli stessi test: `NewChatInput`, `GraphPaper`, `PublicServer`.
+- "Nuova chat" è una barra nell'elenco delle chat con la "@" fissa (`NewChatBar`, `NewChatModel`): prende il posto della
+  ricerca, senza chat è sempre aperta, gli errori compaiono sotto e il testo resta. Spariti i fogli `NewChatSheet` e
+  `VerifySheet`.
+- Il fingerprint si confronta dentro la conversazione, al posto del campo di scrittura (`FingerprintCheck`,
+  `FingerprintCheckCard`). Con una persona nuova la conversazione è un'anteprima (`NewContact.preview`): chiusa la
+  verifica, o aperta un'altra conversazione, non resta nulla nell'archivio. Prima di fidarsi il fingerprint viene riletto:
+  se nel frattempo è cambiato, quello nuovo va confrontato da capo.
+- Accesso: interruttore "Usa il server pubblico" (srv2.noxft.it, si connette subito e torna spento se il server non
+  risponde); "Accedi" senza password sblocca quella salvata.
+- La conversazione si disegna quando i messaggi sono pronti, già sull'ultimo. Le righe dell'elenco stanno sopra la
+  navigazione, così tornando indietro non si vede un elenco vuoto.
+- Avviso di nuova versione (`UpdateCheck`, `Updates`, `UpdateDialog`): legge `android.json` di GitHub Pages (passo 8) al
+  massimo una volta l'ora, propone la versione nella schermata di accesso e la tiene nelle impostazioni; l'APK lo scarica
+  il browser. Ogni problema di rete vale come "nessuna novità". Spento nelle build di debug.
+- Difetto corretto, già presente nella 5.2.1: i messaggi in arrivo in fondo a una conversazione aperta restavano sotto
+  il campo di scrittura, perché `LazyColumn` tiene ferma la riga che mostrava. Ora chi è in fondo li segue, chi legge
+  più su non viene spostato.
+- Test nuovi: `SignedInFlowTest` usa l'app vera, con la sessione vera, contro `FakeNoxServer` e due account
+  (`flows/Person.kt`); `PublicServerTest`, `NavigatorTest`, `UpdatesTest`. `FirstRunTest` e `PublishedApkTest` seguono
+  la barra nuova; il secondo chiude l'avviso di aggiornamento, che può comparire se è online una versione più recente.
 
 ## Prossimi passi
 
