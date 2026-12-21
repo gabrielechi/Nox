@@ -6,6 +6,11 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
+// The version is android/version.txt, three numbers. A published build adds to the last one the commits that changed
+// the app since then (-Pnox.build, from distribution/build-number.sh), so that each one is newer than the one before.
+val (noxMajor, noxMinor, noxFirstPatch) = rootProject.file("version.txt").readText().trim().split('.').map(String::toInt)
+val noxPatch = noxFirstPatch + providers.gradleProperty("nox.build").getOrElse("0").toInt()
+
 android {
     namespace = "com.gabrielechi.nox"
     // Compose of December 2026 needs Android 17 QPR2 (API 37.2) to compile; the app still targets API 36.
@@ -19,9 +24,8 @@ android {
         applicationId = "com.gabrielechi.nox"
         minSdk = 29
         targetSdk = 36
-        // Same client version as Windows and macOS: the protocol is the one of NOX 5.2.
-        versionCode = 50201
-        versionName = "5.2.1"
+        versionCode = noxMajor * 1_000_000 + noxMinor * 10_000 + noxPatch
+        versionName = "$noxMajor.$noxMinor.$noxPatch"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

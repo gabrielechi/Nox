@@ -22,7 +22,7 @@ solo come riferimento: tutto è riscritto.
 | Crittografia | BouncyCastle 1.87 (X25519, Ed25519, Argon2id, HKDF, ML-KEM-768, ML-DSA-65), AES-GCM della piattaforma (JCA) | Stesse primitive del CryptoEngine .NET; AES-GCM hardware su Android |
 | Rete | OkHttp 5 + kotlinx.serialization; client SignalR minimale su WebSocket | Nessuna dipendenza da librerie Microsoft per Java |
 | Build lunghe | GitHub Actions sul branch (scelta di Gabriele), workflow `.github/workflows/android.yml` | Emulatore e build complete; in locale si può fare tutto tranne l'emulatore |
-| Release | **Nessun tag e nessuna release** per Android: i tag `v.*` sono riservati a Windows e macOS. Il workflow Android pubblica solo artefatti dell'esecuzione | Richiesta di Gabriele |
+| Release | **Nessun tag e nessuna release** per Android: i tag `v.*` sono riservati a Windows e macOS. Un push su `main` che cambia l'app la pubblica su GitHub Pages di questo repository, a cui punta il bottone di noxft.it | Richiesta di Gabriele |
 
 ## Compatibilità di protocollo (verificata)
 
@@ -57,13 +57,15 @@ dotnet build interop/DesktopPeer -c Release -o /tmp/desktop-peer
 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.noxServer=http://10.0.2.2:5080
 ```
 
-Firma della release per la distribuzione: variabili d'ambiente `NOX_KEYSTORE`, `NOX_KEYSTORE_PASSWORD`,
-`NOX_KEY_ALIAS`, `NOX_KEY_PASSWORD` (mai nel repository).
+Firma di una release compilata in locale: variabili d'ambiente `NOX_KEYSTORE`, `NOX_KEYSTORE_PASSWORD`,
+`NOX_KEY_ALIAS`, `NOX_KEY_PASSWORD` (mai nel repository). Le versioni pubblicate le firma il workflow (vedi
+"Pubblicare una nuova versione").
 
 Il workflow **Android** (`.github/workflows/android.yml`) parte a ogni push che tocca `android/` o il codice .NET
 condiviso: test di `:core`, interop col server vero e col client desktop, screenshot, e sull'emulatore Android 16 il
 test della build di debug e poi quello dell'APK di release da pubblicare. Artefatti: `nox-android-apk` (release,
-provato sull'emulatore), `nox-android-debug-apk`, `nox-android-screenshots`. Non crea tag né release.
+provato sull'emulatore), `nox-android-debug-apk`, `nox-android-screenshots`. Su `main` il job `publish` firma quell'APK
+e lo mette online. Non crea tag né release.
 
 ## Diario
 
@@ -180,18 +182,7 @@ provato sull'emulatore), `nox-android-debug-apk`, `nox-android-screenshots`. Non
 - Se il repository ha i segreti `NOX_KEYSTORE_BASE64` e `NOX_KEYSTORE_PASSWORD`, il workflow firma già con la chiave
   NOX; altrimenti l'APK dell'artifact ha la chiave di debug del runner e va firmato di nuovo prima di pubblicarlo.
 
-Pubblicare una nuova versione:
-
-1. Alzare `versionCode` e `versionName` in `android/app/build.gradle.kts`, fare push sul ramo.
-2. Workflow Android verde → scaricare `nox-android-release.apk` dall'artifact `nox-android-apk` (è quello provato
-   sull'emulatore).
-3. Firmarlo con la chiave NOX (se non lo è già) e controllare l'impronta:
-   `apksigner sign --ks nox-release.jks --ks-pass file:password.txt --ks-key-alias nox --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out NOX-Android-X.Y.Z.apk nox-android-release.apk`
-   `apksigner verify --print-certs NOX-Android-X.Y.Z.apk`
-4. Nei sorgenti del sito: il nuovo file in `public/download/` al posto del vecchio, `androidApk` aggiornato,
-   `npm test`, poi `scripts/deploy-pages.ps1`.
-5. In `.github/workflows/android.yml` aggiornare l'indirizzo dell'APK di noxft.it (passo "The APK published on
-   noxft.it"): l'emulatore filma il suo avvio accanto a quello della nuova versione.
+(Da qui in poi la pubblicazione è automatica: passo 8.)
 
 ### 2026-12-10: passo 6, schermata d'avvio (5.2.1)
 
@@ -227,6 +218,33 @@ Pubblicare una nuova versione:
 - Run 48659625676 verde. Pubblicata su noxft.it: https://noxft.it/download/NOX-Android-5.2.1.apk (firmata v2+v3 con la
   chiave NOX, voci dello zip identiche all'APK provato da `:smoke`); la 5.2.0 è tolta dal sito.
 
+### 2026-12-21: passo 8, pubblicazione automatica
+
+- Richiesta di Gabriele: a ogni push per Android si compila una versione nuova e il download su noxft.it la segue.
+- Vale per i push su `main` che cambiano l'app; gli altri rami compilano e provano, ma non pubblicano.
+- L'APK non sta più nel repository del sito: va su GitHub Pages di questo repository, sempre allo stesso indirizzo,
+  https://gabrielechi.github.io/Nox/NOX-Android.apk. Il bottone di noxft.it punta lì, quindi il sito non va toccato a
+  ogni versione, un suo deploy manuale non rimette online una versione vecchia, la CI non ha bisogno di scrivere nel
+  repository del sito e la storia di git non cresce di 8 MB a versione.
+- Accanto c'è `android.json` (`versionCode`, `versionName`, `url`, `sha256`, `commit`), pubblicato insieme all'APK.
+- Il job `publish` prende l'APK di release provato sull'emulatore, lo firma con la chiave NOX, controlla che il
+  certificato sia quello di `android/distribution/certificate.sha256`, pubblica e riscarica il file dall'indirizzo
+  pubblico confrontando lo SHA-256. La chiave è usata solo in quel job, lontano da Gradle e dall'emulatore.
+- Versione: `android/version.txt` (tre numeri) più i commit che da allora hanno cambiato l'app, contati da
+  `android/distribution/build-number.sh`; test, `smoke`, `interop`, `tools` e `distribution` non contano. Lo stesso
+  commit dà sempre la stessa versione. `versionCode` = major × 1 000 000 + minor × 10 000 + patch (5.2.1 aveva 50201).
+- Provato in locale: APK compilato con `-Pnox.build`, firma con una chiave di prova, chiave sbagliata rifiutata, stessa
+  versione già online, versione più vecchia, server irraggiungibile, segreti mancanti.
+
+Pubblicare una nuova versione: push (o merge) su `main` di una modifica all'app. Per cambiare serie, per esempio da 5.2
+a 5.6, scrivere il nuovo numero in `android/version.txt`.
+
+Una volta sola, nelle impostazioni del repository su GitHub:
+
+1. Pages → Build and deployment → Source: **GitHub Actions**.
+2. Secrets and variables → Actions → `NOX_KEYSTORE_BASE64` (il keystore in base64) e `NOX_KEYSTORE_PASSWORD`. Finché
+   mancano, il workflow resta verde con un avviso e non pubblica nulla.
+
 ### 2026-12-21: passo 9, le novità dei client desktop dalla 5.3 alla 5.6
 
 - Richiesta di Gabriele: analizzare le modifiche di Windows e macOS e portarle su Android. Confrontato `main` da
@@ -258,6 +276,5 @@ Pubblicare una nuova versione:
 ## Prossimi passi
 
 1. Provare l'APK su un telefono vero (notifiche, biometria, condivisione, file grandi, rotazione).
-2. Facoltativo: i due segreti della chiave su GitHub, così l'artifact esce già firmato.
-3. Facoltativo: migrazione dei campi di testo a `TextFieldState` (le API basate su `value` sono deprecate ma
+2. Facoltativo: migrazione dei campi di testo a `TextFieldState` (le API basate su `value` sono deprecate ma
    funzionano).
