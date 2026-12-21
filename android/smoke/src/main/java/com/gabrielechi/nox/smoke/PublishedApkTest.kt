@@ -3,6 +3,7 @@ package com.gabrielechi.nox.smoke
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -113,14 +114,23 @@ class PublishedApkTest {
         snapshot("9-reopened")
     }
 
-    /** The back arrow on a phone; on a tablet, where the list is beside the conversation, the system's back. */
-    private fun leaveConversation(composer: Finder) = waitFor("the conversation closed", 15_000) { all ->
-        if (all.isNotEmpty() && composer(all) == null) return@waitFor all.first()
-        val arrow = all.firstOrNull { label(it) == t("AndroidBack") }?.clickable()
-        if (arrow != null) arrow.performAction(AccessibilityAction.ACTION_CLICK.id) else automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-        // The first back can only close the keyboard: the next look decides.
-        SystemClock.sleep(1_000)
-        null
+    /**
+     * The back arrow on a phone; on a tablet, where the list is beside the conversation, the system's back: once for
+     * the keyboard and once for the conversation, because one more would leave the app.
+     */
+    private fun leaveConversation(composer: Finder) {
+        waitFor("the conversation to leave", 15_000, composer)
+        val arrow = nodes().firstOrNull { label(it) == t("AndroidBack") }?.clickable()
+        if (arrow != null) {
+            arrow.performAction(AccessibilityAction.ACTION_CLICK.id)
+        } else {
+            if (keyboardTop() != null) {
+                automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                waitFor("the keyboard closed", 15_000) { all -> all.firstOrNull()?.takeIf { keyboardTop() == null } }
+            }
+            automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        }
+        waitFor("the conversation closed", 15_000) { all -> all.firstOrNull()?.takeIf { composer(all) == null } }
     }
 
     /**
@@ -157,6 +167,8 @@ class PublishedApkTest {
 
     // The app's window as the accessibility tree shows it: a fresh copy at every call.
     private fun nodes(): List<AccessibilityNodeInfo> {
+        // The device keeps the nodes it has already read, also those of a page that is no longer there.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
         val root = automation.rootInActiveWindow ?: return emptyList()
         if (root.packageName?.toString() != app) return emptyList()
         val all = mutableListOf<AccessibilityNodeInfo>()
