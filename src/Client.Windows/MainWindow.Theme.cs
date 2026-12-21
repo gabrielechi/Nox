@@ -56,6 +56,6 @@ namespace Client.Windows
         }
 
         /// <summary>The graph paper behind "Your chats" follows the theme: black ink on light paper, white on dark.</summary>
-        private void ShowHomeBackdrop(bool light) => HomeGraphPaper.IsLight = CaptionGraphPaper.IsLight = light;
+        private void ShowHomeBackdrop(bool light) => HomeGraphPaper.IsLight = light;
     }
 }

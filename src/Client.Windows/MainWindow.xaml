@@ -77,9 +77,6 @@
             <Border Width="240" HorizontalAlignment="Left"
                     Background="{DynamicResource NoxSidebarBrush}" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,1,0"
                     Visibility="{Binding Visibility, ElementName=MainShell}"/>
-            <!-- The pages' graph paper runs up under the caption, with a millimetre ruler on its lower edge. -->
-            <views:GraphPaper x:Name="CaptionGraphPaper" Grid.ColumnSpan="4" Margin="240,0,0,0" RulerY="34"
-                              Visibility="{Binding Visibility, ElementName=MainShell}"/>
             <Button x:Name="MinimizeWindowButton" Grid.Column="1" Style="{StaticResource CaptionAction}"
                     AutomationProperties.Name="{DynamicResource NoxText.Minimize}" Click="MinimizeWindow_Click">
                 <Path Data="M0,0 L10,0" Stroke="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"
@@ -957,8 +954,8 @@
                             </DockPanel>
                         </Border>
 
-                        <!-- Plain surface under the header: the graph paper shows only in the header strip of a conversation. -->
-                        <Border Grid.Row="1" Grid.RowSpan="3" Background="{DynamicResource NoxWindowBrush}"/>
+                        <!-- A conversation sits on a plain surface: no graph paper behind the header or the messages. -->
+                        <Border Grid.RowSpan="4" Background="{DynamicResource NoxWindowBrush}"/>
 
                         <!-- Banners -->
                         <StackPanel x:Name="ChatBanners" Grid.Row="1" Margin="24,12,24,0" MaxWidth="{StaticResource NoxConversationMaxWidth}">

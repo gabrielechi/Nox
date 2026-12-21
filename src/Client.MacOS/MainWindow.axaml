@@ -343,8 +343,8 @@
                 </Border>
             </Grid>
 
-            <!-- Graph paper as on noxft.it under the whole "Your chats" page, with a millimetre ruler along the title bar. -->
-            <views:GraphPaper x:Name="HomeGraphPaper" Grid.Column="1" RulerY="34"/>
+            <!-- Graph paper as on noxft.it under the pages; the title bar above stays plain. -->
+            <views:GraphPaper x:Name="HomeGraphPaper" Grid.Column="1" Margin="0,34,0,0" OriginY="34"/>
 
             <!-- Pages -->
             <Panel Grid.Column="1" Margin="36,58,36,32">
@@ -644,8 +644,8 @@
 
                 <!-- ===== CHAT: one conversation ===== -->
                 <Grid x:Name="ChatPage" IsVisible="False" Margin="-36,-24,-36,-32" RowDefinitions="Auto,Auto,*,Auto" DragDrop.AllowDrop="True">
-                    <!-- Plain surface under the header: the graph paper shows only in the header strip of a conversation. -->
-                    <Border Grid.Row="1" Grid.RowSpan="3" Background="{DynamicResource NoxWindowBrush}"/>
+                    <!-- A conversation sits on a plain surface: no graph paper behind the header or the messages. -->
+                    <Border Grid.RowSpan="4" Background="{DynamicResource NoxWindowBrush}"/>
                     <Border BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,0,1" Padding="24,10,16,10">
                         <DockPanel>
                             <Button x:Name="ChatMenuButton" DockPanel.Dock="Right" Classes="iconButton" Width="40" Height="40"
