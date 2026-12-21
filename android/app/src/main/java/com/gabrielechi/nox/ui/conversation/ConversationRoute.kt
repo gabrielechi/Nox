@@ -52,10 +52,10 @@ import com.gabrielechi.nox.ui.rememberArchiveValue
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.tr
 import com.gabrielechi.nox.ui.verify.FingerprintCheck
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Files waiting in the composer of each conversation, kept while the app runs (also files shared from other apps). */
 @Stable
@@ -79,6 +79,7 @@ fun ConversationRoute(
     onBack: () -> Unit,
     newContact: NewContact? = null,
     onNewContactChecked: () -> Unit = {},
+    showBack: Boolean = true,
     avatar: (@Composable (Modifier, ConversationUiState) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -259,6 +260,7 @@ fun ConversationRoute(
         state = state,
         actions = actions,
         listState = listState,
+        showBack = showBack,
         avatar = if (avatar != null) ({ modifier -> avatar(modifier, state) }) else ({ modifier ->
             com.gabrielechi.nox.ui.components.Avatar(state.username, modifier, fingerprint = state.fingerprint, verified = state.verified && !isSelf)
         }),

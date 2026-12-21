@@ -34,7 +34,7 @@ import com.gabrielechi.nox.ui.tr
 private class Component(val name: String, val license: String, val asset: String? = null)
 
 private val components = listOf(
-    Component("Manrope", "SIL Open Font License 1.1", "licenses/manrope.txt"),
+    Component("Inter", "SIL Open Font License 1.1", "licenses/inter.txt"),
     Component("JetBrains Mono", "SIL Open Font License 1.1", "licenses/jetbrains_mono.txt"),
     Component("Lucide icons", "ISC License", "licenses/lucide.txt"),
     Component("Bouncy Castle", "MIT License"),

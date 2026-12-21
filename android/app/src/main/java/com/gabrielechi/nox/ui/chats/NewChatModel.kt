@@ -12,6 +12,7 @@ import com.gabrielechi.nox.core.chat.RecipientTrust
 import com.gabrielechi.nox.core.userFacingError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** What the "New chat" bar shows. */
@@ -46,6 +47,8 @@ class NewChatModel(
     var state by mutableStateOf(NewChatUiState())
         private set
 
+    private var job: Job? = null
+
     override fun usernameChanged(value: String) {
         if (!state.busy) state = NewChatUiState(NewChatInput.clean(value))
     }
@@ -55,7 +58,7 @@ class NewChatModel(
         if (name.isEmpty() || state.busy) return
         if (service.isSelf(name)) return startWithSelf()
         state = state.copy(busy = true, error = null)
-        scope.launch {
+        job = scope.launch {
             try {
                 val check = service.checkRecipient(name)
                 if (check.trust == RecipientTrust.Trusted) {
@@ -81,7 +84,13 @@ class NewChatModel(
         onOpen(conversation)
     }
 
-    fun clear() {
+    /** The bar closes, or the user went elsewhere: a check still on its way must not open a conversation later. */
+    fun cancel() {
+        job?.cancel()
+        clear()
+    }
+
+    private fun clear() {
         state = NewChatUiState()
     }
 }

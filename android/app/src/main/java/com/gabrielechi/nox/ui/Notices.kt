@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarData
@@ -20,8 +20,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import com.gabrielechi.nox.ui.icons.NoxIcons
 import com.gabrielechi.nox.ui.theme.NoxTheme
@@ -51,15 +49,13 @@ fun NoticeHost(notices: Notices, modifier: Modifier = Modifier) {
 @Composable
 private fun NoticeBar(data: SnackbarData) {
     val colors = NoxTheme.colors
-    val shape = RoundedCornerShape(20.dp)
     Row(
         Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .shadow(16.dp, shape)
-            .clip(shape)
+            .widthIn(max = 480.dp)
             .background(colors.surfaceContainerHighest)
-            .border(1.dp, colors.outline.copy(alpha = 0.6f), shape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .border(2.dp, colors.ink)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(NoxIcons.Info, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))

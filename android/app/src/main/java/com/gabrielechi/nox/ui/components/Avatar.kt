@@ -14,23 +14,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabrielechi.nox.core.chat.ChatFormat
 import com.gabrielechi.nox.ui.icons.NoxIcons
-import com.gabrielechi.nox.ui.theme.Manrope
+import com.gabrielechi.nox.ui.theme.Inter
 import com.gabrielechi.nox.ui.theme.NoxTheme
 
 /** Color of a person, the same on every NOX client (derived from username and fingerprint). */
 fun avatarColor(username: String, fingerprint: String? = null): Color = Color(ChatFormat.avatarColor(username, fingerprint).toInt())
 
 /**
- * Initials on a gradient of the person's color, with the green badge when the fingerprint was verified. [self] shows
+ * Initials on the person's color, with the green badge when the fingerprint was verified. [self] shows
  * the "notes to self" style.
  */
 @Composable
@@ -44,22 +42,19 @@ fun Avatar(
 ) {
     val colors = NoxTheme.colors
     val base = remember(username, fingerprint) { avatarColor(username, fingerprint) }
-    val brush = remember(base, colors.isDark) {
-        Brush.linearGradient(listOf(lerp(base, Color.White, 0.22f), base, lerp(base, Color.Black, 0.18f)))
-    }
     Box(modifier.size(size)) {
         Box(
             Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(brush),
+                .background(base),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 ChatFormat.initials(username),
                 color = Color.White,
-                fontFamily = Manrope,
-                fontWeight = FontWeight.ExtraBold,
+                fontFamily = Inter,
+                fontWeight = FontWeight.Bold,
                 fontSize = (size.value * 0.36f).sp,
                 maxLines = 1,
             )
@@ -75,14 +70,14 @@ fun Avatar(
                     .background(colors.background)
                     .padding(2.dp)
                     .clip(CircleShape)
-                    .background(if (warning) colors.tertiary else colors.primary)
+                    .background(if (warning) colors.tertiary else colors.mint)
                     .border(0.dp, Color.Transparent, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (warning) NoxIcons.Alert else NoxIcons.Check,
                     contentDescription = null,
-                    tint = if (warning) colors.onTertiary else colors.onPrimary,
+                    tint = if (warning) colors.onTertiary else colors.onMint,
                     modifier = Modifier.size(badge * 0.62f),
                 )
             }

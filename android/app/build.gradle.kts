@@ -79,6 +79,7 @@ android {
             all {
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
                 it.maxHeapSize = "3g"
+                it.maxParallelForks = 2
             }
         }
     }

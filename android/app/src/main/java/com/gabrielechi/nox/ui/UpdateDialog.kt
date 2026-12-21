@@ -3,7 +3,6 @@ package com.gabrielechi.nox.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
@@ -17,12 +16,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import com.gabrielechi.nox.BuildConfig
 import com.gabrielechi.nox.core.update.AvailableUpdate
 import com.gabrielechi.nox.ui.components.NoxDialog
 import com.gabrielechi.nox.ui.components.TextAction
 import com.gabrielechi.nox.ui.icons.NoxIcons
+import com.gabrielechi.nox.ui.theme.ControlShape
 import com.gabrielechi.nox.ui.theme.NoxTheme
 
 /** "New version available", on the sign-in screen: the APK is downloaded by the browser. */
@@ -39,7 +38,7 @@ fun UpdateDialog(update: AvailableUpdate, onDownload: () -> Unit, onLater: (fore
         dismiss = { TextAction(tr("UpdateLater"), { onLater(forever) }, color = colors.onSurfaceVariant) },
         body = {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Checkbox) { forever = !forever },
+                Modifier.fillMaxWidth().clip(ControlShape).clickable(role = Role.Checkbox) { forever = !forever },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(

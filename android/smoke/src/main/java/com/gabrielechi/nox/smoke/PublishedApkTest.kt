@@ -1,5 +1,6 @@
 package com.gabrielechi.nox.smoke
 
+import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Rect
 import android.os.Bundle
@@ -59,21 +60,26 @@ class PublishedApkTest {
         // Server. Only what is on screen is in the accessibility tree: the title, not the Connect button below it.
         waitForText(t("Server"), 60_000)
         type("the server field", onlyField, server)
+        aboveKeyboard("1-server", t("Connect"))
         submit("the server field", onlyField)
 
         // Username: new, so the app offers to create the account.
         waitForText(t("AndroidAccountTitle"), 30_000)
         type("the username field", onlyField, username)
+        aboveKeyboard("2-username", t("Continue").removeSuffix("→").trim())
         submit("the username field", onlyField)
 
         // On a phone screen the second field is below the visible area: each field is found under its label.
         waitForText(t("AndroidCreateAccountTitle", username), 30_000)
         type("the password field", fieldUnder(t("Password")), password)
         type("the repeated password field", fieldUnder(t("ConfirmPassword")), password)
+        aboveKeyboard("3-register", t("Register"))
         submit("the repeated password field", fieldUnder(t("ConfirmPassword")))
 
         // Registration, sign-in, Argon2id and the prekeys: then the empty chat list, with the "New chat" bar open.
+        snapshot("4-unlocking")
         waitForText(t("ChatYourDevicesOnly"), 180_000)
+        snapshot("5-home")
         press(t("ChatYourDevicesOnly"))
 
         // The conversation with oneself: write and send.
@@ -88,31 +94,57 @@ class PublishedApkTest {
             val stillInComposer = all.any { it.isEditable && label(it).contains(text) }
             all.firstOrNull { !it.isEditable && label(it).contains(text) && it.onScreen() }?.takeUnless { stillInComposer }
         }
-        snapshot("1-sent")
+        snapshot("6-sent")
         // Sent, not failed: no "Retry" under the bubble.
         SystemClock.sleep(3_000)
-        snapshot("2-sent-after-3s")
+        snapshot("7-sent-after-3s")
         val retry = t("ChatRetry")
         assertTrue("the message failed:\n${dump()}", nodes().none { label(it).contains(retry) })
 
         // Kept: back in the chat list the conversation shows it, and opened again it is still there.
-        press(t("AndroidBack"))
+        leaveConversation(sendButton)
         waitFor("the chat list with the message", 15_000) { all -> all.firstOrNull { label(it).contains(t("ChatNew")) && it.onScreen() } }
         waitForText(username, 15_000)
-        snapshot("3-chat-list")
+        snapshot("8-chat-list")
         press(username)
         waitFor("the message, opening the conversation again", 15_000) { all ->
             all.firstOrNull { !it.isEditable && label(it).contains(text) && it.onScreen() }
         }
-        snapshot("4-reopened")
+        snapshot("9-reopened")
     }
+
+    /** The back arrow on a phone; on a tablet, where the list is beside the conversation, the system's back. */
+    private fun leaveConversation(composer: Finder) = waitFor("the conversation closed", 15_000) { all ->
+        if (all.isNotEmpty() && composer(all) == null) return@waitFor all.first()
+        val arrow = all.firstOrNull { label(it) == t("AndroidBack") }?.clickable()
+        if (arrow != null) arrow.performAction(AccessibilityAction.ACTION_CLICK.id) else automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        // The first back can only close the keyboard: the next look decides.
+        SystemClock.sleep(1_000)
+        null
+    }
+
+    /**
+     * With the keyboard open the button of the step stands whole above it, without scrolling by hand: the tree gives
+     * only the visible part of a node, so a covered button is shorter than a button is.
+     */
+    private fun aboveKeyboard(step: String, button: String) {
+        val height = 48 * instrumentation.targetContext.resources.displayMetrics.density
+        waitFor("the keyboard, open", 15_000) { keyboardTop() }
+        waitFor("the \"$button\" button whole above the keyboard", 5_000) { all ->
+            val bounds = all.firstOrNull { label(it) == button }?.clickable()?.let { Rect().also(it::getBoundsInScreen) }
+            bounds?.takeIf { it.height() >= height && it.bottom <= (keyboardTop() ?: Int.MAX_VALUE) }
+        }
+        snapshot(step)
+    }
+
+    private fun keyboardTop(): Int? = automation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        ?.let { Rect().also(it::getBoundsInScreen).top }
 
     /** Inside the screen with a size, and not under the keyboard (the tree still holds what the keyboard covers). */
     private fun AccessibilityNodeInfo.onScreen(): Boolean {
         val bounds = Rect().also(::getBoundsInScreen)
         val screen = instrumentation.targetContext.resources.displayMetrics
-        val keyboardTop = automation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-            ?.let { Rect().also(it::getBoundsInScreen).top }
+        val keyboardTop = keyboardTop()
         return bounds.width() > 0 && bounds.height() > 0 && bounds.intersect(0, 0, screen.widthPixels, screen.heightPixels) &&
             (keyboardTop == null || bounds.bottom <= keyboardTop)
     }

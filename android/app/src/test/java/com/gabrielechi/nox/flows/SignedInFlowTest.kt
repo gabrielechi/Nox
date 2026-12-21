@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -32,7 +33,6 @@ import com.gabrielechi.nox.ui.main.SignedInApp
 import com.gabrielechi.nox.ui.navigation.LaunchRequest
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.theme.ThemeMode
-import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -46,15 +46,27 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The signed-in app, with its real session, against an in-memory NOX server: "alice" uses the app, "bob" does not. */
-@RunWith(RobolectricTestRunner::class)
+/**
+ * The signed-in app, with its real session, against an in-memory NOX server: "alice" uses the app, "bob" does not. On a
+ * phone, where a conversation covers the list, and on a tablet, where it stands beside it.
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = RobolectricDeviceQualifiers.Pixel7, application = Application::class)
-class SignedInFlowTest {
+@Config(sdk = [35], application = Application::class)
+class SignedInFlowTest(private val window: Window) {
+    /** [conversationFrom] is where the conversation begins, in dp from the left. */
+    enum class Window(val qualifiers: String, val conversationFrom: Int) {
+        Phone("w411dp-h914dp-port-420dpi", 0),
+        Tablet("w1280dp-h800dp-land-xhdpi", 400),
+    }
+
+    private val qualifiers = RuntimeEnvironment.setQualifiers(window.qualifiers)
+
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule val folder = TemporaryFolder()
@@ -107,6 +119,19 @@ class SignedInFlowTest {
     private fun composerShown() = compose.onAllNodes(hasContentDescription(t("Send"))).fetchSemanticsNodes().isNotEmpty()
     private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
+
+    /** [text] in the open conversation, and not in the list that a tablet shows beside it. */
+    private fun messages(text: String): List<Int> {
+        val from = window.conversationFrom * compose.activity.resources.displayMetrics.density
+        return compose.onAllNodesWithText(text).fetchSemanticsNodes().withIndex().filter { it.value.boundsInRoot.left >= from }.map { it.index }
+    }
+    private fun message(text: String) = compose.onAllNodesWithText(text)[messages(text).single()]
+
+    /** The list of chats without a conversation: the only page on a phone, with the "New chat" card beside it on a tablet. */
+    private fun waitForTheList() = waitFor("the list") {
+        !composerShown() && compose.onAllNodes(hasContentDescription(t("AndroidSearchChats"))).fetchSemanticsNodes().isNotEmpty()
+    }
+
     private fun startChatWith(typed: String) {
         waitForText(t("ChatNew"))
         field().performTextInput(typed)
@@ -142,7 +167,7 @@ class SignedInFlowTest {
         button(t("Send")).performClick()
         waitForText("Ciao Bob")
         back()
-        waitForText(t("AndroidSearchChats"))
+        waitForTheList()
         assertTrue(shown("Ciao Bob"))
     }
 
@@ -201,7 +226,7 @@ class SignedInFlowTest {
         waitForText(t("AndroidVerifyToReply"))
         back()
         // Bob's conversation was only a preview: back leads to the list.
-        waitForText(t("AndroidSearchChats"))
+        waitForTheList()
         assertNull(session.store.find("bob"))
         assertNotNull(session.store.find("carol"))
     }
@@ -217,14 +242,14 @@ class SignedInFlowTest {
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("messaggio 59", substring = true).performClick()
         var frames = 0
-        while (compose.onAllNodesWithText("messaggio 58").fetchSemanticsNodes().isEmpty()) {
+        while (messages("messaggio 58").isEmpty()) {
             assertFalse("empty conversation at frame $frames", shown(t("ChatEmpty", "bob")))
             compose.mainClock.advanceTimeByFrame()
             Thread.sleep(5)
             assertTrue("the messages never came", ++frames < 2_000)
         }
         // From the first frame with messages, the last one is on screen.
-        compose.onNodeWithText("messaggio 59").assertIsDisplayed()
+        message("messaggio 59").assertIsDisplayed()
         compose.mainClock.autoAdvance = true
     }
 
@@ -232,27 +257,27 @@ class SignedInFlowTest {
     fun messagesArrivingAtTheEndOfTheConversationAreShownAboveTheComposer() {
         openLongConversationWithBob()
         receive("eccomi", "ci sei?", "rispondimi")
-        waitForText("rispondimi")
+        waitFor("the last message") { messages("rispondimi").isNotEmpty() }
         compose.waitForIdle()
-        compose.onNodeWithText("rispondimi").assertIsDisplayed()
-        val end = compose.onNodeWithText("rispondimi").fetchSemanticsNode().boundsInRoot.bottom
+        message("rispondimi").assertIsDisplayed()
+        val end = message("rispondimi").fetchSemanticsNode().boundsInRoot.bottom
         assertTrue("left under the composer", end <= field().fetchSemanticsNode().boundsInRoot.top)
-        compose.onNodeWithText("eccomi").assertIsDisplayed()
+        message("eccomi").assertIsDisplayed()
     }
 
     @Test
     fun messagesArrivingWhileReadingFurtherUpDoNotMoveTheConversation() {
         openLongConversationWithBob()
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
+        compose.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(20)
         val reading = (0 until 40).map { "messaggio $it" }.first { text ->
-            compose.onAllNodesWithText(text).fetchSemanticsNodes().any { it.boundsInRoot.top > 600 }
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().any { it.boundsInRoot.top > compose.activity.resources.displayMetrics.heightPixels / 4 }
         }
         val before = compose.onNodeWithText(reading).fetchSemanticsNode().boundsInRoot.top
         receive("eccomi")
         waitFor("the message in the archive") { session.store.messages("bob").any { it.text == "eccomi" } }
         compose.waitForIdle()
         assertEquals(before, compose.onNodeWithText(reading).fetchSemanticsNode().boundsInRoot.top, 1f)
-        assertFalse(shown("eccomi"))
+        assertTrue(messages("eccomi").isEmpty())
     }
 
     private fun openLongConversationWithBob() {
@@ -272,5 +297,11 @@ class SignedInFlowTest {
             bob.chat.sendText("alice", text)
             session.chat.receive()
         }
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun windows() = Window.entries.map { arrayOf<Any>(it) }
     }
 }

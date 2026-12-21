@@ -95,6 +95,9 @@ class AuthModel(
     private var mismatchAnswer: CompletableDeferred<IdentityChoice>? = null
     private var archiveAnswer: CompletableDeferred<Boolean>? = null
 
+    /** Signed in: the screen keeps showing the unlocking page while it leaves, instead of the form for an instant. */
+    private var signedIn = false
+
     private fun initialState(): AuthUiState {
         val settings = graph.settings.current
         val server = settings.serverUrl
@@ -206,7 +209,7 @@ class AuthModel(
                 }
                 update { it.copy(error = userFacingError(e)) }
             } finally {
-                update { it.copy(busy = null) }
+                if (!signedIn) update { it.copy(busy = null) }
             }
         }
     }
@@ -253,6 +256,7 @@ class AuthModel(
                 }
             },
         )
+        signedIn = true
         update { it.copy(password = "", confirm = "") }
         if (remember) savePassword(server, username, password)
     }
@@ -310,7 +314,7 @@ class AuthModel(
             } catch (e: Throwable) {
                 update { it.copy(error = userFacingError(e), usePublicServer = it.usePublicServer && it.step != AuthStep.Server) }
             } finally {
-                update { it.copy(busy = null) }
+                if (!signedIn) update { it.copy(busy = null) }
             }
         }
     }

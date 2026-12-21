@@ -2,15 +2,18 @@ package com.gabrielechi.nox.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -66,8 +69,8 @@ fun NoxApp(graph: AppGraph, launchRequests: MutableStateFlow<LaunchRequest?>) {
                     targetState = state,
                     contentKey = { (it as? SessionState.Active)?.session ?: "signed-out" },
                     transitionSpec = {
-                        (fadeIn(NoxMotion.enter(420)) + scaleIn(NoxMotion.smooth(), initialScale = 1.04f)) togetherWith
-                            (fadeOut(NoxMotion.exit(220)) + scaleOut(NoxMotion.smooth(), targetScale = 0.97f))
+                        // Both sides are drawn on the same paper: only what stands on it changes.
+                        fadeIn(tween(320, delayMillis = 80, easing = NoxMotion.EmphasizedDecelerate)) togetherWith fadeOut(NoxMotion.exit(220))
                     },
                     label = "session",
                 ) { current ->
@@ -111,7 +114,7 @@ fun NoxApp(graph: AppGraph, launchRequests: MutableStateFlow<LaunchRequest?>) {
                     LockScreen(session?.username.orEmpty(), unlock)
                 }
 
-                NoticeHost(notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp))
+                NoticeHost(notices, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = 72.dp))
             }
         }
     }
