@@ -53,6 +53,7 @@ namespace Client.Windows
             ThemeToggleButton.SetResourceReference(ToolTipProperty, label);
             ThemeToggleButton.SetResourceReference(AutomationProperties.NameProperty, label);
             ShowHomeBackdrop(light);
+            UnlockingRuler.IsLight = light;
         }
 
         /// <summary>The graph paper behind "Your chats" follows the theme: black ink on light paper, white on dark.</summary>

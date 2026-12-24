@@ -69,6 +69,7 @@ namespace Client.MacOS
             LoadClientAppSettings(settings);
             _suppressRememberServerChange = false;
             InitializeAuthLayout();
+            InitializeUnlockingPage();
             InitializePasswordStrength();
             InitializeAccountMenu();
             InitializeUpdateCheck();

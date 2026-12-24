@@ -56,6 +56,7 @@ public partial class MainWindow
         ToolTip.SetTip(ThemeToggleButton, label);
         AutomationProperties.SetName(ThemeToggleButton, label);
         ShowHomeBackdrop(light);
+        UnlockingRuler.IsLight = light;
     }
 
     /// <summary>The graph paper behind "Your chats" follows the theme: black ink on light paper, white on dark.</summary>

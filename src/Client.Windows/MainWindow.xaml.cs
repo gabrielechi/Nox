@@ -76,6 +76,7 @@ namespace Client.Windows
             LoadClientAppSettings(settings);
             _suppressRememberServerChange = false;
             InitializeAuthWindowLayout();
+            InitializeUnlockingPage();
             InitializePasswordFields();
             InitializePasswordStrength();
             InitializeUpdateCheck();
@@ -296,6 +297,7 @@ namespace Client.Windows
             {
                 SetLoginInputsBusy(true);
                 SignInButton.Content = Texts.T("SigningIn");
+                ShowUnlockingPage("OpeningTheVault");
 
                 _session = await _apiClient.LoginAsync(serverUrl, username, password);
 
@@ -344,7 +346,9 @@ namespace Client.Windows
 
                 try
                 {
-                    await _preKeyBootstrapService.EnsurePreKeysAsync(_apiClient, _vault);
+                    // Off the interface thread: a first sign-in generates and signs a hundred keys.
+                    UserKeyPayload vault = _vault;
+                    await Task.Run(() => _preKeyBootstrapService.EnsurePreKeysAsync(_apiClient, vault));
                 }
                 catch (PreKeySynchronizationException)
                 {
@@ -359,6 +363,7 @@ namespace Client.Windows
                 CurrentUserResponse currentUser = await _apiClient.GetCurrentUserAsync();
 
                 SignedInUserTextBlock.Text = currentUser.Username;
+                await FinishUnlockingAsync();
 
                 AuthScreen.Visibility = Visibility.Collapsed;
                 Title = "NOX | End-to-End Encrypted File Transfer";
@@ -376,6 +381,7 @@ namespace Client.Windows
             {
                 SetLoginInputsBusy(false);
                 SignInButton.Content = Texts.T("SignIn");
+                HideUnlockingPage();
             }
         }
 
@@ -731,40 +737,46 @@ namespace Client.Windows
             {
                 SetLoginInputsBusy(true);
                 CreateAccountButton.Content = Texts.T("Registering");
+                ShowUnlockingPage("GeneratingTheKeys");
                 await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
 
-                var x25519Identity = _keyPairService.GenerateX25519KeyPair();
-                var ed25519Identity = _keyPairService.GenerateEd25519KeyPair();
-
-                byte[] payloadSalt = _argonService.GeneratePayloadSalt();
-
-                var payload = new UserKeyPayload
+                // Off the interface thread: the owl keeps moving.
+                RegisterRequest request = await Task.Run(() =>
                 {
-                    Version = 1,
-                    X25519IdentityPublicKey = x25519Identity.PublicKey,
-                    X25519IdentityPrivateKey = x25519Identity.PrivateKey,
-                    Ed25519IdentityPublicKey = ed25519Identity.PublicKey,
-                    Ed25519IdentityPrivateKey = ed25519Identity.PrivateKey,
-                    NextOneTimePreKeyId = 1
-                };
+                    var x25519Identity = _keyPairService.GenerateX25519KeyPair();
+                    var ed25519Identity = _keyPairService.GenerateEd25519KeyPair();
 
-                byte[] encryptedKeyPayload = _vaultService.EncryptVault(
-                    password,
-                    payloadSalt,
-                    payload);
+                    byte[] payloadSalt = _argonService.GeneratePayloadSalt();
 
-                var request = new RegisterRequest
-                {
-                    Username = username,
-                    Password = password,
-                    PayloadSalt = payloadSalt,
-                    EncryptedKeyPayload = encryptedKeyPayload,
-                    X25519PublicKey = x25519Identity.PublicKey,
-                    Ed25519PublicKey = ed25519Identity.PublicKey,
-                    MlDsaPublicKey = IdentityKeys.MlDsaPublicKey(ed25519Identity.PrivateKey)
-                };
+                    var payload = new UserKeyPayload
+                    {
+                        Version = 1,
+                        X25519IdentityPublicKey = x25519Identity.PublicKey,
+                        X25519IdentityPrivateKey = x25519Identity.PrivateKey,
+                        Ed25519IdentityPublicKey = ed25519Identity.PublicKey,
+                        Ed25519IdentityPrivateKey = ed25519Identity.PrivateKey,
+                        NextOneTimePreKeyId = 1
+                    };
+
+                    byte[] encryptedKeyPayload = _vaultService.EncryptVault(
+                        password,
+                        payloadSalt,
+                        payload);
+
+                    return new RegisterRequest
+                    {
+                        Username = username,
+                        Password = password,
+                        PayloadSalt = payloadSalt,
+                        EncryptedKeyPayload = encryptedKeyPayload,
+                        X25519PublicKey = x25519Identity.PublicKey,
+                        Ed25519PublicKey = ed25519Identity.PublicKey,
+                        MlDsaPublicKey = IdentityKeys.MlDsaPublicKey(ed25519Identity.PrivateKey)
+                    };
+                });
 
                 await _apiClient.RegisterAsync(serverUrl, request);
+                await FinishUnlockingAsync();
 
                 AuthErrorTextBlock.SetResourceReference(TextBlock.ForegroundProperty, "NoxAccentInkBrush");
                 SetUsernameChoice(null);
@@ -780,6 +792,7 @@ namespace Client.Windows
             {
                 SetLoginInputsBusy(false);
                 CreateAccountButton.Content = Texts.T("Register");
+                HideUnlockingPage();
             }
         }
 

@@ -33,6 +33,7 @@
   <data name="Continue" xml:space="preserve"><value>Prosegui →</value></data>
   <data name="PasswordIsRequired" xml:space="preserve"><value>Password mancante.</value></data>
   <data name="SigningIn" xml:space="preserve"><value>Accedo...</value></data>
+  <data name="OpeningTheVault" xml:space="preserve"><value>Apertura del vault…</value></data>
   <data name="SignedInButTheVaultCould" xml:space="preserve"><value>Accesso riuscito, ma non è stato possibile decifrare il vault: {0}</value></data>
   <data name="CouldNotLoadTheCryptographicVault" xml:space="preserve"><value>Non è stato possibile caricare il vault crittografico.</value></data>
   <data name="SignInCancelledCryptographicIdentityNot" xml:space="preserve"><value>Accesso annullato: identità crittografica non verificata.</value></data>
@@ -56,6 +57,7 @@
   <data name="ServerAddressIsRequired" xml:space="preserve"><value>Server URL mancante</value></data>
   <data name="EnterAUsername" xml:space="preserve"><value>Inserire Username</value></data>
   <data name="Registering" xml:space="preserve"><value>Registro..</value></data>
+  <data name="GeneratingTheKeys" xml:space="preserve"><value>Generazione delle chiavi…</value></data>
   <data name="AccountCreatedSelectContinueToSign" xml:space="preserve"><value>Account creato. Premi Prosegui per accedere.</value></data>
   <data name="Register" xml:space="preserve"><value>Registrati</value></data>
   <data name="SignInBeforeContactingARecipient" xml:space="preserve"><value>Devi effettuare il login prima di contattare un destinatario.</value></data>

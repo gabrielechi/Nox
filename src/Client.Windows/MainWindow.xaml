@@ -112,8 +112,8 @@
             <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="38"/></Grid.RowDefinitions>
             <Grid x:Name="AuthSurface" Width="416" VerticalAlignment="Top" HorizontalAlignment="Center">
             <Grid.RowDefinitions><RowDefinition Height="100"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <StackPanel x:Name="AuthBrand" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0">
-                <Image Source="Assets/NoxLogo.ico" Width="72" Height="72"/>
+            <StackPanel x:Name="AuthBrand" Orientation="Horizontal" Height="72" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0">
+                <views:OwlLogo x:Name="AuthLogo" Width="68" Margin="2,0" VerticalAlignment="Center"/>
                 <TextBlock Text="NOX" VerticalAlignment="Center" FontFamily="{StaticResource NoxTitleFontFamily}"
                            FontSize="36" FontWeight="Bold" Margin="12,0,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
             </StackPanel>
@@ -289,6 +289,17 @@
                     <Image x:Name="AuthCardPreview" Visibility="Collapsed" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                 </Canvas>
             </Grid>
+            </Grid>
+            <!-- While the vault opens: the owl of the logo flies here (MainWindow.Unlocking.cs). -->
+            <Grid x:Name="UnlockingPage" Visibility="Collapsed" VerticalAlignment="Top" Focusable="True" FocusVisualStyle="{x:Null}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <views:OwlLogo x:Name="UnlockingOwl" Width="156"/>
+                    <StackPanel x:Name="UnlockingDetails" Margin="0,30,0,0">
+                        <views:UnlockingRuler x:Name="UnlockingRuler" Width="200" Height="10"/>
+                        <TextBlock x:Name="UnlockingText" Margin="0,18,0,0" FontSize="16" FontWeight="SemiBold" TextAlignment="Center"
+                                   Foreground="{DynamicResource NoxTextMutedBrush}" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                </StackPanel>
             </Grid>
             <!-- Dark / light theme: the icon shows the theme a click switches to. -->
             <Button x:Name="ThemeToggleButton" Style="{StaticResource NoxIconButtonStyle}" Grid.Row="1" Width="30" Height="30"

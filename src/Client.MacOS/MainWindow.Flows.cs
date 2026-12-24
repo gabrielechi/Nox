@@ -81,6 +81,7 @@ namespace Client.MacOS
             {
                 SetLoginInputsBusy(true);
                 SignInButton.Content = Texts.T("SigningIn");
+                ShowUnlockingPage("OpeningTheVault");
 
                 _session = await _apiClient.LoginAsync(serverUrl, username, password);
 
@@ -129,7 +130,9 @@ namespace Client.MacOS
 
                 try
                 {
-                    await _preKeyBootstrapService.EnsurePreKeysAsync(_apiClient, _vault);
+                    // Off the interface thread: a first sign-in generates and signs a hundred keys.
+                    UserKeyPayload vault = _vault;
+                    await Task.Run(() => _preKeyBootstrapService.EnsurePreKeysAsync(_apiClient, vault));
                 }
                 catch (PreKeySynchronizationException)
                 {
@@ -144,6 +147,7 @@ namespace Client.MacOS
                 CurrentUserResponse currentUser = await _apiClient.GetCurrentUserAsync();
 
                 SignedInUserTextBlock.Text = currentUser.Username;
+                await FinishUnlockingAsync();
 
                 AuthScreen.IsVisible = false;
                 MainShell.IsVisible = true;
@@ -160,6 +164,7 @@ namespace Client.MacOS
             {
                 SetLoginInputsBusy(false);
                 SignInButton.Content = Texts.T("SignIn");
+                HideUnlockingPage();
             }
         }
 
@@ -460,40 +465,46 @@ namespace Client.MacOS
             {
                 SetLoginInputsBusy(true);
                 CreateAccountButton.Content = Texts.T("Registering");
+                ShowUnlockingPage("GeneratingTheKeys");
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
 
-                var x25519Identity = _keyPairService.GenerateX25519KeyPair();
-                var ed25519Identity = _keyPairService.GenerateEd25519KeyPair();
-
-                byte[] payloadSalt = _argonService.GeneratePayloadSalt();
-
-                var payload = new UserKeyPayload
+                // Off the interface thread: the owl keeps moving.
+                RegisterRequest request = await Task.Run(() =>
                 {
-                    Version = 1,
-                    X25519IdentityPublicKey = x25519Identity.PublicKey,
-                    X25519IdentityPrivateKey = x25519Identity.PrivateKey,
-                    Ed25519IdentityPublicKey = ed25519Identity.PublicKey,
-                    Ed25519IdentityPrivateKey = ed25519Identity.PrivateKey,
-                    NextOneTimePreKeyId = 1
-                };
+                    var x25519Identity = _keyPairService.GenerateX25519KeyPair();
+                    var ed25519Identity = _keyPairService.GenerateEd25519KeyPair();
 
-                byte[] encryptedKeyPayload = _vaultService.EncryptVault(
-                    password,
-                    payloadSalt,
-                    payload);
+                    byte[] payloadSalt = _argonService.GeneratePayloadSalt();
 
-                var request = new RegisterRequest
-                {
-                    Username = username,
-                    Password = password,
-                    PayloadSalt = payloadSalt,
-                    EncryptedKeyPayload = encryptedKeyPayload,
-                    X25519PublicKey = x25519Identity.PublicKey,
-                    Ed25519PublicKey = ed25519Identity.PublicKey,
-                    MlDsaPublicKey = IdentityKeys.MlDsaPublicKey(ed25519Identity.PrivateKey)
-                };
+                    var payload = new UserKeyPayload
+                    {
+                        Version = 1,
+                        X25519IdentityPublicKey = x25519Identity.PublicKey,
+                        X25519IdentityPrivateKey = x25519Identity.PrivateKey,
+                        Ed25519IdentityPublicKey = ed25519Identity.PublicKey,
+                        Ed25519IdentityPrivateKey = ed25519Identity.PrivateKey,
+                        NextOneTimePreKeyId = 1
+                    };
+
+                    byte[] encryptedKeyPayload = _vaultService.EncryptVault(
+                        password,
+                        payloadSalt,
+                        payload);
+
+                    return new RegisterRequest
+                    {
+                        Username = username,
+                        Password = password,
+                        PayloadSalt = payloadSalt,
+                        EncryptedKeyPayload = encryptedKeyPayload,
+                        X25519PublicKey = x25519Identity.PublicKey,
+                        Ed25519PublicKey = ed25519Identity.PublicKey,
+                        MlDsaPublicKey = IdentityKeys.MlDsaPublicKey(ed25519Identity.PrivateKey)
+                    };
+                });
 
                 await _apiClient.RegisterAsync(serverUrl, request);
+                await FinishUnlockingAsync();
 
                 SetThemeBrush(AuthErrorTextBlock, TextBlock.ForegroundProperty, "NoxAccentInkBrush");
                 SetUsernameChoice(null);
@@ -509,6 +520,7 @@ namespace Client.MacOS
             {
                 SetLoginInputsBusy(false);
                 CreateAccountButton.Content = Texts.T("Register");
+                HideUnlockingPage();
             }
         }
 

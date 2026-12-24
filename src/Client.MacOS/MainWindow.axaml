@@ -86,8 +86,8 @@
             <!-- On a short screen the window stops at the screen height and the sign-in card scrolls. -->
             <ScrollViewer x:Name="AuthScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="AuthSurface" Width="416" HorizontalAlignment="Center" VerticalAlignment="Top">
-                <StackPanel x:Name="AuthBrand" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,24">
-                    <Image Source="avares://NOX/Assets/NoxLogo.png" Width="72" Height="72"/>
+                <StackPanel x:Name="AuthBrand" Orientation="Horizontal" Height="72" HorizontalAlignment="Center" Margin="0,4,0,24">
+                    <views:OwlLogo x:Name="AuthLogo" Width="68" Margin="2,0" VerticalAlignment="Center" LineBrush="{DynamicResource NoxTextMutedBrush}"/>
                     <TextBlock Text="NOX" VerticalAlignment="Center" FontSize="36" FontWeight="Bold" FontFamily="{StaticResource NoxTitleFontFamily}" Margin="12,0,0,0"/>
                 </StackPanel>
                 <Border x:Name="AuthCard" Classes="card" Margin="20,0,20,24" Padding="24">
@@ -171,6 +171,21 @@
                 </Border>
             </StackPanel>
             </ScrollViewer>
+
+            <!-- While the vault opens: the owl of the logo flies here (MainWindow.Unlocking.cs). In a Canvas, so that it never
+                 changes the height of the window. -->
+            <Canvas>
+                <Panel x:Name="UnlockingPage" IsVisible="False" Focusable="True">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <views:OwlLogo x:Name="UnlockingOwl" Width="156" LineBrush="{DynamicResource NoxTextMutedBrush}"/>
+                        <StackPanel x:Name="UnlockingDetails" Margin="0,30,0,0">
+                            <views:UnlockingRuler x:Name="UnlockingRuler" Width="200" Height="10" CursorBrush="{DynamicResource NoxAccentInkBrush}"/>
+                            <TextBlock x:Name="UnlockingText" Margin="0,18,0,0" FontSize="16" FontWeight="SemiBold" TextAlignment="Center"
+                                       Foreground="{DynamicResource NoxTextMutedBrush}" AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Panel>
+            </Canvas>
 
             <!-- Dark / light theme: the icon shows the theme a click switches to. -->
             <Button x:Name="ThemeToggleButton" Classes="iconButton" Grid.Row="1" Width="30" Height="30" CornerRadius="8"

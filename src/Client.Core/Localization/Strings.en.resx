@@ -33,6 +33,7 @@
   <data name="Continue" xml:space="preserve"><value>Continue →</value></data>
   <data name="PasswordIsRequired" xml:space="preserve"><value>Password is required.</value></data>
   <data name="SigningIn" xml:space="preserve"><value>Signing in…</value></data>
+  <data name="OpeningTheVault" xml:space="preserve"><value>Opening the vault…</value></data>
   <data name="SignedInButTheVaultCould" xml:space="preserve"><value>Signed in, but the vault could not be decrypted: {0}</value></data>
   <data name="CouldNotLoadTheCryptographicVault" xml:space="preserve"><value>Could not load the cryptographic vault.</value></data>
   <data name="SignInCancelledCryptographicIdentityNot" xml:space="preserve"><value>Sign-in cancelled: cryptographic identity not verified.</value></data>
@@ -56,6 +57,7 @@
   <data name="ServerAddressIsRequired" xml:space="preserve"><value>Server address is required.</value></data>
   <data name="EnterAUsername" xml:space="preserve"><value>Enter a username.</value></data>
   <data name="Registering" xml:space="preserve"><value>Registering…</value></data>
+  <data name="GeneratingTheKeys" xml:space="preserve"><value>Generating the keys…</value></data>
   <data name="AccountCreatedSelectContinueToSign" xml:space="preserve"><value>Account created. Select Continue to sign in.</value></data>
   <data name="Register" xml:space="preserve"><value>Register</value></data>
   <data name="SignInBeforeContactingARecipient" xml:space="preserve"><value>Sign in before contacting a recipient.</value></data>
