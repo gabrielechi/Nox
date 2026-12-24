@@ -74,12 +74,12 @@ NOX started as a thesis prototype and is developed as an academic project. See
 
 | Component | Platform | Version | Download |
 | :--- | :--- | :--- | :--- |
-| Client | Windows 10/11 (x64) | 5.6 | [`NOX-Setup-5.6.exe`](https://github.com/gabrielechi/Nox/releases/download/v.5.6/NOX-Setup-5.6.exe) |
-| Client | macOS (Apple Silicon) | 5.6 | Install script (see below) |
+| Client | Windows 10/11 (x64) | 5.7 | [`NOX-Setup-5.7.exe`](https://github.com/gabrielechi/Nox/releases/download/v.5.7/NOX-Setup-5.7.exe) |
+| Client | macOS (Apple Silicon) | 5.7 | Install script (see below) |
 | Server | Linux x64 | 5.0 | [`NOX-Server-linux-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-linux-x64.zip) |
 | Server | Windows x64 | 5.0 | [`NOX-Server-win-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-win-x64.zip) |
 
-Server 5.0 is the current server release: clients 5.1 to 5.6 changed only the applications, not the protocol. NOX 5.x
+Server 5.0 is the current server release: clients 5.1 to 5.7 changed only the applications, not the protocol. NOX 5.x
 clients need a 5.x server: if you run your own server, update it before the clients (see
 [Compatibility](#compatibility)).
 
