@@ -303,6 +303,31 @@ Una volta sola, nelle impostazioni del repository su GitHub:
   `PublishedApkTest` con la tastiera vera su telefono, tablet verticale e tablet orizzontale e filma il percorso
   (artifact `nox-android-device-look`); se un pulsante finisce sotto la tastiera il job fallisce e non si pubblica.
 
+### 2026-12-25: passo 11, risposte con citazione e visualizzatore di foto e video
+
+- Richiesta di Gabriele: portare su Android le due novità dei client desktop (ramo locale, non ancora pubblicate). Server
+  e protocollo non cambiano: la citazione è il campo facoltativo `reply` del corpo cifrato, come sul desktop.
+- `:core`: `ChatQuote`, `ChatMedia`, `ChatMediaStore` sono le classi gemelle di `Client.Core`, con gli stessi test.
+  `ZktfReader` decifra un pezzo qualsiasi di un file ZKTF. Lo stato "in download" è di `ChatService.downloading`, non più
+  della schermata, perché NOX scarica anche da solo. Cancellare messaggi e chat passa da `ChatService`
+  (`deleteMessage`, `clearConversation`, `deleteConversation`), che elimina anche i file: non chiamare `ChatStore`.
+- Risposte (`ui/conversation/Quotes.kt`, `QuoteTrail.kt`): si risponde trascinando il messaggio verso destra o dal menu
+  della pressione lunga. Il tocco sulla citazione porta l'originale al centro e lo illumina; "Torna alla risposta" riporta
+  indietro, un passo alla volta. Con `reverseLayout` gli offset della lista si contano dal basso, e l'altezza di un
+  messaggio lontano si conosce solo dopo un primo `scrollToItem` (stesso fotogramma). La risposta scelta resta con la
+  bozza (`Drafts.replies`); con testo e file insieme la citazione va sul primo messaggio spedito, quello dei file.
+- Foto e video ricevuti stanno in `filesDir/media/<server>/<utente>/<cartella della chat>/*.noxmedia`, cifrati (ZKTF), con
+  la chiave solo nell'archivio. Non finiscono più da soli in Download/NOX: ci va una copia con la freccia del
+  visualizzatore o dal menu. Gli altri file si salvano in Download/NOX come prima.
+- Visualizzatore (`ui/viewer`): sta nella pagina (`SignedInApp`), non in un `Dialog`, così il blocco dell'app lo copre. Le
+  foto si decodificano in memoria (al massimo 4096 px di lato); i video si decifrano mentre il `MediaPlayer` li legge
+  (`VideoPlayback.EncryptedSource`, un `MediaDataSource`): in chiaro sul disco non arriva nulla.
+- Impostazione `autoDownloadMedia`, accesa all'inizio, solo per i contatti verificati; lascia sempre 1 GB libero. Vale
+  anche con la rete mobile.
+- Test: `ChatReplyTest`, `ChatMediaTest`, `SignedInFlowTest` (telefono e tablet), `DesktopInteropTest` con citazioni e
+  media nei due sensi, `RepliesAndMediaTest` su un dispositivo con il lettore video vero (stesso argomento `noxServer` di
+  `FirstRunTest`).
+
 ## Prossimi passi
 
 1. Provare l'APK su un telefono vero (notifiche, biometria, condivisione, file grandi, rotazione).
