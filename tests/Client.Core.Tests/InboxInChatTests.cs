@@ -136,7 +136,10 @@ public class InboxInChatTests(ChatTestServer server)
         string folder = Path.Combine(bob.Folder, "session-" + Guid.NewGuid().ToString("N")[..6]);
         await using ChatSession session = ChatSession.Start(bob.Api, bob.Vault, TestDevice.Password, bob.PreKeys, folder);
         await SendFilesAsync(alice, bob.Username, NewFile("dal-vecchio-nox.zip", 4_000));
-        Assert.True(await session.ReceiveAsync() >= 1 || session.Store.Find(alice.Username) is not null);
+        // The signal of the server may already have started the same work: then this call returns at once.
+        await session.ReceiveAsync();
+        for (int attempt = 0; attempt < 200 && session.Store.Find(alice.Username) is null; attempt++)
+            await Task.Delay(50);
         Assert.Equal("dal-vecchio-nox.zip", session.Store.Find(alice.Username)!.Messages.Single().Attachment!.FileName);
     }
 
