@@ -256,6 +256,10 @@ namespace Client.Core.Chat
         public string FileSize { get; private set; } = string.Empty;
         public string FileIcon { get; private set; } = "file";
         public string? LocalPath { get; private set; }
+        /// <summary>A photo or video: it opens in the viewer of NOX (see <see cref="ChatMedia"/>).</summary>
+        public bool IsMedia { get; private set; }
+        /// <summary>On this device in a folder of the user: "Show in folder". Not a photo kept, encrypted, by NOX.</summary>
+        public bool HasFolder => IsSaved && LocalPath is not null;
         /// <summary>JPEG preview of a photo or video (decoded by the interface), null for the other files.</summary>
         public byte[]? Thumbnail { get; private set; }
         public bool HasThumbnail => Thumbnail is not null;
@@ -305,7 +309,7 @@ namespace Client.Core.Chat
             set
             {
                 if (!Set(ref _attachmentState, value)) return;
-                Raise(nameof(CanDownload)); Raise(nameof(IsTransferring)); Raise(nameof(IsSaved)); Raise(nameof(IsExpired));
+                Raise(nameof(CanDownload)); Raise(nameof(IsTransferring)); Raise(nameof(IsSaved)); Raise(nameof(IsExpired)); Raise(nameof(HasFolder));
             }
         }
 
@@ -340,7 +344,8 @@ namespace Client.Core.Chat
                 FileSize = ChatFormat.FileSize(attachment.Size);
                 FileIcon = ChatFormat.FileIconKey(attachment.FileName);
                 LocalPath = attachment.LocalPath;
-                Raise(nameof(FileName)); Raise(nameof(FileSize)); Raise(nameof(FileIcon)); Raise(nameof(LocalPath));
+                IsMedia = ChatMedia.IsMedia(message);
+                Raise(nameof(FileName)); Raise(nameof(FileSize)); Raise(nameof(FileIcon)); Raise(nameof(LocalPath)); Raise(nameof(IsMedia)); Raise(nameof(HasFolder));
                 if (!ReferenceEquals(Thumbnail, attachment.Thumbnail) || _mediaKind != attachment.MediaKind)
                 {
                     Thumbnail = attachment.Thumbnail;
@@ -351,7 +356,7 @@ namespace Client.Core.Chat
                     (!IsOutgoing && message.Status == ChatMessageStatus.Received && attachment.ExpiresAtUtc < DateTime.UtcNow);
                 AttachmentState = IsOutgoing
                     ? message.Status == ChatMessageStatus.Sending ? BubbleAttachmentState.Transferring : BubbleAttachmentState.Saved
-                    : message.Status == ChatMessageStatus.Downloaded && attachment.LocalPath is not null ? BubbleAttachmentState.Saved
+                    : message.Status == ChatMessageStatus.Downloaded && attachment.IsOnDevice ? BubbleAttachmentState.Saved
                     : expired ? BubbleAttachmentState.Expired
                     : AttachmentState == BubbleAttachmentState.Transferring ? BubbleAttachmentState.Transferring
                     : BubbleAttachmentState.Available;

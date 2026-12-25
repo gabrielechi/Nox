@@ -9,6 +9,8 @@ namespace Client.Core.Models
         public string RememberedServerUrl { get; set; } = string.Empty;
         public bool UseDefaultDownloadDirectory { get; set; }
         public string DefaultDownloadDirectory { get; set; } = string.Empty;
+        /// <summary>Photos and videos of verified contacts are downloaded into NOX's media folder as they arrive.</summary>
+        public bool AutoDownloadMedia { get; set; } = true;
         // Release version for which the user chose "don't show again" (same key as the Windows client).
         public string DismissedUpdateVersion { get; set; } = string.Empty;
 

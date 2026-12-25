@@ -111,40 +111,108 @@ namespace Client.Core.Chat
             TransferProgress? progress,
             CancellationToken cancellationToken = default)
         {
+            string staging = Path.Combine(outputDirectory, $".nox-download-{Guid.NewGuid():N}");
+            var staged = new List<(string Staged, string Output)>();
+            var saved = new List<string>();
+            var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var download = new FileDownloadService(_contentEncryption);
+            try
+            {
+                await DownloadCoreAsync(transferId, username, vaultSession, progress,
+                    async (source, metadata, fileKey, token) =>
+                    {
+                        Directory.CreateDirectory(staging);
+                        string output = AvailablePath(Path.Combine(outputDirectory, Path.GetFileName(metadata.OriginalFileName)), reserved);
+                        reserved.Add(output);
+                        string stagedPath = Path.Combine(staging, $"{staged.Count}.plaintext");
+                        await download.DecryptToStagingFileAsync(source, stagedPath, fileKey, metadata.PlaintextLength, token);
+                        staged.Add((stagedPath, output));
+                    },
+                    () =>
+                    {
+                        foreach ((string stagedPath, string output) in staged)
+                        {
+                            File.Move(stagedPath, output);
+                            saved.Add(output);
+                        }
+                    },
+                    cancellationToken);
+            }
+            finally
+            {
+                if (Directory.Exists(staging))
+                    Directory.Delete(staging, recursive: true);
+            }
+            return saved;
+        }
+
+        /// <summary>
+        /// Downloads a photo or video message into NOX's media folder, still encrypted: every file is checked while it
+        /// arrives, but its clear text never reaches the disk. <paramref name="stored"/> records the files (and their
+        /// keys) before the server is told to delete them.
+        /// </summary>
+        public async Task DownloadMediaAsync(
+            Guid transferId,
+            string username,
+            VaultSession vaultSession,
+            ChatMediaStore media,
+            string conversation,
+            TransferProgress progress,
+            Action<List<ChatMediaFile>> stored,
+            CancellationToken cancellationToken = default)
+        {
+            var files = new List<ChatMediaFile>();
+            bool recorded = false;
+            try
+            {
+                await DownloadCoreAsync(transferId, username, vaultSession, progress,
+                    async (source, metadata, fileKey, token) =>
+                        files.Add(await media.AddAsync(conversation, source, fileKey, metadata, token)),
+                    () =>
+                    {
+                        stored(files);
+                        recorded = true;
+                    },
+                    cancellationToken);
+            }
+            finally
+            {
+                if (!recorded)
+                    media.Delete(files);
+            }
+        }
+
+        /// <summary>
+        /// Receives the files of a transfer one after the other with <paramref name="receive"/> (encrypted content,
+        /// metadata, file key), then <paramref name="complete"/> keeps them and the server is told to delete its copy.
+        /// </summary>
+        private async Task DownloadCoreAsync(
+            Guid transferId,
+            string username,
+            VaultSession vaultSession,
+            TransferProgress? progress,
+            Func<Stream, FileMetadata, byte[], CancellationToken, Task> receive,
+            Action complete,
+            CancellationToken cancellationToken)
+        {
             UserKeyPayload vault = vaultSession.Vault;
             TransferDetailResponse detail = await _apiClient.GetTransferDetailAsync(transferId, cancellationToken);
             progress?.Add(0);
             var downloadProgress = progress ?? new TransferProgress(detail.Files.Sum(file => file.CiphertextLength));
 
             TransferRecipientSecret secret = TransferKeyExchange.CreateRecipientSecret(detail.X3dhHeader, username, vault);
-
-            string staging = Path.Combine(outputDirectory, $".nox-download-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(staging);
-            var saved = new List<string>();
-            var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                var staged = new List<(string Staged, string Output)>();
                 foreach (TransferFileResponse file in detail.Files.OrderBy(file => file.FileIndex))
                 {
                     FileDerivedKeys keys = _fileKeys.DeriveFileKeys(secret.RootKey, secret.ContextId, file.FileIndex);
                     FileMetadata metadata = _metadataProtector.Unprotect(file.FileHeader, keys.MetadataKey);
-                    string output = AvailablePath(Path.Combine(outputDirectory, Path.GetFileName(metadata.OriginalFileName)), reserved);
-                    reserved.Add(output);
-                    string stagedPath = Path.Combine(staging, $"{file.FileId:N}.plaintext");
-                    var download = new FileDownloadService(_contentEncryption);
                     await _apiClient.ProcessTransferFileContentAsync(transferId, file.FileId,
-                        (source, token) => Task.Run(() => download.DecryptToStagingFileAsync(
-                            new ProgressReadStream(source, downloadProgress), stagedPath, keys.FileKey, metadata.PlaintextLength, token), token),
+                        (source, token) => Task.Run(() => receive(new ProgressReadStream(source, downloadProgress), metadata, keys.FileKey, token), token),
                         cancellationToken);
-                    staged.Add((stagedPath, output));
                 }
 
-                foreach ((string stagedPath, string output) in staged)
-                {
-                    File.Move(stagedPath, output);
-                    saved.Add(output);
-                }
+                complete();
             }
             catch (AuthenticationTagMismatchException)
             {
@@ -155,14 +223,10 @@ namespace Client.Core.Chat
             finally
             {
                 CryptographicOperations.ZeroMemory(secret.RootKey);
-                if (Directory.Exists(staging))
-                    Directory.Delete(staging, recursive: true);
             }
 
             await _apiClient.MarkTransferDownloadedAsync(transferId, cancellationToken);
             TransferKeyExchange.ConsumeOneTimeKeys(vault, secret, vaultSession);
-
-            return saved;
         }
 
         public static string AvailablePath(string path, ISet<string>? reserved = null)

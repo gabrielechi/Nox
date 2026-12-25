@@ -27,13 +27,13 @@ namespace Client.Core.Chat
         private bool _disposed;
         private int _renewing;
 
-        private ChatSession(ApiClient apiClient, VaultSession vault, string password, ChatStore store, IPreKeyBootstrapService preKeys)
+        private ChatSession(ApiClient apiClient, VaultSession vault, string password, ChatStore store, ChatMediaStore media, IPreKeyBootstrapService preKeys)
         {
             _apiClient = apiClient;
             _vault = vault;
             _password = password;
             _context = SynchronizationContext.Current;
-            Service = new ChatService(apiClient, vault, store, preKeys);
+            Service = new ChatService(apiClient, vault, store, preKeys, media);
             Realtime = new RealtimeClient(apiClient);
             _pollTimer = new Timer(_ => Post(PollIfDisconnected), null, Timeout.Infinite, Timeout.Infinite);
             _renewTimer = new Timer(_ => Post(() => _ = RenewSignInAsync()), null, Timeout.Infinite, Timeout.Infinite);
@@ -43,7 +43,11 @@ namespace Client.Core.Chat
             Realtime.TransferReceived += id => Post(() =>
             {
                 TransferReceived?.Invoke(id);
-                _ = ReceiveTransfersAsync();
+                _ = SafeAsync(async () =>
+                {
+                    await ReceiveTransfersAsync();
+                    await DownloadPendingMediaAsync();
+                });
             });
             Realtime.PreKeysLow += (_, _) => Post(() => _ = SafeAsync(() => Service.RefreshPreKeysAsync()));
             Realtime.ConnectionStateChanged += connected => Post(() =>
@@ -70,10 +74,12 @@ namespace Client.Core.Chat
         /// Opens the archive of this account (creating it on first use) and starts the session. The store key is
         /// derived from the Argon2 vault key kept by <paramref name="vault"/>.
         /// </summary>
-        public static ChatSession Start(ApiClient apiClient, VaultSession vault, string password, IPreKeyBootstrapService preKeys, string? baseDirectory = null)
+        public static ChatSession Start(ApiClient apiClient, VaultSession vault, string password, IPreKeyBootstrapService preKeys,
+            string? baseDirectory = null, bool autoDownloadMedia = false)
         {
             byte[] payloadKey = vault.PayloadKey;
             byte[] storeKey = ChatStore.DeriveStoreKey(payloadKey);
+            byte[] folderKey = ChatMediaStore.DeriveFolderKey(payloadKey);
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(payloadKey);
             ChatStore store;
             try
@@ -85,7 +91,10 @@ namespace Client.Core.Chat
                 System.Security.Cryptography.CryptographicOperations.ZeroMemory(storeKey);
             }
 
-            var session = new ChatSession(apiClient, vault, password, store, preKeys);
+            var media = new ChatMediaStore(ChatMediaStore.DefaultPath(vault.Session.ServerUrl, vault.Session.Username, baseDirectory), folderKey);
+            media.DeleteLeftovers();
+            var session = new ChatSession(apiClient, vault, password, store, media, preKeys);
+            session.Service.AutoDownloadMedia = autoDownloadMedia;
             session.Realtime.Start();
             session._pollTimer.Change(FallbackPollingInterval, FallbackPollingInterval);
             session.ScheduleRenewal();
@@ -120,7 +129,22 @@ namespace Client.Core.Chat
         public async Task<int> ReceiveAsync()
         {
             int files = await ReceiveTransfersAsync();
-            return files + await ReceiveMessagesAsync();
+            int received = files + await ReceiveMessagesAsync();
+            _ = DownloadPendingMediaAsync();
+            return received;
+        }
+
+        /// <summary>
+        /// Photos and videos of verified contacts not downloaded yet, when the setting is on. Not awaited by the receiving
+        /// of messages: a long video must not hold the texts that follow.
+        /// </summary>
+        public Task DownloadPendingMediaAsync() => _disposed ? Task.CompletedTask : SafeAsync(() => Service.DownloadPendingMediaAsync());
+
+        /// <summary>The setting changed: what waits on the server is downloaded now.</summary>
+        public void SetAutoDownloadMedia(bool enabled)
+        {
+            Service.AutoDownloadMedia = enabled;
+            _ = DownloadPendingMediaAsync();
         }
 
         /// <summary>Files of the inbox shown in the chat (also with a server older than 4.0, which has no chat).</summary>
@@ -288,6 +312,7 @@ namespace Client.Core.Chat
             if (_disposed)
                 return;
             _disposed = true;
+            Service.AutoDownloadMedia = false; // a run in progress stops at its next step
             await _pollTimer.DisposeAsync();
             await _renewTimer.DisposeAsync();
             await _keyTimer.DisposeAsync();

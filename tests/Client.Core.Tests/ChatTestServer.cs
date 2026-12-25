@@ -73,6 +73,7 @@ public sealed class TestDevice : IAsyncDisposable
     public VaultSession Vault { get; private set; } = null!;
     public PreKeyBootstrapService PreKeys { get; } = new(new KeyPairService());
     public ChatStore Store { get; private set; } = null!;
+    public ChatMediaStore Media { get; private set; } = null!;
     public ChatService Chat { get; private set; } = null!;
 
     public static async Task<TestDevice> RegisterAsync(ChatTestServer server, string prefix)
@@ -109,7 +110,8 @@ public sealed class TestDevice : IAsyncDisposable
         await result.PreKeys.EnsurePreKeysAsync(result.Api, vault);
         await result.Vault.SaveAsync();
         result.Store = ChatStore.Open(ChatStore.DefaultPath(server.Url, username, result.Folder), ChatStore.DeriveStoreKey(payloadKey));
-        result.Chat = new ChatService(result.Api, result.Vault, result.Store, result.PreKeys);
+        result.Media = new ChatMediaStore(ChatMediaStore.DefaultPath(server.Url, username, result.Folder), ChatMediaStore.DeriveFolderKey(payloadKey));
+        result.Chat = new ChatService(result.Api, result.Vault, result.Store, result.PreKeys, result.Media);
         return result;
     }
 

@@ -49,6 +49,29 @@ namespace Client.Core.Chat
         public byte[]? Thumbnail { get; set; }
         /// <summary>"image" or "video" when <see cref="Thumbnail"/> is set.</summary>
         public string? MediaKind { get; set; }
+        /// <summary>
+        /// The single files of a photo or video message (see <see cref="ChatMedia"/>), once they are on this device: kept
+        /// encrypted by NOX (received) or where the user has them (sent). Null for the other files and for those saved by
+        /// NOX up to 5.7, which have only <see cref="LocalPath"/>.
+        /// </summary>
+        public List<ChatMediaFile>? Media { get; set; }
+
+        /// <summary>The files are on this device, in NOX's media folder or at <see cref="LocalPath"/>.</summary>
+        [JsonIgnore]
+        public bool IsOnDevice => LocalPath is not null || Media is { Count: > 0 };
+    }
+
+    /// <summary>One file of a photo or video message on this device.</summary>
+    public sealed record ChatMediaFile
+    {
+        public string FileName { get; init; } = string.Empty;
+        public long Size { get; init; }
+        /// <summary>Where the user has the file (sent from this device); null when NOX keeps it.</summary>
+        public string? LocalPath { get; init; }
+        /// <summary>Name inside the media folder of the account, "conversation folder/file" (see <see cref="ChatMediaStore"/>).</summary>
+        public string? StoredName { get; init; }
+        /// <summary>Key of the encrypted copy. It is only here, inside the encrypted archive of the chat.</summary>
+        public byte[]? Key { get; init; }
     }
 
     public sealed class ChatMessage
@@ -106,7 +129,8 @@ namespace Client.Core.Chat
                     LocalPath = Attachment.LocalPath,
                     ExpiresAtUtc = Attachment.ExpiresAtUtc,
                     Thumbnail = Attachment.Thumbnail,
-                    MediaKind = Attachment.MediaKind
+                    MediaKind = Attachment.MediaKind,
+                    Media = Attachment.Media is null ? null : [.. Attachment.Media]
                 };
             return copy;
         }

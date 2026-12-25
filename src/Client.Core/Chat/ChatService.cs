@@ -84,8 +84,10 @@ namespace Client.Core.Chat
         private readonly Dictionary<Guid, IReadOnlyList<string>> _pendingUploads = [];
         private volatile bool _receiveAgain;
 
-        public ChatService(ApiClient apiClient, VaultSession vault, ChatStore store, IPreKeyBootstrapService preKeys)
+        public ChatService(ApiClient apiClient, VaultSession vault, ChatStore store, IPreKeyBootstrapService preKeys, ChatMediaStore? media = null)
         {
+            Media = media ?? new ChatMediaStore(
+                ChatMediaStore.DefaultPath(vault.Session.ServerUrl, vault.Session.Username), ChatMediaStore.DeriveFolderKey(vault.PayloadKey));
             _apiClient = apiClient;
             _vault = vault;
             Store = store;
@@ -97,6 +99,15 @@ namespace Client.Core.Chat
 
         public ChatStore Store { get; }
 
+        /// <summary>Photos and videos received by this account, kept encrypted on this device.</summary>
+        public ChatMediaStore Media { get; }
+
+        /// <summary>
+        /// Photos and videos are downloaded as they arrive (a setting of the interface). Only from verified contacts: the
+        /// files of someone who wrote first wait for a click, as the reply waits for the fingerprint check.
+        /// </summary>
+        public bool AutoDownloadMedia { get; set; }
+
         public string Username => _vault.Session.Username;
 
         /// <summary>A message was added to a conversation (sent here, received, or a notice of NOX).</summary>
@@ -107,6 +118,12 @@ namespace Client.Core.Chat
 
         /// <summary>New messages to show (and notify), after a batch has been stored and confirmed.</summary>
         public event Action<IReadOnlyList<(ChatConversation Conversation, ChatMessage Message)>>? MessagesReceived;
+
+        /// <summary>A download started or ended (see <see cref="IsDownloading"/>), also one started by NOX itself.</summary>
+        public event Action<ChatConversation, ChatMessage>? DownloadStateChanged;
+
+        /// <summary>A file downloaded by NOX itself was changed on the way: it was refused and removed from the server.</summary>
+        public event Action<ChatConversation, ChatMessage>? TamperedMediaRefused;
 
         /// <summary>The identity keys of a contact changed: its messages are held until "Verify and accept".</summary>
         public event Action<ChatConversation>? IdentityChanged;
@@ -154,6 +171,7 @@ namespace Client.Core.Chat
             conversation.UnverifiedIdentity = null; // verified with the fingerprint dialog of "New chat"
             conversation.NeedsReverification = false;
             Store.SaveConversation(conversation);
+            _ = DownloadPendingMediaAsync(); // its photos and videos no longer wait for a click
         }
 
         public void MarkRead(string username)
@@ -215,7 +233,10 @@ namespace Client.Core.Chat
                     FileName = files[0].Name,
                     Size = files.Sum(file => file.Length),
                     FileCount = files.Count,
-                    LocalPath = files[0].FullName
+                    LocalPath = files[0].FullName,
+                    // Sent photos and videos stay where the user has them: the viewer reads them there.
+                    Media = ChatMedia.KindOf(files[0].Name) is null ? null
+                        : files.Select(file => new ChatMediaFile { FileName = file.Name, Size = file.Length, LocalPath = file.FullName }).ToList()
                 },
                 ReplyTo = QuoteOf(conversation, replyTo),
                 SentAtUtc = DateTime.UtcNow,
@@ -1079,6 +1100,7 @@ namespace Client.Core.Chat
             conversation.Verified = true;
             Store.SaveConversation(conversation);
             IdentityChanged?.Invoke(conversation);
+            _ = DownloadPendingMediaAsync();
         }
 
         /// <summary>
@@ -1216,6 +1238,7 @@ namespace Client.Core.Chat
                     MessageUpdated?.Invoke(conversation, message);
                 }
             });
+            _ = DownloadPendingMediaAsync();
         }
 
         /// <summary>"Ignore": the held messages of the unknown identity are discarded; the trusted keys stay.</summary>
@@ -1235,37 +1258,165 @@ namespace Client.Core.Chat
 
         // ------------------------------------------------------------------ attachments
 
-        public async Task<IReadOnlyList<string>> DownloadAttachmentAsync(Guid localId, string outputDirectory, CancellationToken cancellationToken = default)
-        {
-            ChatMessage message = Store.FindMessage(localId) ?? throw new InvalidOperationException(Texts.T("TheRequestedResourceWasNotFound"));
-            ChatConversation conversation = Store.Find(message.Conversation)!;
-            ChatAttachment attachment = message.Attachment ?? throw new InvalidOperationException(Texts.T("TheRequestedResourceWasNotFound"));
-
-            var progress = new TransferProgress(Math.Max(1, TransferProgress.CiphertextLength(attachment.Size)));
-            lock (_progress)
-                _progress[localId] = progress;
-            try
+        /// <summary>Saves the files of a message, in clear, in the folder chosen by the user.</summary>
+        public Task<IReadOnlyList<string>> DownloadAttachmentAsync(Guid localId, string outputDirectory, CancellationToken cancellationToken = default) =>
+            DownloadAsync(localId, async (message, attachment, progress) =>
             {
                 IReadOnlyList<string> saved = await _transfers.DownloadAsync(attachment.TransferId, Username, _vault, outputDirectory, progress, cancellationToken);
                 await _vault.SaveAsync(cancellationToken);
                 attachment.LocalPath = saved.FirstOrDefault();
                 message.Status = ChatMessageStatus.Downloaded;
                 Store.UpdateMessage(message);
-                MessageUpdated?.Invoke(conversation, message);
                 return saved;
+            });
+
+        /// <summary>Downloads a photo or video message into NOX's media folder, where the viewer finds it.</summary>
+        public Task DownloadMediaAsync(Guid localId, CancellationToken cancellationToken = default) =>
+            DownloadAsync(localId, async (message, attachment, progress) =>
+            {
+                bool stored = false;
+                try
+                {
+                    await _transfers.DownloadMediaAsync(attachment.TransferId, Username, _vault, Media, message.Conversation, progress, files =>
+                    {
+                        // The keys of the files are only here: written before the server deletes its copy.
+                        attachment.Media = files;
+                        message.Status = ChatMessageStatus.Downloaded;
+                        try
+                        {
+                            Store.UpdateMessage(message);
+                        }
+                        catch
+                        {
+                            attachment.Media = null;
+                            message.Status = ChatMessageStatus.Received;
+                            throw;
+                        }
+                        stored = true;
+                    }, cancellationToken);
+                    await _vault.SaveAsync(cancellationToken);
+                }
+                catch (Exception) when (stored)
+                {
+                    // The files are safe on this device. The server deletes its copy after 24 hours anyway, and the
+                    // vault is saved again with the next message.
+                }
+                // The conversation was cleared during the download: nothing refers to these files.
+                if (stored && !Store.HasMessage(message.LocalId))
+                    Media.Delete(attachment.Media!);
+                return true;
+            });
+
+        /// <summary>The files of this message are being downloaded now.</summary>
+        public bool IsDownloading(Guid localId)
+        {
+            lock (_downloading)
+                return _downloading.Contains(localId);
+        }
+
+        private readonly HashSet<Guid> _downloading = [];
+
+        private async Task<T> DownloadAsync<T>(Guid localId, Func<ChatMessage, ChatAttachment, TransferProgress, Task<T>> download)
+        {
+            ChatMessage message = Store.FindMessage(localId) ?? throw new InvalidOperationException(Texts.T("TheRequestedResourceWasNotFound"));
+            ChatConversation conversation = Store.Find(message.Conversation)!;
+            ChatAttachment attachment = message.Attachment ?? throw new InvalidOperationException(Texts.T("TheRequestedResourceWasNotFound"));
+            lock (_downloading)
+                if (!_downloading.Add(localId))
+                    throw new InvalidOperationException(Texts.T("MediaAlreadyDownloading"));
+
+            var progress = new TransferProgress(Math.Max(1, TransferProgress.CiphertextLength(attachment.Size)));
+            lock (_progress)
+                _progress[localId] = progress;
+            DownloadStateChanged?.Invoke(conversation, message);
+            try
+            {
+                return await download(message, attachment, progress);
             }
             catch (ApiException ex) when (ex.IsNotFoundOrGone)
             {
                 message.Status = ChatMessageStatus.Expired;
                 Store.UpdateMessage(message);
-                MessageUpdated?.Invoke(conversation, message);
                 throw new InvalidOperationException(Texts.T("ChatFileExpired"), ex);
             }
             finally
             {
                 lock (_progress)
                     _progress.Remove(localId);
+                lock (_downloading)
+                    _downloading.Remove(localId);
+                MessageUpdated?.Invoke(conversation, message);
+                DownloadStateChanged?.Invoke(conversation, message);
             }
+        }
+
+        private const int AutomaticAttempts = 3;
+        private readonly Dictionary<Guid, int> _automaticAttempts = [];
+        private readonly SemaphoreSlim _automaticGate = new(1, 1);
+
+        /// <summary>
+        /// With <see cref="AutoDownloadMedia"/>, downloads one at a time the photos and videos of verified contacts still on
+        /// the server: those just arrived and those that came while NOX was closed. One that fails is tried again the
+        /// next times, at most three; then it waits for a click.
+        /// </summary>
+        public async Task DownloadPendingMediaAsync(CancellationToken cancellationToken = default)
+        {
+            if (!AutoDownloadMedia || !await _automaticGate.WaitAsync(0, cancellationToken))
+                return; // the run in progress looks for new messages at every step
+            try
+            {
+                var tried = new HashSet<Guid>();
+                while (AutoDownloadMedia && NextAutomaticDownload(tried) is { } message)
+                {
+                    tried.Add(message.LocalId);
+                    _automaticAttempts[message.LocalId] = _automaticAttempts.GetValueOrDefault(message.LocalId) + 1;
+                    try
+                    {
+                        await DownloadMediaAsync(message.LocalId, cancellationToken);
+                    }
+                    catch (AuthenticationTagMismatchException)
+                    {
+                        _automaticAttempts[message.LocalId] = AutomaticAttempts;
+                        if (Store.Find(message.Conversation) is { } conversation)
+                            TamperedMediaRefused?.Invoke(conversation, message);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                    {
+                        // Offline, expired, disk full…: the message still offers "Download", which tells why.
+                    }
+                }
+            }
+            finally
+            {
+                _automaticGate.Release();
+            }
+        }
+
+        private ChatMessage? NextAutomaticDownload(HashSet<Guid> tried)
+        {
+            DateTime now = DateTime.UtcNow;
+            return Store.Conversations
+                .Where(conversation => IsSelf(conversation.Username) || conversation is { Verified: true, PendingIdentity: null })
+                .SelectMany(conversation => conversation.Messages.ToList())
+                .Where(message => message is { Direction: ChatDirection.Incoming, Status: ChatMessageStatus.Received } &&
+                    ChatMedia.IsMedia(message) && !(message.Attachment!.ExpiresAtUtc < now) &&
+                    !tried.Contains(message.LocalId) && !IsDownloading(message.LocalId) &&
+                    _automaticAttempts.GetValueOrDefault(message.LocalId) < AutomaticAttempts &&
+                    Media.HasRoomFor(message.Attachment.Size))
+                .MinBy(message => message.OrderUtc);
+        }
+
+        /// <summary>Empties a conversation on this device, with the photos and videos NOX kept for it.</summary>
+        public void ClearConversation(string username) => Forget(username, Store.ClearConversation);
+
+        /// <summary>Removes a conversation from this device, with the photos and videos NOX kept for it.</summary>
+        public void DeleteConversation(string username) => Forget(username, Store.DeleteConversation);
+
+        private void Forget(string username, Action<string> remove)
+        {
+            List<ChatMediaFile> files = Store.Find(username)?.Messages.SelectMany(message => message.Attachment?.Media ?? []).ToList() ?? [];
+            remove(username);
+            Media.Delete(files);
         }
 
         /// <summary>Marks attachments past their 24 hours as expired (shown as "File expired").</summary>

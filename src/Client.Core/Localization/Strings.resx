@@ -279,9 +279,9 @@ Fingerprint pubblicata dal server:
   <data name="ChatAttach" xml:space="preserve"><value>Allega file</value></data>
   <data name="ChatCharacterCounter" xml:space="preserve"><value>{0} / {1} caratteri</value></data>
   <data name="ChatClear" xml:space="preserve"><value>Svuota chat</value></data>
-  <data name="ChatClearConfirm" xml:space="preserve"><value>Eliminare da questo dispositivo tutti i messaggi della conversazione con {0}? Non si possono recuperare.</value></data>
+  <data name="ChatClearConfirm" xml:space="preserve"><value>Eliminare da questo dispositivo tutti i messaggi della conversazione con {0}, con le foto e i video ricevuti che NOX conserva? Non si possono recuperare.</value></data>
   <data name="ChatDelete" xml:space="preserve"><value>Elimina chat</value></data>
-  <data name="ChatDeleteConfirm" xml:space="preserve"><value>Eliminare da questo dispositivo la conversazione con {0} e tutti i suoi messaggi? Non si possono recuperare.</value></data>
+  <data name="ChatDeleteConfirm" xml:space="preserve"><value>Eliminare da questo dispositivo la conversazione con {0}, tutti i suoi messaggi e le foto e i video ricevuti che NOX conserva? Non si possono recuperare.</value></data>
   <data name="ChatDropFiles" xml:space="preserve"><value>Rilascia i file per inviarli</value></data>
   <data name="ChatEmpty" xml:space="preserve"><value>Inizia una conversazione cifrata end-to-end con {0}</value></data>
   <data name="ChatEmptySelf" xml:space="preserve"><value>Scrivi note e salva file per te: restano cifrati end-to-end.</value></data>
@@ -358,7 +358,7 @@ Fingerprint pubblicata dal server:
   <data name="TheKemPreKeyUsedForThisTransfer" xml:space="preserve"><value>Il trasferimento usa una pre-key ML-KEM che non è più disponibile nel vault locale.</value></data>
   <data name="ChatWelcomeTitle" xml:space="preserve"><value>Le tue chat</value></data>
   <data name="ChatWelcomeText" xml:space="preserve"><value>Scegli una conversazione a sinistra o iniziane una nuova. I file che ricevi compaiono direttamente nella chat con chi li ha inviati.</value></data>
-  <data name="DownloadFolderExplanation" xml:space="preserve"><value>Gli allegati scaricati dalla chat vengono salvati qui. Se l'opzione è spenta, NOX chiede ogni volta dove salvarli.</value></data>
+  <data name="DownloadFolderExplanation" xml:space="preserve"><value>I file scaricati dalla chat, tranne foto e video, vengono salvati qui. Se l'opzione è spenta, NOX chiede ogni volta dove salvarli.</value></data>
   <data name="ChatUnverifiedSenderBanner" xml:space="preserve"><value>{0} ti ha scritto ma non è tra i tuoi contatti fidati. Verifica il fingerprint per poter rispondere.</value></data>
   <data name="ChatSenderMustUpdateNox" xml:space="preserve"><value>{0} ti ha scritto con una versione di NOX senza firme post-quantistiche: il messaggio è stato scartato. Deve aggiornare a NOX 5.0 per scriverti.</value></data>
   <data name="ChatReverifyPostQuantum" xml:space="preserve"><value>NOX 5.0 aggiunge firme post-quantistiche (ML-DSA) e un nuovo fingerprint: confronta di nuovo il fingerprint di {0} per continuare la chat.</value></data>
@@ -369,4 +369,23 @@ Fingerprint pubblicata dal server:
   <data name="SavedPasswordWindowsHello" xml:space="preserve"><value>La password di questo account è salvata su questo computer, protetta da Windows Hello con il chip TPM: all'avvio NOX la inserisce dopo il tuo PIN, impronta o volto.</value></data>
   <data name="SavedPasswordKeychain" xml:space="preserve"><value>La password di questo account è salvata nel Portachiavi di questo Mac: all'avvio NOX la inserisce da solo.</value></data>
   <data name="ForgetPassword" xml:space="preserve"><value>Dimentica la password</value></data>
+  <data name="MediaTitle" xml:space="preserve"><value>Foto e video</value></data>
+  <data name="MediaAutoDownload" xml:space="preserve"><value>Scarica automaticamente foto e video</value></data>
+  <data name="MediaExplanation" xml:space="preserve"><value>NOX conserva qui le foto e i video ricevuti, cifrati, con una cartella per ogni chat: si aprono solo dentro NOX. Il download automatico vale per i contatti verificati; per gli altri, o se è spento, basta un clic sul file.</value></data>
+  <data name="MediaFolder" xml:space="preserve"><value>Cartella di foto e video</value></data>
+  <data name="MediaStats" xml:space="preserve"><value>{0} · {1} file</value></data>
+  <data name="MediaNotEnoughSpace" xml:space="preserve"><value>Non c'è abbastanza spazio sul disco per aprire questo video.</value></data>
+  <data name="MediaAlreadyDownloading" xml:space="preserve"><value>Il file è già in download.</value></data>
+  <data name="MediaCannotShow" xml:space="preserve"><value>NOX non riesce a mostrare questo file su questo dispositivo. Salvane una copia con la freccia in alto per aprirlo con un altro programma.</value></data>
+  <data name="MediaOpening" xml:space="preserve"><value>Apertura…</value></data>
+  <data name="MediaSaveCopy" xml:space="preserve"><value>Salva una copia</value></data>
+  <data name="MediaCopySaved" xml:space="preserve"><value>Copia salvata in {0}</value></data>
+  <data name="MediaCopyFailed" xml:space="preserve"><value>Copia non riuscita: {0}</value></data>
+  <data name="MediaPrevious" xml:space="preserve"><value>Precedente</value></data>
+  <data name="MediaNext" xml:space="preserve"><value>Successivo</value></data>
+  <data name="MediaPlay" xml:space="preserve"><value>Riproduci</value></data>
+  <data name="MediaPause" xml:space="preserve"><value>Pausa</value></data>
+  <data name="MediaMute" xml:space="preserve"><value>Disattiva audio</value></data>
+  <data name="MediaUnmute" xml:space="preserve"><value>Attiva audio</value></data>
+  <data name="MediaPosition" xml:space="preserve"><value>Posizione nel video</value></data>
 </root>
