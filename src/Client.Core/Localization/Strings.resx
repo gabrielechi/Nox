@@ -313,6 +313,15 @@ Fingerprint pubblicata dal server:
   <data name="ChatOpen" xml:space="preserve"><value>Apri</value></data>
   <data name="ChatOpenFolder" xml:space="preserve"><value>Apri cartella</value></data>
   <data name="ChatRetry" xml:space="preserve"><value>Riprova</value></data>
+  <data name="ChatYou" xml:space="preserve"><value>Tu</value></data>
+  <data name="ChatReply" xml:space="preserve"><value>Rispondi</value></data>
+  <data name="ChatReplyTo" xml:space="preserve"><value>Risposta a {0}</value></data>
+  <data name="ChatReplyToYourself" xml:space="preserve"><value>Risposta a un tuo messaggio</value></data>
+  <data name="ChatReplyCancel" xml:space="preserve"><value>Annulla la risposta</value></data>
+  <data name="ChatQuoteOpen" xml:space="preserve"><value>Vai al messaggio citato</value></data>
+  <data name="ChatQuoteNotHere" xml:space="preserve"><value>non su questo dispositivo</value></data>
+  <data name="ChatQuoteNotHereExplanation" xml:space="preserve"><value>Il messaggio citato non è su questo dispositivo: può essere stato eliminato, oppure si trova solo su un altro tuo dispositivo.</value></data>
+  <data name="ChatBackToReply" xml:space="preserve"><value>Torna alla risposta</value></data>
   <data name="ChatSearch" xml:space="preserve"><value>Cerca</value></data>
   <data name="ChatSessionExpiredSignInAgain" xml:space="preserve"><value>La sessione è scaduta: accedi di nuovo.</value></data>
   <data name="ChatShowInFolder" xml:space="preserve"><value>Mostra nella cartella</value></data>

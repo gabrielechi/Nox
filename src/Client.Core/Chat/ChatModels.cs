@@ -62,6 +62,8 @@ namespace Client.Core.Chat
         public ChatMessageKind Kind { get; set; }
         public string? Text { get; set; }
         public ChatAttachment? Attachment { get; set; }
+        /// <summary>The message this one replies to.</summary>
+        public ChatQuote? ReplyTo { get; set; }
         /// <summary>
         /// Time of sending. For incoming messages it comes from the clock of the sender's device, which may be
         /// minutes ahead of or behind this one: it is shown (see <see cref="ShownAtUtc"/>) but never used for ordering.

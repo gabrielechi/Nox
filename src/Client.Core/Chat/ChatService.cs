@@ -169,7 +169,8 @@ namespace Client.Core.Chat
 
         // ------------------------------------------------------------------ sending
 
-        public async Task<ChatMessage> SendTextAsync(string username, string text, CancellationToken cancellationToken = default)
+        /// <param name="replyTo">Local id of the message of the same conversation this one replies to.</param>
+        public async Task<ChatMessage> SendTextAsync(string username, string text, Guid? replyTo = null, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(text))
                 throw new ArgumentException(Texts.T("ChatMessageEmpty"));
@@ -184,6 +185,7 @@ namespace Client.Core.Chat
                 Direction = ChatDirection.Outgoing,
                 Kind = ChatMessageKind.Text,
                 Text = text,
+                ReplyTo = QuoteOf(conversation, replyTo),
                 SentAtUtc = DateTime.UtcNow,
                 Status = ChatMessageStatus.Sending
             };
@@ -195,7 +197,8 @@ namespace Client.Core.Chat
         }
 
         /// <summary>Sends one or more files as one attachment (one transfer, one bubble).</summary>
-        public async Task<ChatMessage> SendFilesAsync(string username, IReadOnlyList<string> paths, CancellationToken cancellationToken = default)
+        /// <param name="replyTo">Local id of the message of the same conversation this one replies to.</param>
+        public async Task<ChatMessage> SendFilesAsync(string username, IReadOnlyList<string> paths, Guid? replyTo = null, CancellationToken cancellationToken = default)
         {
             if (paths.Count == 0)
                 throw new ArgumentException(Texts.T("SelectAtLeastOneFile"));
@@ -214,6 +217,7 @@ namespace Client.Core.Chat
                     FileCount = files.Count,
                     LocalPath = files[0].FullName
                 },
+                ReplyTo = QuoteOf(conversation, replyTo),
                 SentAtUtc = DateTime.UtcNow,
                 Status = ChatMessageStatus.Sending
             };
@@ -235,6 +239,25 @@ namespace Client.Core.Chat
             await DeliverAsync(conversation, message, cancellationToken);
             return message;
         }
+
+        private ChatQuote? QuoteOf(ChatConversation conversation, Guid? localId) =>
+            localId is Guid id && FindInConversation(conversation.Username, id) is { } original && ChatQuote.CanQuote(original)
+                ? ChatQuote.Of(original, IsSelf(conversation.Username))
+                : null;
+
+        /// <summary>The message quoted by a reply, when it is on this device and shown.</summary>
+        public ChatMessage? FindQuoted(ChatMessage reply) =>
+            reply.ReplyTo is { } quote ? FindInConversation(reply.Conversation, quote.MessageId) : null;
+
+        /// <summary>
+        /// A quote only leads to the conversation it is in: an id that names a message of another one (nobody should
+        /// know it) finds nothing.
+        /// </summary>
+        private ChatMessage? FindInConversation(string username, Guid localId) =>
+            Store.FindMessage(localId) is { IsVisible: true } message && message.Kind != ChatMessageKind.Notice &&
+            string.Equals(message.Conversation, username, StringComparison.OrdinalIgnoreCase)
+                ? message
+                : null;
 
         public async Task RetryAsync(Guid localId, CancellationToken cancellationToken = default)
         {
@@ -760,6 +783,8 @@ namespace Client.Core.Chat
                 return vaultChanged;
             }
 
+            message.ReplyTo = ReadQuote(body!.Reply, message);
+
             if (blocked)
             {
                 SetPendingIdentityQuiet(conversation, sender, header.SenderX25519IdentityPublicKey, header.SenderEd25519IdentityPublicKey, mlDsa);
@@ -922,6 +947,33 @@ namespace Client.Core.Chat
         }
 
         /// <summary>
+        /// The quote of a received reply. When the original is on this device the extract is taken from it, not from what
+        /// the sender says it was. A quote that cannot be read (another version of NOX) is left out: the message stays.
+        /// </summary>
+        private ChatQuote? ReadQuote(JsonElement? json, ChatMessage message)
+        {
+            if (json is not { ValueKind: JsonValueKind.Object } element)
+                return null;
+            ReplyBody? reply;
+            try
+            {
+                reply = element.Deserialize<ReplyBody>(BodyJson);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+            if (reply is null || reply.Id == Guid.Empty || reply.Id == message.LocalId)
+                return null;
+
+            bool self = IsSelf(message.Conversation);
+            return FindInConversation(message.Conversation, reply.Id) is { } original
+                ? ChatQuote.Of(original, self)
+                // "Mine" is said by the sender: for this device it is the other person.
+                : ChatQuote.Create(reply.Id, self || !reply.Mine, reply.Kind, reply.Text, reply.FileCount ?? 1);
+        }
+
+        /// <summary>
         /// JSON of the body, with the text written as UTF-8 and only the characters JSON requires escaped: the
         /// default encoder would turn every emoji into 12 bytes and a 16,000-character text would not fit in 64 KB.
         /// </summary>
@@ -953,20 +1005,36 @@ namespace Client.Core.Chat
             return Encoding.UTF8.GetBytes(builder.ToString());
         }
 
-        private static ChatBody BodyFor(ChatMessage message) => message.Kind == ChatMessageKind.File
-            ? new ChatBody
+        private static ChatBody BodyFor(ChatMessage message)
+        {
+            var body = new ChatBody { Id = message.LocalId, SentAtUtc = message.SentAtUtc };
+            if (message.Kind == ChatMessageKind.File)
             {
-                Type = "file",
-                Id = message.LocalId,
-                SentAtUtc = message.SentAtUtc,
-                TransferId = message.Attachment!.TransferId,
-                FileName = message.Attachment.FileName,
-                Size = message.Attachment.Size,
-                FileCount = message.Attachment.FileCount,
-                Thumbnail = message.Attachment.Thumbnail,
-                Media = message.Attachment.Thumbnail is null ? null : message.Attachment.MediaKind
+                ChatAttachment attachment = message.Attachment!;
+                body.Type = "file";
+                body.TransferId = attachment.TransferId;
+                body.FileName = attachment.FileName;
+                body.Size = attachment.Size;
+                body.FileCount = attachment.FileCount;
+                body.Thumbnail = attachment.Thumbnail;
+                body.Media = attachment.Thumbnail is null ? null : attachment.MediaKind;
             }
-            : new ChatBody { Type = "text", Id = message.LocalId, SentAtUtc = message.SentAtUtc, Text = message.Text };
+            else
+            {
+                body.Text = message.Text;
+            }
+
+            if (message.ReplyTo is { } quote)
+                body.Reply = JsonSerializer.SerializeToElement(new ReplyBody
+                {
+                    Id = quote.MessageId,
+                    Mine = quote.FromMe,
+                    Kind = quote.Kind,
+                    Text = quote.Text,
+                    FileCount = quote.FileCount > 1 ? quote.FileCount : null
+                }, BodyJson);
+            return body;
+        }
 
         private TrustedContact? FindContact(string username) =>
             _vault.Vault.TrustedContacts.FirstOrDefault(contact => string.Equals(contact.Username, username, StringComparison.OrdinalIgnoreCase));
@@ -1230,6 +1298,23 @@ namespace Client.Core.Chat
             /// <summary>JPEG preview (base64 in the JSON). Older 4.0 clients ignore it.</summary>
             [JsonPropertyName("thumb")] public byte[]? Thumbnail { get; set; }
             [JsonPropertyName("media")] public string? Media { get; set; }
+            /// <summary>
+            /// The message this one replies to (<see cref="ReplyBody"/>). Clients up to 5.7 ignore it and show the message
+            /// without the quote. Kept as raw JSON, so a quote written differently one day never makes a message unreadable.
+            /// </summary>
+            [JsonPropertyName("reply")] public JsonElement? Reply { get; set; }
+        }
+
+        private sealed class ReplyBody
+        {
+            /// <summary>Id of the original: the one chosen by its sender, the same on every device.</summary>
+            [JsonPropertyName("id")] public Guid Id { get; set; }
+            /// <summary>The original was written by the sender of this reply.</summary>
+            [JsonPropertyName("mine")] public bool Mine { get; set; }
+            [JsonPropertyName("kind")] public string? Kind { get; set; }
+            /// <summary>Extract, for a device that does not have the original.</summary>
+            [JsonPropertyName("text")] public string? Text { get; set; }
+            [JsonPropertyName("fileCount")] public int? FileCount { get; set; }
         }
     }
 }

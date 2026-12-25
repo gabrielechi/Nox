@@ -88,6 +88,24 @@ namespace Client.Core.Chat
             _ => "file"
         };
 
+        /// <summary>"photo.jpg", or "photo.jpg and 2 others".</summary>
+        public static string FileNames(string first, int count) =>
+            count > 1 ? Texts.T("ChatFileAndOthers", first, count - 1) : first;
+
+        /// <summary>Who wrote the quoted message: "You" or the other person of the conversation.</summary>
+        public static string QuoteAuthor(ChatQuote quote, string conversation) => quote.FromMe ? Texts.T("ChatYou") : conversation;
+
+        public static string QuoteText(ChatQuote quote) =>
+            quote.Kind == ChatQuote.TextKind ? quote.Text : FileNames(quote.Text, quote.FileCount);
+
+        /// <summary>Icon of a quoted file (see <see cref="FileIconKey"/>), null for a text.</summary>
+        public static string? QuoteIconKey(ChatQuote quote) => quote.Kind switch
+        {
+            ChatQuote.TextKind => null,
+            ChatQuote.FileKind => FileIconKey(quote.Text),
+            _ => quote.Kind
+        };
+
         /// <summary>One line of preview for the conversation list.</summary>
         public static string Preview(ChatMessage? message)
         {
@@ -192,13 +210,14 @@ namespace Client.Core.Chat
         private ChatMessageStatus _status;
         private BubbleAttachmentState _attachmentState;
         private int _progress;
-        private bool _canRetry;
+        private bool _canRetry, _canReply, _highlighted;
 
         private ChatBubble() { }
 
         public static ChatBubble DaySeparator(DateTime utc) => new() { IsDaySeparator = true, DayText = ChatFormat.Day(utc), OrderUtc = utc };
 
-        public static ChatBubble For(ChatMessage message)
+        /// <param name="quoted">For a reply, the message it quotes when it is on this device.</param>
+        public static ChatBubble For(ChatMessage message, ChatMessage? quoted = null)
         {
             var bubble = new ChatBubble
             {
@@ -209,6 +228,12 @@ namespace Client.Core.Chat
                 OrderUtc = message.OrderUtc
             };
             bubble.Update(message);
+            if (message.ReplyTo is { } quote)
+            {
+                bubble.QuotedId = quote.MessageId;
+                bubble.QuoteMissing = quoted is null;
+                bubble.QuoteThumbnail = quoted?.Attachment?.Thumbnail;
+            }
             return bubble;
         }
 
@@ -254,6 +279,26 @@ namespace Client.Core.Chat
         /// <summary>Why an outgoing message failed (localized), shown under the bubble.</summary>
         public string StatusText { get => _statusGlyph; private set => Set(ref _statusGlyph, value); }
 
+        /// <summary>"Reply" is offered: see <see cref="ChatQuote.CanQuote"/>.</summary>
+        public bool CanReply { get => _canReply; private set => Set(ref _canReply, value); }
+
+        /// <summary>Id of the message this one replies to, null when it is not a reply.</summary>
+        public Guid? QuotedId { get; private set; }
+        public bool HasQuote => QuotedId is not null;
+        /// <summary>The original is not on this device: only the extract sent with the reply can be shown.</summary>
+        public bool QuoteMissing { get; private set; }
+        public string QuoteAuthor { get; private set; } = string.Empty;
+        public string QuoteText { get; private set; } = string.Empty;
+        /// <summary>Icon of the quoted file, null for a text.</summary>
+        public string? QuoteIcon { get; private set; }
+        /// <summary>The quoted file is shown with its icon (a photo or video with a preview shows that instead).</summary>
+        public bool QuoteHasIcon => QuoteIcon is not null && QuoteThumbnail is null;
+        public byte[]? QuoteThumbnail { get; private set; }
+        public bool QuoteHasThumbnail => QuoteThumbnail is not null;
+
+        /// <summary>Set for a moment on the message reached from a quote.</summary>
+        public bool IsHighlighted { get => _highlighted; set => Set(ref _highlighted, value); }
+
         public BubbleAttachmentState AttachmentState
         {
             get => _attachmentState;
@@ -278,13 +323,20 @@ namespace Client.Core.Chat
             Time = ChatFormat.Time(message.ShownAtUtc);
             Status = message.Status;
             CanRetry = IsOutgoing && message.Status == ChatMessageStatus.Failed;
+            CanReply = ChatQuote.CanQuote(message);
             StatusText = message.Status == ChatMessageStatus.Failed ? ChatFormat.Notice(message) : string.Empty;
+
+            if (message.ReplyTo is { } quote)
+            {
+                QuoteAuthor = ChatFormat.QuoteAuthor(quote, message.Conversation);
+                QuoteText = ChatFormat.QuoteText(quote);
+                QuoteIcon = ChatFormat.QuoteIconKey(quote);
+                Raise(nameof(QuoteAuthor)); Raise(nameof(QuoteText)); Raise(nameof(QuoteIcon));
+            }
 
             if (message.Attachment is { } attachment)
             {
-                FileName = attachment.FileCount > 1
-                    ? Texts.T("ChatFileAndOthers", attachment.FileName, attachment.FileCount - 1)
-                    : attachment.FileName;
+                FileName = ChatFormat.FileNames(attachment.FileName, attachment.FileCount);
                 FileSize = ChatFormat.FileSize(attachment.Size);
                 FileIcon = ChatFormat.FileIconKey(attachment.FileName);
                 LocalPath = attachment.LocalPath;
@@ -321,8 +373,13 @@ namespace Client.Core.Chat
         public static List<ChatBubble> Build(IEnumerable<ChatMessage> messages)
         {
             var result = new List<ChatBubble>();
+            List<ChatMessage> visible = messages.Where(message => message.IsVisible).ToList();
+            var quotable = new Dictionary<Guid, ChatMessage>();
+            if (visible.Exists(message => message.ReplyTo is not null))
+                foreach (ChatMessage message in visible.Where(message => message.Kind != ChatMessageKind.Notice))
+                    quotable[message.LocalId] = message;
             DateTime? day = null;
-            foreach (ChatMessage message in messages.Where(message => message.IsVisible))
+            foreach (ChatMessage message in visible)
             {
                 DateTime localDay = ChatFormat.Local(message.OrderUtc).Date;
                 if (day != localDay)
@@ -330,7 +387,7 @@ namespace Client.Core.Chat
                     result.Add(ChatBubble.DaySeparator(message.OrderUtc));
                     day = localDay;
                 }
-                result.Add(ChatBubble.For(message));
+                result.Add(ChatBubble.For(message, message.ReplyTo is { } quote ? quotable.GetValueOrDefault(quote.MessageId) : null));
             }
             return result;
         }

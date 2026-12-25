@@ -313,6 +313,15 @@ Fingerprint published by the server:
   <data name="ChatOpen" xml:space="preserve"><value>Open</value></data>
   <data name="ChatOpenFolder" xml:space="preserve"><value>Open folder</value></data>
   <data name="ChatRetry" xml:space="preserve"><value>Retry</value></data>
+  <data name="ChatYou" xml:space="preserve"><value>You</value></data>
+  <data name="ChatReply" xml:space="preserve"><value>Reply</value></data>
+  <data name="ChatReplyTo" xml:space="preserve"><value>Reply to {0}</value></data>
+  <data name="ChatReplyToYourself" xml:space="preserve"><value>Reply to your own message</value></data>
+  <data name="ChatReplyCancel" xml:space="preserve"><value>Cancel the reply</value></data>
+  <data name="ChatQuoteOpen" xml:space="preserve"><value>Go to the quoted message</value></data>
+  <data name="ChatQuoteNotHere" xml:space="preserve"><value>not on this device</value></data>
+  <data name="ChatQuoteNotHereExplanation" xml:space="preserve"><value>The quoted message is not on this device: it may have been deleted, or it is only on another device of yours.</value></data>
+  <data name="ChatBackToReply" xml:space="preserve"><value>Back to the reply</value></data>
   <data name="ChatSearch" xml:space="preserve"><value>Search</value></data>
   <data name="ChatSessionExpiredSignInAgain" xml:space="preserve"><value>The session has expired: sign in again.</value></data>
   <data name="ChatShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
