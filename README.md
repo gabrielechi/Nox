@@ -4,7 +4,7 @@
 
 **Self-hostable, end-to-end encrypted chat and file transfer with post-quantum key agreement and signatures**
 
-Windows · macOS · self-hosted server for Windows and Linux
+Windows · macOS · Android · self-hosted server for Windows and Linux
 
 [![CI](https://github.com/gabrielechi/Nox/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielechi/Nox/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/gabrielechi/Nox?label=release)](https://github.com/gabrielechi/Nox/releases)
@@ -42,6 +42,11 @@ NOX started as a thesis prototype and is developed as an academic project. See
 
 - **End-to-end encrypted chat.** One-to-one conversations with text, files, photos and videos. Photos and videos
   show a preview made by the sender and sent *inside* the encrypted message, so the server never sees it.
+- **Replies that quote a message.** Answer a message, a file or a photo: the reply shows an extract of the original,
+  and a click on it takes you there and back. The quote travels inside the encrypted message.
+- **Photo and video viewer.** Photos and videos open inside NOX, with zoom, a video player and the arrows to the
+  others of the conversation. NOX keeps the ones you receive in its own folder, still encrypted, and downloads them
+  automatically only from verified contacts; you can turn this off in Settings. "Save a copy" exports a file.
 - **Post-quantum key agreement.** Every message and every file uses **PQXDH**: X25519 combined with
   **ML-KEM-768** (FIPS 203). Content is encrypted with **AES-256-GCM**.
 - **Hybrid post-quantum signatures.** Each identity has an Ed25519 key and an **ML-DSA-65** key (FIPS 204).
@@ -74,12 +79,13 @@ NOX started as a thesis prototype and is developed as an academic project. See
 
 | Component | Platform | Version | Download |
 | :--- | :--- | :--- | :--- |
-| Client | Windows 10/11 (x64) | 5.7 | [`NOX-Setup-5.7.exe`](https://github.com/gabrielechi/Nox/releases/download/v.5.7/NOX-Setup-5.7.exe) |
-| Client | macOS (Apple Silicon) | 5.7 | Install script (see below) |
+| Client | Windows 10/11 (x64) | 5.8 | [`NOX-Setup-5.8.exe`](https://github.com/gabrielechi/Nox/releases/download/v.5.8/NOX-Setup-5.8.exe) |
+| Client | macOS (Apple Silicon) | 5.8 | Install script (see below) |
+| Client | Android 10 or later | 5.8 | [`NOX-Android.apk`](https://gabrielechi.github.io/Nox/NOX-Android.apk) (always the latest version) |
 | Server | Linux x64 | 5.0 | [`NOX-Server-linux-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-linux-x64.zip) |
 | Server | Windows x64 | 5.0 | [`NOX-Server-win-x64.zip`](https://github.com/gabrielechi/Nox/releases/download/v.5.0/NOX-Server-win-x64.zip) |
 
-Server 5.0 is the current server release: clients 5.1 to 5.7 changed only the applications, not the protocol. NOX 5.x
+Server 5.0 is the current server release: clients 5.1 to 5.8 changed only the applications, not the protocol. NOX 5.x
 clients need a 5.x server: if you run your own server, update it before the clients (see
 [Compatibility](#compatibility)).
 
@@ -95,6 +101,10 @@ checksum and installs NOX in Applications:
 ```sh
 curl -fsSL https://raw.githubusercontent.com/gabrielechi/Nox/main/install-nox.sh | bash
 ```
+
+**Android.** Download the APK on the phone or tablet and open it: Android asks once for the permission to install
+apps from the browser. The app is not on Google Play; every version is signed with the same key, so a new APK installs
+over the previous one and keeps your account and chats.
 
 NOX checks for new versions at startup and offers to install them.
 
@@ -265,6 +275,7 @@ expensive. The local chat archive uses a separate key derived from the same secr
   the clients afterwards.
 - After the update, contacts must be verified again with the new fingerprint (see
   [Trust and verification](#trust-and-verification)).
+- Replies were added in 5.8. A client from 5.0 to 5.7 shows the message without the quote.
 
 ## Building from source
 
@@ -288,6 +299,7 @@ dotnet test Nox.slnx -c Release
 | `src/Client.Core` | Shared client logic: API, vault, prekeys, chat, local archive, notifications |
 | `src/Client.Windows` | Windows client (WPF) |
 | `src/Client.MacOS` | macOS client (Avalonia) and its packaging scripts |
+| `android/` | Android client (Kotlin, Jetpack Compose) with its own Gradle build |
 | `tests/` | Unit and integration tests |
 | `installer/` | Windows installer (Inno Setup) |
 | `install.ps1`, `install-nox.sh` | Install scripts for Windows and macOS |
@@ -310,6 +322,10 @@ version, set the same `<Version>` in `src/Client.Windows` and `src/Client.MacOS`
 workflow runs the tests, builds the Windows installer and the macOS app (signed ad hoc on a macOS runner) and
 publishes them as release `v.<version>`. Pushes that keep the version of an existing release publish nothing.
 The server has its own version (`src/Server`) and its packages are published separately.
+
+The Android app is built by [`android.yml`](.github/workflows/android.yml): a push to `main` that changes the app tests
+it on an emulator, signs it and publishes it at the address of the download table. Its version is `android/version.txt`
+plus the number of changes to the app since then. It does not create a GitHub release.
 
 ## Contributing and security
 

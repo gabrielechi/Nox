@@ -305,7 +305,7 @@ Una volta sola, nelle impostazioni del repository su GitHub:
 
 ### 2026-12-25: passo 11, risposte con citazione e visualizzatore di foto e video
 
-- Richiesta di Gabriele: portare su Android le due novità dei client desktop (ramo locale, non ancora pubblicate). Server
+- Richiesta di Gabriele: portare su Android le due novità dei client desktop, uscite insieme nella 5.8. Server
   e protocollo non cambiano: la citazione è il campo facoltativo `reply` del corpo cifrato, come sul desktop.
 - `:core`: `ChatQuote`, `ChatMedia`, `ChatMediaStore` sono le classi gemelle di `Client.Core`, con gli stessi test.
   `ZktfReader` decifra un pezzo qualsiasi di un file ZKTF. Lo stato "in download" è di `ChatService.downloading`, non più

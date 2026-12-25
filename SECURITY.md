@@ -7,8 +7,8 @@ cryptography, the protocol, the server or the clients are very welcome.
 
 | Version | Supported |
 | :--- | :--- |
-| 4.2.x | Yes |
-| < 4.2 | No: please update to the latest release |
+| Clients 5.8, server 5.0 | Yes |
+| Older versions | No: please update to the latest release |
 
 ## Reporting a vulnerability
 
