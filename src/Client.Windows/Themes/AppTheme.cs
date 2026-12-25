@@ -47,6 +47,9 @@ namespace Client.Windows.Themes
             ("NoxOverlayBrush", "#CC0E1116", "#CCF2EDE3"),
             ("NoxHoverOverlayBrush", "#FFFFFFFF", "#FF000000"),
             ("NoxBubbleOutTimeBrush", "#B5D8C6", "#4F7A63"),
+            // Quoted message inside a bubble: a veil over the colour of the bubble.
+            ("NoxQuoteBrush", "#16FFFFFF", "#12000000"),
+            ("NoxQuoteHoverBrush", "#28FFFFFF", "#20000000"),
             ("NoxInputBackgroundBrush", "#111827", "#FBF9F4"),
             // Retro cards as on noxft.it: ink frame and the outline of their stepped mint extrusion.
             ("NoxRetroBorderBrush", "#E8EBED", "#141414"),

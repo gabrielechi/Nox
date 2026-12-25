@@ -20,11 +20,17 @@
 
     <Window.Styles>
         <!-- Chat bubbles: theirs on the left, mine on the right. -->
-        <Style Selector="StackPanel.bubbleHost">
+        <Style Selector="DockPanel.bubbleRow">
             <Setter Property="HorizontalAlignment" Value="Left"/>
         </Style>
-        <Style Selector="StackPanel.bubbleHost.outgoing">
+        <Style Selector="DockPanel.bubbleRow > :is(Control)">
+            <Setter Property="DockPanel.Dock" Value="Left"/>
+        </Style>
+        <Style Selector="DockPanel.bubbleRow.outgoing">
             <Setter Property="HorizontalAlignment" Value="Right"/>
+        </Style>
+        <Style Selector="DockPanel.bubbleRow.outgoing > :is(Control)">
+            <Setter Property="DockPanel.Dock" Value="Right"/>
         </Style>
         <Style Selector="Border.bubble.outgoing TextBlock.muted">
             <Setter Property="Foreground" Value="{DynamicResource NoxBubbleOutTimeBrush}"/>
@@ -731,7 +737,8 @@
                         <ListBox x:Name="ChatMessagesList" Classes="messages" Padding="24,8,24,12" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>
                                 <DataTemplate DataType="chat:ChatBubble">
-                                    <Panel Margin="0,2">
+                                    <Panel Classes="message" Margin="0,2" Background="Transparent">
+                                        <Border Classes="highlight" Classes.on="{Binding IsHighlighted}" Margin="-8,-1" CornerRadius="10" IsHitTestVisible="False"/>
                                         <Border IsVisible="{Binding IsDaySeparator}" HorizontalAlignment="Center" Padding="12,4" CornerRadius="10" Margin="0,12,0,8"
                                                 Background="{DynamicResource NoxRaisedBrush}">
                                             <TextBlock Text="{Binding DayText}" FontSize="12" Classes="muted"/>
@@ -740,10 +747,33 @@
                                                 BorderThickness="1" BorderBrush="{DynamicResource NoxWarningBrush}" Background="{DynamicResource NoxWarningSubtleBrush}">
                                             <TextBlock Text="{Binding NoticeText}" TextWrapping="Wrap" TextAlignment="Center" FontSize="12"/>
                                         </Border>
-                                        <StackPanel IsVisible="{Binding IsMessage}" Classes="bubbleHost" Classes.outgoing="{Binding IsOutgoing}"
-                                                    MaxWidth="{Binding $parent[ListBox].Tag}">
+                                        <DockPanel IsVisible="{Binding IsMessage}" Classes="bubbleRow" Classes.outgoing="{Binding IsOutgoing}" LastChildFill="False">
+                                        <StackPanel MaxWidth="{Binding $parent[ListBox].Tag}">
                                             <Border Classes="bubble" Classes.outgoing="{Binding IsOutgoing}">
                                                 <StackPanel>
+                                                    <Button Tag="quote" Classes="quote" Margin="-4,0,-4,7" Focusable="False" IsVisible="{Binding HasQuote}"
+                                                            ToolTip.Tip="{DynamicResource NoxText.ChatQuoteOpen}" AutomationProperties.Name="{DynamicResource NoxText.ChatQuoteOpen}">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                                            <Rectangle Width="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource NoxAccentInkBrush}"/>
+                                                            <StackPanel Grid.Column="1" Margin="8,0,4,0" MinWidth="90" MaxWidth="420" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding QuoteAuthor}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                                           Foreground="{DynamicResource NoxAccentInkBrush}"/>
+                                                                <DockPanel Margin="0,1,0,0">
+                                                                    <Viewbox Width="14" Height="14" Margin="0,2,5,0" VerticalAlignment="Top" IsVisible="{Binding QuoteHasIcon}">
+                                                                        <Path Classes="icon" Data="{Binding QuoteIcon, Converter={StaticResource FileIconConverter}}"/>
+                                                                    </Viewbox>
+                                                                    <TextBlock Text="{Binding QuoteText}" FontSize="13" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                                                                </DockPanel>
+                                                                <TextBlock Text="{DynamicResource NoxText.ChatQuoteNotHere}" Classes="muted" Margin="0,2,0,0" FontSize="11"
+                                                                           IsVisible="{Binding QuoteMissing}"/>
+                                                            </StackPanel>
+                                                            <Border Grid.Column="2" Width="38" Height="38" CornerRadius="6" Margin="6,0,0,0" VerticalAlignment="Center" ClipToBounds="True"
+                                                                    IsVisible="{Binding QuoteHasThumbnail}">
+                                                                <Image Source="{Binding QuoteThumbnail, Converter={StaticResource ThumbnailImageConverter}}" Stretch="UniformToFill"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </Grid>
+                                                    </Button>
                                                     <SelectableTextBlock IsVisible="{Binding IsText}" Text="{Binding Text}" TextWrapping="Wrap"
                                                                          SelectionBrush="{DynamicResource NoxSelectionBrush}"/>
                                                     <Button Tag="preview" Classes="thumbnail" Padding="0" Margin="-6,-2,-6,8" MinHeight="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -811,6 +841,20 @@
                                                 <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource NoxErrorTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                             </DockPanel>
                                         </StackPanel>
+                                        <!-- Its place is always kept, so the bubble never moves. -->
+                                        <Panel Width="32" Height="32" Margin="6,0" VerticalAlignment="Center">
+                                            <Button Tag="reply" Classes="iconButton reply" Width="32" Height="32" Focusable="False"
+                                                    ToolTip.Tip="{DynamicResource NoxText.ChatReply}" AutomationProperties.Name="{DynamicResource NoxText.ChatReply}">
+                                                <Button.IsVisible>
+                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                        <Binding Path="CanReply"/>
+                                                        <Binding Path="#ComposerTextBox.IsEnabled"/>
+                                                    </MultiBinding>
+                                                </Button.IsVisible>
+                                                <Viewbox Width="17" Height="17"><Path Classes="icon" Data="{StaticResource NoxIconReply}"/></Viewbox>
+                                            </Button>
+                                        </Panel>
+                                        </DockPanel>
                                     </Panel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -828,7 +872,8 @@
                                 IsVisible="False" Click="NewMessagesButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Viewbox Width="14" Height="14" Margin="0,0,6,0"><Path Classes="icon" Data="{StaticResource NoxIconArrowDown}" StrokeThickness="2.4" Stroke="{DynamicResource NoxAccentInkBrush}"/></Viewbox>
-                                <TextBlock Text="{DynamicResource NoxText.ChatNewMessages}" FontSize="13" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="NewMessagesText" Text="{DynamicResource NoxText.ChatNewMessages}" FontSize="13" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="BackToReplyText" Text="{DynamicResource NoxText.ChatBackToReply}" FontSize="13" IsVisible="False" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </Grid>
@@ -869,19 +914,36 @@
                     </Border>
 
                     <Border x:Name="ComposerArea" Grid.Row="3" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,1,0,0" Padding="14,12,24,14">
-                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" MaxWidth="980">
-                            <Button x:Name="AttachButton" Classes="iconButton" Width="44" Height="44" VerticalAlignment="Bottom" Margin="0,0,6,0"
+                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" MaxWidth="980">
+                            <!-- The message being answered -->
+                            <Border x:Name="ReplyBar" Grid.Column="1" Margin="0,0,0,8" Padding="10,7,6,7" CornerRadius="10" IsVisible="False"
+                                    Background="{DynamicResource NoxRaisedBrush}">
+                                <DockPanel>
+                                    <Rectangle Width="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource NoxAccentInkBrush}"/>
+                                    <Button DockPanel.Dock="Right" Classes="iconButton" Width="30" Height="30" Margin="8,0,0,0" VerticalAlignment="Center"
+                                            ToolTip.Tip="{DynamicResource NoxText.ChatReplyCancel}" AutomationProperties.Name="{DynamicResource NoxText.ChatReplyCancel}"
+                                            Click="ReplyCancel_Click">
+                                        <Viewbox Width="16" Height="16"><Path Classes="icon" Data="{StaticResource NoxIconClose}"/></Viewbox>
+                                    </Button>
+                                    <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="ReplyBarTitle" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource NoxAccentInkBrush}"/>
+                                        <TextBlock x:Name="ReplyBarText" Classes="muted" Margin="0,1,0,0" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Button x:Name="AttachButton" Grid.Row="1" Classes="iconButton" Width="44" Height="44" VerticalAlignment="Bottom" Margin="0,0,6,0"
                                     ToolTip.Tip="{DynamicResource NoxText.ChatAttach}" Click="AttachButton_Click">
                                 <Viewbox Width="20" Height="20"><Path Classes="icon" Data="{StaticResource NoxIconPaperclip}"/></Viewbox>
                             </Button>
-                            <TextBox x:Name="ComposerTextBox" Grid.Column="1" MinHeight="44" MaxHeight="146" Padding="14,11" AcceptsReturn="True"
+                            <TextBox x:Name="ComposerTextBox" Grid.Row="1" Grid.Column="1" MinHeight="44" MaxHeight="146" Padding="14,11" AcceptsReturn="True"
                                      TextWrapping="Wrap" VerticalContentAlignment="Top" Watermark="{DynamicResource NoxText.ChatWriteMessage}"
                                      ScrollViewer.VerticalScrollBarVisibility="Auto"/>
-                            <Button x:Name="SendMessageButton" Grid.Column="2" Classes="primary" Width="44" Height="44" MinHeight="44" Padding="0" Margin="8,0,0,0"
+                            <Button x:Name="SendMessageButton" Grid.Row="1" Grid.Column="2" Classes="primary" Width="44" Height="44" MinHeight="44" Padding="0" Margin="8,0,0,0"
                                     VerticalAlignment="Bottom" IsEnabled="False" ToolTip.Tip="{DynamicResource NoxText.Send}" Click="SendMessageButton_Click">
                                 <Viewbox Width="18" Height="18"><Path Classes="icon" Data="{StaticResource NoxIconSend}" StrokeThickness="2.2"/></Viewbox>
                             </Button>
-                            <TextBlock x:Name="ComposerStatus" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="4,6,0,0" FontSize="12"
+                            <TextBlock x:Name="ComposerStatus" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="4,6,0,0" FontSize="12"
                                        TextWrapping="Wrap" Classes="muted" IsVisible="False"/>
                         </Grid>
                     </Border>

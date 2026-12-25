@@ -97,7 +97,7 @@ public partial class MainWindow
         ChatVerificationIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "NoxWarningBrush");
         ChatVerificationButton.IsEnabled = false;
         ChatInfoBanner.Visibility = Visibility.Collapsed;
-        NewMessagesButton.Visibility = Visibility.Collapsed;
+        ResetScrollButton();
         ChatEmptyState.Visibility = Visibility.Visible;
         ChatEmptyText.Text = Texts.T("ChatEmpty", username);
         WorkspaceTabs.SelectedItem = ChatTab;

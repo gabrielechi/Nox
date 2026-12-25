@@ -68,6 +68,7 @@ public partial class MainWindow
         ChatMessagesList.ItemsSource = _bubbles;
         ChatMessagesList.LayoutUpdated += ChatMessagesList_LayoutUpdated;
         _chatProgressTimer.Tick += (_, _) => UpdateTransferProgress();
+        _highlightTimer.Tick += (_, _) => EndHighlight();
         Activated += (_, _) => MarkOpenConversationRead();
         StateChanged += (_, _) => UpdateMaximizedLayout();
     }
@@ -144,6 +145,7 @@ public partial class MainWindow
         _chatRetryPassword = null;
         ShowChatArchiveBlocked();
         _outdatedRecipients.Clear();
+        CancelReply();
         NewChatUsernameBox.Clear();
         SetNewChatStatus(null);
         _chatProgressTimer.Stop();
@@ -284,13 +286,15 @@ public partial class MainWindow
         {
             ComposerTextBox.Text = string.Empty;
             ComposerStatus.Text = string.Empty;
+            _replyingTo = null;
         }
 
         ShowMessages(conversation.Messages);
+        ShowReplyBar();
         UpdateConversationHeader();
         SelectConversationItem(conversation.Username);
         WorkspaceTabs.SelectedItem = ChatTab;
-        NewMessagesButton.Visibility = Visibility.Collapsed;
+        ResetScrollButton();
         UpdateTransferTimer();
         PositionMessages(layOutPage: true);
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
@@ -341,6 +345,7 @@ public partial class MainWindow
     {
         EndFingerprintCheck(verified: false);
         _openConversation = null;
+        CancelReply();
         _bubbles.Clear();
         _messagesAwaitPosition = false;
         ChatMessagesList.Opacity = 1;
@@ -411,14 +416,14 @@ public partial class MainWindow
         }
         if (ChatTimeline.NeedsSeparator(previous, message.OrderUtc))
             _bubbles.Add(ChatBubble.DaySeparator(message.OrderUtc));
-        _bubbles.Add(ChatBubble.For(message));
+        _bubbles.Add(ChatBubble.For(message, _chatSession?.Service.FindQuoted(message)));
         ChatEmptyState.Visibility = Visibility.Collapsed;
         UpdateTransferTimer();
 
         if (message.Direction == ChatDirection.Outgoing || atEnd)
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ScrollMessagesToEnd);
         else
-            NewMessagesButton.Visibility = Visibility.Visible;
+            ShowNewMessagesBelow();
         MarkOpenConversationRead();
     }
 
@@ -432,7 +437,10 @@ public partial class MainWindow
             if (message.IsVisible) OpenConversation(conversation.Username); // e.g. messages shown after "Verify and accept"
             return;
         }
+        bool atEnd = !_messagesAwaitPosition && IsScrolledToEnd();
         bubble.Update(message);
+        // A file now saved is taller: the last message stays in view if it was.
+        if (atEnd) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ScrollMessagesToEnd);
         UpdateTransferTimer();
     }
 
@@ -519,7 +527,7 @@ public partial class MainWindow
         }
         _messagesAwaitPosition = false;
         ChatMessagesList.Opacity = 1;
-        NewMessagesButton.Visibility = Visibility.Collapsed;
+        ResetScrollButton();
     }
 
     private static bool IsAtEnd(ScrollViewer scroll) => scroll.VerticalOffset >= scroll.ScrollableHeight - 0.5;
@@ -541,15 +549,10 @@ public partial class MainWindow
         ChatMessagesList.UpdateLayout();
         ChatMessagesList.ScrollIntoView(_bubbles[^1]);
         MessagesScroll?.ScrollToEnd();
-        NewMessagesButton.Visibility = Visibility.Collapsed;
+        ResetScrollButton();
     }
 
-    private void ChatMessagesScroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
-    {
-        if (IsScrolledToEnd()) NewMessagesButton.Visibility = Visibility.Collapsed;
-    }
-
-    private void NewMessagesButton_Click(object sender, RoutedEventArgs e) => ScrollMessagesToEnd();
+    private void ChatMessagesScroll_ScrollChanged(object sender, ScrollChangedEventArgs e) => UpdateScrollButton();
 
     /// <summary>Bubbles up to about 72% of the conversation column (itself at most NoxConversationMaxWidth wide).</summary>
     private void ChatMessagesList_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -567,6 +570,11 @@ public partial class MainWindow
         {
             e.Handled = true;
             _ = SendComposerTextAsync();
+        }
+        else if (e.Key == Key.Escape && _replyingTo is not null)
+        {
+            e.Handled = true;
+            CancelReply();
         }
     }
 
@@ -607,15 +615,19 @@ public partial class MainWindow
         string text = ComposerTextBox.Text.TrimEnd();
         if (string.IsNullOrWhiteSpace(text)) return;
         string conversation = _openConversation;
+        Guid? replyTo = _replyingTo;
+        CancelReply();
         ComposerTextBox.Text = string.Empty;
         ComposerStatus.Text = string.Empty;
         try
         {
-            await _chatSession.Service.SendTextAsync(conversation, text);
+            await _chatSession.Service.SendTextAsync(conversation, text, replyTo);
         }
         catch (ArgumentException ex)
         {
             ComposerTextBox.Text = text;
+            _replyingTo = replyTo;
+            ShowReplyBar();
             ComposerStatusFor(Texts.ErrorOr(ex.Message, "ChatSendFailed"));
         }
     }
@@ -642,9 +654,11 @@ public partial class MainWindow
             ComposerStatusFor(Texts.T("YouCanSendUpToFiles", MaximumFilesPerTransfer));
             return;
         }
+        Guid? replyTo = _replyingTo;
+        CancelReply();
         try
         {
-            await _chatSession.Service.SendFilesAsync(_openConversation, paths);
+            await _chatSession.Service.SendFilesAsync(_openConversation, paths, replyTo);
         }
         catch (Exception ex) when (ex is ArgumentException or IOException)
         {
@@ -677,6 +691,12 @@ public partial class MainWindow
         e.Handled = true;
         switch (action)
         {
+            case "reply":
+                StartReply(bubble);
+                break;
+            case "quote":
+                GoToQuoted(bubble);
+                break;
             case "retry":
                 await _chatSession.Service.RetryAsync(bubble.LocalId);
                 break;
@@ -1087,6 +1107,7 @@ public partial class MainWindow
                 item.Update(conversation, _chatSession.Service.IsSelf(item.Username), FingerprintOf(item.Username));
         foreach (ChatBubble bubble in _bubbles)
             bubble.Relocalize(bubble.IsDaySeparator ? null : _chatSession.Store.FindMessage(bubble.LocalId));
+        ShowReplyBar();
         if (_openConversation is not null) UpdateConversationHeader();
         _shownUnread = -1;
         UpdateUnreadBadge();

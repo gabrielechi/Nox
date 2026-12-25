@@ -100,7 +100,7 @@ public partial class MainWindow
         SetThemeBrush(ChatVerificationIcon, Shape.StrokeProperty, "NoxWarningBrush");
         ChatVerificationButton.IsEnabled = false;
         ChatInfoBanner.IsVisible = false;
-        NewMessagesButton.IsVisible = false;
+        ResetScrollButton();
         ChatEmptyState.IsVisible = true;
         ChatEmptyText.Text = Texts.T("ChatEmpty", username);
         SelectPage(5);

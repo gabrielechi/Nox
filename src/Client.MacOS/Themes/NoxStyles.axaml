@@ -409,6 +409,8 @@
         <Setter Property="Padding" Value="0"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Focusable" Value="False"/>
+        <!-- The light of a message reached from a quote is wider than the column. -->
+        <Setter Property="ClipToBounds" Value="False"/>
     </Style>
     <Style Selector="ListBox.messages ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.messages ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.messages ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent"/>
@@ -421,6 +423,42 @@
     <Style Selector="Border.bubble.outgoing">
         <Setter Property="Background" Value="{DynamicResource NoxAccentMutedBrush}"/>
         <Setter Property="CornerRadius" Value="14,14,4,14"/>
+    </Style>
+    <!-- "Reply" beside the bubble while the pointer is on the message. -->
+    <Style Selector="Panel.message Button.reply">
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Panel.message:pointerover Button.reply">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <!-- The quoted message in a bubble: a click goes to the original. -->
+    <Style Selector="Button.quote">
+        <Setter Property="Background" Value="{DynamicResource NoxQuoteBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Button.quote:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.quote:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource NoxQuoteHoverBrush}"/>
+    </Style>
+    <!-- The message reached from a quote lights up for a moment. -->
+    <Style Selector="Border.highlight">
+        <Setter Property="Background" Value="{DynamicResource NoxAccentInkBrush}"/>
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="Border.highlight.on">
+        <Style.Animations>
+            <Animation Duration="0:0:1.7">
+                <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.28"/></KeyFrame>
+                <KeyFrame Cue="47%"><Setter Property="Opacity" Value="0.28"/></KeyFrame>
+                <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0"/></KeyFrame>
+            </Animation>
+        </Style.Animations>
     </Style>
     <Style Selector="Border.banner">
         <Setter Property="CornerRadius" Value="12"/>
