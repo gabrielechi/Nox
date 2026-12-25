@@ -6,14 +6,12 @@ import com.gabrielechi.nox.core.api.ApiClient
 import com.gabrielechi.nox.core.chat.ChatMessageKind
 import com.gabrielechi.nox.core.chat.ChatMessageStatus
 import com.gabrielechi.nox.core.chat.ChatService
-import com.gabrielechi.nox.core.chat.ChatStore
-import com.gabrielechi.nox.core.chat.DirectoryAttachmentStorage
 import com.gabrielechi.nox.core.chat.LocalOutgoingFile
 import com.gabrielechi.nox.core.chat.RealtimeClient
 import com.gabrielechi.nox.core.chat.RealtimeSignal
 import com.gabrielechi.nox.core.crypto.Bytes
+import com.gabrielechi.nox.core.fake.openChat
 import com.gabrielechi.nox.core.i18n.Texts
-import com.gabrielechi.nox.core.vault.PreKeyManager
 import com.gabrielechi.nox.core.vault.VaultSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -77,10 +75,7 @@ class RealServerInteropTest {
             assertFalse(account.usernameExists(name))
             account.register(serverUrl, name, password)
             vault = account.signIn(serverUrl, name, password) { IdentityChoice.Cancel }.vault
-            val storeKey = ChatStore.deriveStoreKey(vault.payloadKey)
-            val store = ChatStore.open(ChatStore.defaultFile(directory, serverUrl, name), storeKey)
-            Bytes.wipe(storeKey)
-            chat = ChatService(api, vault, store, PreKeyManager(), DirectoryAttachmentStorage(File(directory, "downloads"), File(directory, "work")))
+            chat = openChat(api, vault, directory, serverUrl, name)
             return this
         }
 

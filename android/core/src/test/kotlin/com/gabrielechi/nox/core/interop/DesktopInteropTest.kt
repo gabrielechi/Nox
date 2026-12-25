@@ -3,16 +3,16 @@ package com.gabrielechi.nox.core.interop
 import com.gabrielechi.nox.core.account.AccountService
 import com.gabrielechi.nox.core.account.IdentityChoice
 import com.gabrielechi.nox.core.api.ApiClient
+import com.gabrielechi.nox.core.chat.ChatMedia
 import com.gabrielechi.nox.core.chat.ChatMessageKind
 import com.gabrielechi.nox.core.chat.ChatMessageStatus
+import com.gabrielechi.nox.core.chat.ChatQuote
 import com.gabrielechi.nox.core.chat.ChatService
-import com.gabrielechi.nox.core.chat.ChatStore
-import com.gabrielechi.nox.core.chat.DirectoryAttachmentStorage
 import com.gabrielechi.nox.core.chat.LocalOutgoingFile
 import com.gabrielechi.nox.core.chat.Verification
 import com.gabrielechi.nox.core.crypto.Bytes
+import com.gabrielechi.nox.core.fake.openChat
 import com.gabrielechi.nox.core.i18n.Texts
-import com.gabrielechi.nox.core.vault.PreKeyManager
 import com.gabrielechi.nox.core.vault.VaultSession
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -31,6 +31,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -90,10 +91,7 @@ class DesktopInteropTest {
             assertFalse(account.usernameExists(name))
             account.register(serverUrl, name, password)
             vault = account.signIn(serverUrl, name, password) { IdentityChoice.Cancel }.vault
-            val storeKey = ChatStore.deriveStoreKey(vault.payloadKey)
-            val store = ChatStore.open(ChatStore.defaultFile(directory, serverUrl, name), storeKey)
-            Bytes.wipe(storeKey)
-            chat = ChatService(api, vault, store, PreKeyManager(), DirectoryAttachmentStorage(File(directory, "downloads"), File(directory, "work")))
+            chat = openChat(api, vault, directory, serverUrl, name)
             closing += AutoCloseable { chat.store.close() }
             return this
         }
@@ -152,6 +150,61 @@ class DesktopInteropTest {
         assertEquals("Ricevuto dal telefono", inbox["messages"]!!.jsonArray.last().jsonObject.text("text"))
         // The desktop's fingerprint of the phone is the one the phone shows in its own settings.
         assertEquals(phoneFingerprint, com.gabrielechi.nox.core.vault.IdentityKeys.fingerprint(phone.name, phone.vault.vault))
+    }
+
+    /** A quote names the same message on both sides, whoever wrote it. */
+    @Test
+    fun repliesFindTheirOriginalOnPhoneAndDesktop() = runBlocking<Unit> {
+        val desktop = Desktop("pc")
+        desktop.call("register")
+        val phone = Phone("phone").join()
+        phone.chat.startChat(phone.chat.checkRecipient(desktop.name))
+        val question = phone.chat.sendText(desktop.name, "Prima riga\n\tseconda riga 👨‍👩‍👧")
+        val asked = desktop.call("receive", phone.name)["messages"]!!.jsonArray.single().jsonObject
+        assertEquals(question.localId.toString(), asked.text("localId"))
+
+        // Desktop → phone.
+        desktop.call("accept", phone.name)
+        val sent = desktop.call("send-text", phone.name, b64("Sì ✓"), question.localId.toString())
+        assertFalse(sent["replyTo"]!!.jsonObject["fromMe"]!!.jsonPrimitive.boolean)
+        phone.chat.receivePending()
+        val answer = phone.chat.store.messages(desktop.name).last()
+        assertEquals(ChatQuote(question.localId, fromMe = true, text = "Prima riga seconda riga 👨‍👩‍👧"), answer.replyTo)
+        assertEquals(question.localId, phone.chat.findQuoted(answer)?.localId)
+
+        // Phone → desktop: an answer to the answer, then a file that answers the first message.
+        phone.chat.sendText(desktop.name, "Bene", answer.localId)
+        val note = File(folder.root, "nota.txt").apply { writeText("nota") }
+        phone.chat.sendFiles(desktop.name, listOf(LocalOutgoingFile(note)), question.localId)
+        val inbox = desktop.call("receive", phone.name)["messages"]!!.jsonArray.map { it.jsonObject }
+        val quotes = inbox.takeLast(2).map { it["replyTo"]!!.jsonObject }
+        assertEquals(listOf(answer.localId.toString(), question.localId.toString()), quotes.map { it.text("messageId") })
+        assertEquals(listOf(true, false), quotes.map { it["fromMe"]!!.jsonPrimitive.boolean })
+        assertEquals(listOf("Sì ✓", "Prima riga seconda riga 👨‍👩‍👧"), quotes.map { it.text("text") })
+    }
+
+    /** The files each side keeps in its own encrypted folder are those the other one sent. */
+    @Test
+    fun photosAndVideosAreKeptByPhoneAndDesktop() = runBlocking<Unit> {
+        val desktop = Desktop("pc")
+        desktop.call("register")
+        val phone = Phone("phone").join()
+        phone.chat.startChat(phone.chat.checkRecipient(desktop.name))
+        val photo = File(folder.root, "mare.jpg").apply { writeBytes(Bytes.random(2 * 1024 * 1024 + 99)) }
+        phone.chat.sendFiles(desktop.name, listOf(LocalOutgoingFile(photo)))
+        val received = desktop.call("receive", phone.name)["messages"]!!.jsonArray.single().jsonObject
+        assertEquals(sha256(photo), desktop.call("keep", received.text("localId"))["files"]!!.jsonArray.single().jsonObject.text("sha256"))
+
+        desktop.call("accept", phone.name)
+        val video = File(folder.root, "onde.mp4").apply { writeBytes(Bytes.random(3 * 1024 * 1024)) }
+        desktop.call("send-file", phone.name, video.absolutePath, received.text("localId"))
+        phone.chat.autoDownloadMedia = true
+        phone.chat.receivePending()
+        phone.chat.downloadPendingMedia()
+        val incoming = phone.chat.store.messages(desktop.name).last()
+        assertEquals(ChatMessageStatus.Downloaded, incoming.status)
+        assertEquals(ChatQuote.create(incoming.replyTo!!.messageId, fromMe = true, ChatQuote.FILE, "mare.jpg", 1), incoming.replyTo)
+        assertContentEquals(video.readBytes(), phone.chat.media.read(ChatMedia.filesOf(incoming).single()))
     }
 
     @Test
