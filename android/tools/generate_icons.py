@@ -25,6 +25,7 @@ ICONS = {
     "UserX": "user-round-x", "History": "history", "Atom": "atom", "SunMoon": "sun-moon", "Wand": "wand-sparkles",
     "ScanFace": "scan-face", "Globe": "globe", "ArrowRight": "arrow-right", "ArrowDown": "arrow-down", "Camera": "camera",
     "Plus": "plus", "Refresh": "refresh-cw", "Inbox": "inbox", "Hourglass": "hourglass", "KeySquare": "key-square",
+    "Reply": "reply", "Play": "play", "Pause": "pause", "Volume": "volume-2", "VolumeOff": "volume-x",
 }
 
 

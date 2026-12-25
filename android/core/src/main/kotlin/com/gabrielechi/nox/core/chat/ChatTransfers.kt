@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 import com.gabrielechi.nox.core.crypto.Zktf
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
 
@@ -256,26 +257,78 @@ class ChatTransfers(private val api: ApiClient, private val storage: AttachmentS
      * prekeys used by the sender are removed from the vault (the caller saves it). Returns the saved references.
      */
     suspend fun download(transferId: UUID, username: String, vault: VaultSession, progress: TransferProgress): List<String> {
-        val detail = api.transferDetail(transferId)
-        val secret = vault.edit { TransferKeyExchange.createRecipientSecret(detail.x3dhHeader, username, it) }
         val staging = File(storage.workDirectory, ".nox-download-${UUID.randomUUID().toString().replace("-", "")}")
         staging.mkdirs()
         try {
             val staged = ArrayList<Pair<File, String>>()
+            return receive(
+                transferId, username, vault, progress,
+                receive = { input, metadata, contentKey ->
+                    val target = File(staging, "${staged.size}.plaintext")
+                    val length = FileOutputStream(target).buffered(BUFFER).use { output -> Zktf.decrypt(input, output, contentKey) }
+                    // An end at a chunk boundary must not turn a truncated file into a valid download.
+                    if (length != metadata.plaintextLength) throw CryptoFailure("The file length does not match its metadata.")
+                    staged += target to metadata.originalFileName
+                },
+                complete = {
+                    val reserved = HashSet<String>()
+                    staged.map { (file, name) -> storage.publish(file, safeFileName(name), reserved) }
+                },
+            )
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    /**
+     * Downloads a photo or video message into NOX's media folder, still encrypted: every file is checked while it
+     * arrives, but its clear text never reaches the disk. [stored] records the files (and their keys) before the server
+     * is told to delete them; when it returns false, or anything fails before it, they are deleted.
+     */
+    suspend fun downloadMedia(
+        transferId: UUID,
+        username: String,
+        vault: VaultSession,
+        media: ChatMediaStore,
+        conversation: String,
+        progress: TransferProgress,
+        stored: (List<ChatMediaFile>) -> Boolean,
+    ) {
+        val files = ArrayList<ChatMediaFile>()
+        var recorded = false
+        try {
+            receive(
+                transferId, username, vault, progress,
+                receive = { input, metadata, contentKey -> files += media.add(conversation, input, contentKey, metadata) },
+                complete = { recorded = stored(files.toList()) },
+            )
+        } finally {
+            if (!recorded) media.delete(files)
+        }
+    }
+
+    /**
+     * Receives the files of a transfer one after the other with [receive] (encrypted content, metadata, content key),
+     * then [complete] keeps them and the server is told to delete its copy. An altered file is reported to the server,
+     * which deletes the transfer.
+     */
+    private suspend fun <T> receive(
+        transferId: UUID,
+        username: String,
+        vault: VaultSession,
+        progress: TransferProgress,
+        receive: (InputStream, FileMetadata, ByteArray) -> Unit,
+        complete: () -> T,
+    ): T {
+        val detail = api.transferDetail(transferId)
+        val secret = vault.edit { TransferKeyExchange.createRecipientSecret(detail.x3dhHeader, username, it) }
+        try {
             try {
                 for (file in detail.files.sortedBy { it.fileIndex }) {
                     val keys = FileKeys.derive(secret.rootKey, secret.contextId, file.fileIndex)
                     try {
                         val metadata = FileMetadata.unprotect(file.fileHeader, keys.metadataKey)
-                        val target = File(staging, "${file.fileId}.plaintext")
-                        api.downloadTransferFile(transferId, file.fileId) { input ->
-                            val length = FileOutputStream(target).buffered(BUFFER).use { output ->
-                                Zktf.decrypt(CountingInputStream(input, progress), output, keys.contentKey)
-                            }
-                            // An end at a chunk boundary must not turn a truncated file into a valid download.
-                            if (length != metadata.plaintextLength) throw CryptoFailure("The file length does not match its metadata.")
-                        }
-                        staged += target to metadata.originalFileName
+                        api.downloadTransferFile(transferId, file.fileId) { input -> receive(CountingInputStream(input, progress), metadata, keys.contentKey) }
                     } finally {
                         keys.wipe()
                     }
@@ -286,14 +339,12 @@ class ChatTransfers(private val api: ApiClient, private val storage: AttachmentS
                 throw NoxException("TamperedFileDiscardedLocallyAndDeleted", cause = e)
             }
 
-            val reserved = HashSet<String>()
-            val saved = withContext(Dispatchers.IO) { staged.map { (file, name) -> storage.publish(file, safeFileName(name), reserved) } }
+            val result = withContext(Dispatchers.IO) { complete() }
             runCatching { api.markTransferDownloaded(transferId) }
             vault.edit { TransferKeyExchange.consumeOneTimeKeys(it, secret, vault) }
-            return saved
+            return result
         } finally {
             Bytes.wipe(secret.rootKey)
-            staging.deleteRecursively()
         }
     }
 

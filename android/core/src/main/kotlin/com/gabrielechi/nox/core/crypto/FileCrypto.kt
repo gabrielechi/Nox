@@ -5,9 +5,12 @@ import com.gabrielechi.nox.core.json.NoxJson
 import com.gabrielechi.nox.core.json.toNString
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
+import java.io.Closeable
 import java.io.EOFException
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.time.Instant
 import java.util.UUID
 
@@ -72,7 +75,10 @@ object Zktf {
     const val CHUNK_SIZE = 1024 * 1024
     const val VERSION = 1
     private val MAGIC = "ZKTF".encodeToByteArray()
-    private const val HEADER_LENGTH = 16
+    internal const val HEADER_LENGTH = 16
+
+    /** Every chunk but the last one takes this much of the container. */
+    internal const val FULL_CHUNK_LENGTH = (HEADER_LENGTH + AesGcm.OVERHEAD + CHUNK_SIZE).toLong()
 
     /** Size of the container for a plaintext of [plaintextLength] bytes. */
     fun encryptedLength(plaintextLength: Long): Long {
@@ -114,11 +120,7 @@ object Zktf {
             val read = readFully(input, header)
             if (read == 0) break
             if (read != HEADER_LENGTH) throw CryptoFailure("Incomplete encrypted file chunk header.")
-            if (!header.copyOfRange(0, 4).contentEquals(MAGIC)) throw CryptoFailure("Invalid encrypted file magic.")
-            if (Bytes.readInt32Le(header, 4) != VERSION) throw CryptoFailure("Unsupported encrypted file version.")
-            if (Bytes.readInt32Le(header, 8) != expected) throw CryptoFailure("Unexpected encrypted file chunk index.")
-            val length = Bytes.readInt32Le(header, 12)
-            if (length <= AesGcm.OVERHEAD || length > CHUNK_SIZE + AesGcm.OVERHEAD) throw CryptoFailure("Invalid encrypted chunk length.")
+            val length = chunkLength(header, expected)
             val chunk = ByteArray(length)
             if (readFully(input, chunk) != length) throw CryptoFailure("Incomplete encrypted chunk.")
             val plain = AesGcm.decrypt(chunk, contentKey)
@@ -129,6 +131,16 @@ object Zktf {
             onProgress(total)
         }
         return total
+    }
+
+    /** Checks the header of the chunk number [index]; returns the length of the encrypted chunk that follows. */
+    internal fun chunkLength(header: ByteArray, index: Int): Int {
+        if (!header.copyOfRange(0, 4).contentEquals(MAGIC)) throw CryptoFailure("Invalid encrypted file magic.")
+        if (Bytes.readInt32Le(header, 4) != VERSION) throw CryptoFailure("Unsupported encrypted file version.")
+        if (Bytes.readInt32Le(header, 8) != index) throw CryptoFailure("Unexpected encrypted file chunk index.")
+        val length = Bytes.readInt32Le(header, 12)
+        if (length <= AesGcm.OVERHEAD || length > CHUNK_SIZE + AesGcm.OVERHEAD) throw CryptoFailure("Invalid encrypted chunk length.")
+        return length
     }
 
     private fun readFully(input: InputStream, buffer: ByteArray): Int {
@@ -143,5 +155,67 @@ object Zktf {
             total += read
         }
         return total
+    }
+}
+
+/**
+ * Reads any part of a ZKTF container on disk, decrypting (and so checking) only the chunks it needs: a long video is
+ * played without ever writing its clear text. The last few chunks stay in memory. Safe to call from any thread.
+ */
+class ZktfReader(file: File, contentKey: ByteArray, /** Length of the content in clear. */ val length: Long) : Closeable {
+    private val input = RandomAccessFile(file, "r")
+    private val key = contentKey.copyOf()
+    private val chunks = LinkedHashMap<Int, ByteArray>(CACHED_CHUNKS * 2, 0.75f, true)
+
+    init {
+        if (input.length() != Zktf.encryptedLength(length)) {
+            close()
+            throw CryptoFailure("The encrypted file was cut.")
+        }
+    }
+
+    /** Copies up to [size] bytes from [position] into [buffer]; returns how many, or -1 past the end. */
+    @Synchronized
+    fun read(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        if (position < 0 || position >= length) return -1
+        var done = 0
+        while (done < size && position + done < length) {
+            val at = position + done
+            val chunk = chunk((at / Zktf.CHUNK_SIZE).toInt())
+            val start = (at % Zktf.CHUNK_SIZE).toInt()
+            val count = minOf(size - done, chunk.size - start)
+            chunk.copyInto(buffer, offset + done, start, start + count)
+            done += count
+        }
+        return done
+    }
+
+    private fun chunk(index: Int): ByteArray = chunks[index] ?: run {
+        input.seek(index * Zktf.FULL_CHUNK_LENGTH)
+        val header = ByteArray(Zktf.HEADER_LENGTH)
+        input.readFully(header)
+        val sealed = ByteArray(Zktf.chunkLength(header, index))
+        input.readFully(sealed)
+        val plain = AesGcm.decrypt(sealed, key)
+        val expected = minOf(Zktf.CHUNK_SIZE.toLong(), length - index.toLong() * Zktf.CHUNK_SIZE)
+        if (plain.size.toLong() != expected) throw CryptoFailure("Unexpected encrypted chunk length.")
+        if (chunks.size >= CACHED_CHUNKS) chunks.entries.iterator().let { eldest ->
+            eldest.next().value.fill(0)
+            eldest.remove()
+        }
+        chunks[index] = plain
+        plain
+    }
+
+    @Synchronized
+    override fun close() {
+        chunks.values.forEach { it.fill(0) }
+        chunks.clear()
+        Bytes.wipe(key)
+        input.close()
+    }
+
+    private companion object {
+        const val CACHED_CHUNKS = 4
     }
 }

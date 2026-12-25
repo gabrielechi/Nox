@@ -106,8 +106,21 @@ object ChatFormat {
     }
 
     /** "photo.jpg", or "photo.jpg +2" for an attachment of three files. */
-    fun attachmentTitle(attachment: ChatAttachment): String =
-        if (attachment.fileCount > 1) "${attachment.fileName} +${attachment.fileCount - 1}" else attachment.fileName
+    fun attachmentTitle(attachment: ChatAttachment): String = fileNames(attachment.fileName, attachment.fileCount)
+
+    private fun fileNames(first: String, count: Int): String = if (count > 1) "$first +${count - 1}" else first
+
+    /** Who wrote the quoted message: "You" or the other person of the conversation. */
+    fun quoteAuthor(quote: ChatQuote, conversation: String): String = if (quote.fromMe) Texts.t("ChatYou") else conversation
+
+    fun quoteText(quote: ChatQuote): String = if (quote.kind == ChatQuote.TEXT) quote.text else fileNames(quote.text, quote.fileCount)
+
+    /** Icon of a quoted file (see [fileIconKey]), null for a text. */
+    fun quoteIconKey(quote: ChatQuote): String? = when (quote.kind) {
+        ChatQuote.TEXT -> null
+        ChatQuote.FILE -> fileIconKey(quote.text)
+        else -> quote.kind
+    }
 
     fun notice(message: ChatMessage): String {
         val key = message.noticeKey ?: return ""

@@ -7,6 +7,7 @@ import com.gabrielechi.nox.core.account.IdentityMismatch
 import com.gabrielechi.nox.core.api.ApiClient
 import com.gabrielechi.nox.core.crypto.Bytes
 import com.gabrielechi.nox.core.fake.FakeNoxServer
+import com.gabrielechi.nox.core.fake.openChat
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.core.vault.IdentityKeys
 import com.gabrielechi.nox.core.vault.PreKeyManager
@@ -69,10 +70,7 @@ class ChatEndToEndTest {
         }
 
         fun openChat() {
-            val storeKey = ChatStore.deriveStoreKey(vault.payloadKey)
-            val store = ChatStore.open(ChatStore.defaultFile(directory, server.url, name), storeKey)
-            Bytes.wipe(storeKey)
-            chat = ChatService(api, vault, store, PreKeyManager(), DirectoryAttachmentStorage(downloads, File(directory, "work")))
+            chat = openChat(api, vault, directory, server.url, name)
         }
 
         suspend fun startVerifiedChat(other: String): ChatConversation {

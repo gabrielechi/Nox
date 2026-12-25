@@ -115,6 +115,10 @@ internal object AndroidStrings {
         Triple("ChatUnverifiedSenderBanner", "{0} non è tra i tuoi contatti: verifica il fingerprint per rispondere.", "{0} is not among your contacts: verify the fingerprint to reply."),
         Triple("ChatIdentityChangedBanner", "L'identità di {0} è cambiata: verifica il nuovo fingerprint per vedere i suoi messaggi.", "{0}'s identity changed: verify the new fingerprint to see their messages."),
         Triple("ChatReverifyBanner", "Il fingerprint di {0} è cambiato con NOX 5.0: verificalo di nuovo per rispondere.", "{0}'s fingerprint changed with NOX 5.0: verify it again to reply."),
+        Triple("ChatClearConfirm", "Eliminare da questo dispositivo tutti i messaggi con {0}, comprese le foto e i video ricevuti? Non si possono recuperare.", "Delete from this device all the messages with {0}, including the photos and videos received? They cannot be recovered."),
+        Triple("ChatDeleteConfirm", "Eliminare da questo dispositivo la chat con {0}, comprese le foto e i video ricevuti? Non si possono recuperare.", "Delete from this device the chat with {0}, including the photos and videos received? They cannot be recovered."),
+        Triple("ChatQuoteNotHereExplanation", "Il messaggio citato non è su questo dispositivo: è stato eliminato, oppure è solo su un altro tuo dispositivo.", "The quoted message is not on this device: it was deleted, or it is only on another device of yours."),
+        Triple("MediaCannotShow", "NOX non riesce a mostrare questo file. Salvane una copia con la freccia in alto per aprirlo con un'altra app.", "NOX cannot show this file. Save a copy with the arrow at the top to open it with another app."),
         // Fingerprint verification ("il fingerprint" everywhere, as in the Android texts)
         Triple("ThisIsTheFirstTimeYou", "Primo contatto con {0}.", "First contact with {0}."),
         Triple("CompareTheFingerprintWithTheRecipient", "Confronta il fingerprint con il destinatario su un canale separato.", "Compare the fingerprint with the recipient over a separate channel."),
@@ -123,6 +127,9 @@ internal object AndroidStrings {
         Triple("EnterTheLast4CharactersProvided", "Inserisci gli ultimi 4 caratteri del suo fingerprint", "Enter the last 4 characters of their fingerprint"),
         Triple("TheCharactersDoNotMatchCheck", "I caratteri non corrispondono.", "The characters do not match."),
         // Settings
+        Triple("MediaAutoDownload", "Scarica automaticamente", "Download automatically"),
+        Triple("MediaExplanation", "Vale per i contatti verificati; per gli altri, o se è spento, basta un tocco. NOX conserva i file cifrati, con una cartella per ogni chat: si aprono solo qui.", "For verified contacts; for the others, or when it is off, tap the file. NOX keeps the files encrypted, with one folder per chat: they open only here."),
+        Triple("MediaFolder", "Cartella di NOX", "NOX folder"),
         Triple("ChatArchiveExplanation", "Le chat sono salvate solo su questo dispositivo. Il file esportato si apre solo con questo account e questa password.", "Chats are stored only on this device. An exported file opens only with this account and this password."),
         // Keys that do not match at sign-in
         Triple("OwnIdentityMismatch", "Le chiavi del tuo account sul server non corrispondono a quelle nel vault di questo dispositivo: potrebbe essere un attacco man-in-the-middle.", "Your account's keys on the server do not match those in this device's vault: this may be a man-in-the-middle attack."),

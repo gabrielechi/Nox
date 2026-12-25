@@ -36,6 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,15 +45,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gabrielechi.nox.core.chat.ChatFormat
+import com.gabrielechi.nox.core.chat.ChatMessage
+import com.gabrielechi.nox.core.chat.ChatQuote
 import com.gabrielechi.nox.core.chat.ChatService
 import com.gabrielechi.nox.ui.components.IconCircleButton
 import com.gabrielechi.nox.ui.components.PrimaryButton
@@ -66,9 +73,14 @@ import com.gabrielechi.nox.ui.tr
 @Immutable
 data class StagedFile(val key: String, val name: String, val size: Long)
 
+/** The message being answered. [self]: in the conversation with oneself. */
+@Immutable
+data class ReplyTarget(val message: ChatMessage, val self: Boolean = false)
+
 /**
  * The composer: a field with the attach button, the text (up to six lines) and the send button, which
- * lights up with a spring as soon as there is something to send. Chosen files wait above it as chips.
+ * lights up with a spring as soon as there is something to send. Above it wait the message being answered
+ * ([replyTo]) and the chosen files, as chips.
  */
 @Composable
 fun Composer(
@@ -80,14 +92,34 @@ fun Composer(
     onPickFiles: () -> Unit,
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
+    replyTo: ReplyTarget? = null,
+    onCancelReply: () -> Unit = {},
 ) {
     val colors = NoxTheme.colors
     val haptics = LocalHapticFeedback.current
+    val field = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Choosing "Reply" is about to write: the keyboard opens, but not for a reply found here with its draft.
+    val answered = remember { mutableStateOf(replyTo?.message?.localId) }
+    LaunchedEffect(replyTo?.message?.localId) {
+        val id = replyTo?.message?.localId
+        if (id != null && id != answered.value) {
+            field.requestFocus()
+            keyboard?.show()
+        }
+        answered.value = id
+    }
     val canSend = text.isNotBlank() || staged.isNotEmpty()
     var menu by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     val border by animateColorAsState(if (focused) colors.primary else colors.outlineVariant, label = "composer-border")
     Column(modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
+        // The last one stays drawn while the bar closes.
+        val shownReply = remember { mutableStateOf(replyTo) }
+        if (replyTo != null) SideEffect { shownReply.value = replyTo }
+        AnimatedVisibility(replyTo != null, enter = expandVertically(NoxMotion.size) + fadeIn(), exit = shrinkVertically(NoxMotion.size) + fadeOut()) {
+            (replyTo ?: shownReply.value)?.let { ReplyBar(it, onCancelReply, Modifier.padding(bottom = 8.dp)) }
+        }
         AnimatedVisibility(staged.isNotEmpty(), enter = expandVertically(NoxMotion.size) + fadeIn(), exit = shrinkVertically(NoxMotion.size) + fadeOut()) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 4.dp),
@@ -139,7 +171,7 @@ fun Composer(
                         cursorBrush = SolidColor(colors.primary),
                         maxLines = 6,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.animateContentSize(NoxMotion.size),
+                        modifier = Modifier.fillMaxWidth().focusRequester(field).onFocusChanged { focused = it.isFocused }.animateContentSize(NoxMotion.size),
                     )
                 }
             }
@@ -158,6 +190,33 @@ fun Composer(
                 modifier = Modifier.padding(start = 18.dp, top = 6.dp),
             )
         }
+    }
+}
+
+/** The message being answered: who wrote it, how it begins, and the cross to give up. */
+@Composable
+private fun ReplyBar(target: ReplyTarget, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = NoxTheme.colors
+    val message = target.message
+    val quote = remember(target) { ChatQuote.of(message, target.self) }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.surfaceContainerHigh)
+            .border(1.dp, colors.outlineVariant, RoundedCornerShape(10.dp)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        QuoteContent(
+            title = if (quote.fromMe) tr("ChatReplyToYourself") else tr("ChatReplyTo", message.conversation),
+            quote = quote,
+            thumbnail = message.attachment?.thumbnail,
+            content = colors.onSurfaceVariant,
+            icon = colors.onSurfaceVariant,
+            lines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        IconCircleButton(NoxIcons.Close, tr("ChatReplyCancel"), onCancel, size = 40.dp, iconSize = 18.dp, tint = colors.onSurfaceVariant)
     }
 }
 

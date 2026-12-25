@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onRoot
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.ui.LocalLanguage
@@ -29,9 +30,11 @@ import com.gabrielechi.nox.ui.verify.FingerprintCheckState
 import com.gabrielechi.nox.ui.verify.VerifyKind
 import com.gabrielechi.nox.ui.verify.VerifyTarget
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -55,16 +58,20 @@ class TabletScreenshotTest(private val device: Device) {
     @get:Rule
     val compose = createComposeRule()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     @Before
     fun setUp() = Texts.apply(Texts.ITALIAN)
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    private fun shot(name: String, ready: () -> Boolean = { true }, content: @Composable () -> Unit) {
         compose.setContent {
             val scope = rememberCoroutineScope()
             NoxTheme(mode = device.theme) {
                 CompositionLocalProvider(LocalLanguage provides Texts.ITALIAN, LocalNotices provides Notices(scope)) { content() }
             }
         }
+        compose.waitUntil(name, 10_000, ready)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("screenshots/wide_${device.name.lowercase()}_$name.png")
     }
@@ -121,6 +128,15 @@ class TabletScreenshotTest(private val device: Device) {
 
     @Test
     fun settings() = shot("settings") { Home(HomeTab.Settings) { SettingsScreen(Samples.settings(device.theme), NoSettings) } }
+
+    /** Over the list and the conversation. */
+    @Test
+    fun viewer() {
+        val photo = File(folder.root, "tramonto_lago.jpg").apply { writeBytes(Samples.photo()) }
+        shot("viewer", { compose.onAllNodesWithContentDescription(photo.name).fetchSemanticsNodes().isNotEmpty() }) {
+            Viewer(photo, Samples.photoMessage(), others = 6)
+        }
+    }
 
     @Test
     fun lock() = shot("lock") { LockScreen("gabriele") {} }

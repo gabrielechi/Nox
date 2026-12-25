@@ -16,8 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,14 +31,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.gabrielechi.nox.core.chat.ChatDirection
+import com.gabrielechi.nox.core.chat.ChatMedia
+import com.gabrielechi.nox.core.chat.ChatMediaFile
 import com.gabrielechi.nox.core.chat.ChatMessageKind
 import com.gabrielechi.nox.core.chat.ChatMessageStatus
+import com.gabrielechi.nox.core.chat.ChatQuote
 import com.gabrielechi.nox.core.chat.ChatService
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.core.userFacingError
 import com.gabrielechi.nox.data.ActiveSession
 import com.gabrielechi.nox.data.SessionManager
 import com.gabrielechi.nox.platform.FileActions
+import com.gabrielechi.nox.platform.MediaStoreAttachments
 import com.gabrielechi.nox.platform.UriOutgoingFile
 import com.gabrielechi.nox.ui.LocalNotices
 import com.gabrielechi.nox.ui.components.NoxDialog
@@ -52,15 +56,22 @@ import com.gabrielechi.nox.ui.rememberArchiveValue
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.tr
 import com.gabrielechi.nox.ui.verify.FingerprintCheck
+import com.gabrielechi.nox.ui.viewer.Gallery
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Files waiting in the composer of each conversation, kept while the app runs (also files shared from other apps). */
+/**
+ * What waits in the composer of each conversation, kept while the app runs: the text, the message it answers, the files
+ * (also shared from other apps).
+ */
 @Stable
 class Drafts {
     val texts = mutableStateMapOf<String, String>()
+    val replies = mutableStateMapOf<String, UUID>()
     val files = mutableStateMapOf<String, List<UriOutgoingFile>>()
 
     fun key(username: String) = username.lowercase(Locale.ROOT)
@@ -69,6 +80,8 @@ class Drafts {
 /**
  * The conversation with its data: archive, sending, downloads, pickers, verification. [newContact] is set when "New
  * chat" opened it to compare the fingerprint; [onNewContactChecked] when that check is over and the conversation stays.
+ * Photos and videos open in the viewer ([onOpenMedia]), which covers the whole window; [onSaveCopies] puts them where
+ * the other apps can reach them.
  */
 @Composable
 fun ConversationRoute(
@@ -77,6 +90,8 @@ fun ConversationRoute(
     username: String,
     drafts: Drafts,
     onBack: () -> Unit,
+    onOpenMedia: (Gallery) -> Unit,
+    onSaveCopies: (List<ChatMediaFile>) -> Unit,
     newContact: NewContact? = null,
     onNewContactChecked: () -> Unit = {},
     showBack: Boolean = true,
@@ -107,12 +122,13 @@ fun ConversationRoute(
         ConversationData(
             title = conversation?.displayName ?: username,
             conversation = conversation,
-            items = ChatItems.build(store.messages(username), firstUnread),
+            items = ChatItems.build(store.messages(username), firstUnread, service.isSelf(username)),
             fingerprint = fingerprint,
         )
     }
 
-    val downloading = remember { mutableStateListOf<UUID>() }
+    // Also the downloads NOX starts by itself.
+    val downloading by service.downloading.collectAsState()
     val progress = remember { mutableStateMapOf<UUID, Float>() }
     var selected by remember { mutableStateOf<ChatItem.Bubble?>(null) }
     var confirm by remember { mutableStateOf<String?>(null) }
@@ -123,8 +139,8 @@ fun ConversationRoute(
 
     // Progress of uploads and downloads, read a few times a second while something moves.
     val transferring = archive?.items?.filterIsInstance<ChatItem.Bubble>()
-        ?.filter { it.message.kind == ChatMessageKind.File && it.message.status == ChatMessageStatus.Sending }
-        ?.map { it.message.localId }.orEmpty() + downloading
+        ?.filter { it.message.kind == ChatMessageKind.File && (it.message.status == ChatMessageStatus.Sending || it.message.localId in downloading) }
+        ?.map { it.message.localId }.orEmpty()
     LaunchedEffect(transferring) {
         while (transferring.isNotEmpty()) {
             for (id in transferring) service.progress(id)?.let { progress[id] = it.fraction.toFloat() }
@@ -154,6 +170,10 @@ fun ConversationRoute(
     val conversation = if (data != null) data.conversation else opened
     val isSelf = service.isSelf(username)
     val banner = conversation?.banner(isSelf)
+    // Gone from the bar if the message was deleted meanwhile.
+    val replyTo = drafts.replies[draftKey]?.let { id ->
+        data?.items?.firstNotNullOfOrNull { item -> (item as? ChatItem.Bubble)?.message?.takeIf { it.localId == id } }
+    }
     val state = ConversationUiState(
         username = conversation?.username ?: username,
         title = data?.title ?: username,
@@ -165,6 +185,7 @@ fun ConversationRoute(
         items = data?.items.orEmpty(),
         progress = progress.toMap(),
         text = drafts.texts[draftKey].orEmpty(),
+        replyTo = replyTo?.let { ReplyTarget(it, isSelf) },
         staged = drafts.files[draftKey].orEmpty().map { StagedFile(it.reference, it.name, it.length) },
         loading = data == null,
         preview = conversation == null && !isSelf,
@@ -172,6 +193,7 @@ fun ConversationRoute(
     )
 
     val currentOnNewContactChecked by rememberUpdatedState(onNewContactChecked)
+    val currentOnOpenMedia by rememberUpdatedState(onOpenMedia)
     val actions = remember(username) {
         object : ConversationActions {
             override fun back() = onBack()
@@ -199,12 +221,14 @@ fun ConversationRoute(
                     notices.show(Texts.t("ChatMessageTooLong", ChatService.MAXIMUM_TEXT_LENGTH))
                     return
                 }
+                val replyTo = drafts.replies.remove(draftKey)
                 drafts.texts.remove(draftKey)
                 drafts.files.remove(draftKey)
                 session.chat.launch {
                     try {
-                        if (files.isNotEmpty()) service.sendFiles(username, files)
-                        if (text.isNotEmpty()) service.sendText(username, text)
+                        // The first of the two messages carries the quote.
+                        if (files.isNotEmpty()) service.sendFiles(username, files, replyTo)
+                        if (text.isNotEmpty()) service.sendText(username, text, replyTo.takeIf { files.isEmpty() })
                     } catch (e: Throwable) {
                         notices.show(userFacingError(e))
                     }
@@ -215,6 +239,13 @@ fun ConversationRoute(
             override fun removeStaged(file: StagedFile) {
                 drafts.files[draftKey] = drafts.files[draftKey].orEmpty().filterNot { it.reference == file.key }
             }
+            override fun onReply(item: ChatItem.Bubble) {
+                drafts.replies[draftKey] = item.message.localId
+            }
+            override fun cancelReply() {
+                drafts.replies.remove(draftKey)
+            }
+            override fun quotedMissing() = notices.show(Texts.t("ChatQuoteNotHereExplanation"))
             override fun clear() {
                 confirm = "clear"
             }
@@ -229,16 +260,18 @@ fun ConversationRoute(
             }
             override fun onDownload(item: ChatItem.Bubble) {
                 val id = item.message.localId
-                if (id in downloading) return
-                downloading += id
+                if (id in service.downloading.value) return
                 session.chat.launch {
                     try {
-                        service.downloadAttachment(id)
-                        notices.show(Texts.t("AndroidSaved", "Download/NOX"))
+                        if (ChatMedia.isMedia(item.message)) {
+                            // Kept by NOX: the next tap opens the viewer.
+                            service.downloadMedia(id)
+                        } else {
+                            service.downloadAttachment(id)
+                            notices.show(Texts.t("AndroidSaved", MediaStoreAttachments.SHOWN_FOLDER))
+                        }
                     } catch (e: Throwable) {
                         notices.show(userFacingError(e))
-                    } finally {
-                        scope.launch { downloading.remove(id) }
                     }
                 }
             }
@@ -246,9 +279,19 @@ fun ConversationRoute(
                 val attachment = item.message.attachment ?: return
                 val path = attachment.localPath
                 when {
+                    ChatMedia.isMedia(item.message) && attachment.isOnDevice -> openMedia(item.message.localId)
                     path != null -> FileActions.open(context, path, attachment.fileName)?.let(notices::show)
                     item.message.direction == ChatDirection.Incoming && item.message.status == ChatMessageStatus.Received -> onDownload(item)
                     item.message.status == ChatMessageStatus.Expired -> notices.show(Texts.t("ChatFileExpired"))
+                }
+            }
+
+            /** The viewer goes through the photos and videos of the whole conversation, from this message. */
+            private fun openMedia(id: UUID) {
+                scope.launch {
+                    val items = withContext(Dispatchers.IO) { ChatMedia.gallery(store.messages(username), service.media) }
+                    val start = items.indexOfFirst { it.message.localId == id }
+                    if (start < 0) notices.show(Texts.t("ChatFileNoLongerOnDevice")) else currentOnOpenMedia(Gallery(items, start))
                 }
             }
         }
@@ -270,6 +313,7 @@ fun ConversationRoute(
         MessageActionsSheet(
             item = item,
             onDismiss = { selected = null },
+            onReply = if (state.canWrite && check.state == null && ChatQuote.canQuote(item.message)) ({ actions.onReply(item) }) else null,
             onCopy = {
                 scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("NOX", item.message.text.orEmpty()))) }
                 notices.show(Texts.t("AndroidCopied"))
@@ -281,7 +325,8 @@ fun ConversationRoute(
                 val path = attachment?.localPath
                 if (path != null) FileActions.share(context, path, attachment.fileName)?.let(notices::show)
             },
-            onDelete = { store.deleteMessage(item.message.localId) },
+            onSaveCopies = { onSaveCopies(ChatMedia.filesOf(item.message)) },
+            onDelete = { session.chat.launch { service.deleteMessage(item.message.localId) } },
         )
     }
 
@@ -297,10 +342,10 @@ fun ConversationRoute(
                 TextAction(if (what == "clear") tr("ChatClear") else tr("ChatDelete"), {
                     confirm = null
                     if (what == "clear") {
-                        store.clearConversation(username)
+                        session.chat.launch { service.clearConversation(username) }
                     } else {
                         onBack()
-                        store.deleteConversation(username)
+                        session.chat.launch { service.deleteConversation(username) }
                     }
                 }, color = NoxTheme.colors.error)
             },
@@ -338,14 +383,17 @@ fun stageShared(context: Context, drafts: Drafts, username: String, uris: List<U
 private fun MessageActionsSheet(
     item: ChatItem.Bubble,
     onDismiss: () -> Unit,
+    onReply: (() -> Unit)?,
     onCopy: () -> Unit,
     onRetry: () -> Unit,
     onOpen: () -> Unit,
     onShare: () -> Unit,
+    onSaveCopies: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = NoxTheme.colors
     val message = item.message
+    val attachment = message.attachment
     fun run(action: () -> Unit): () -> Unit = { action(); onDismiss() }
     NoxSheet(onDismiss = onDismiss) {
         Column {
@@ -356,11 +404,14 @@ private fun MessageActionsSheet(
                 maxLines = 3,
             )
             Spacer(Modifier.height(12.dp))
+            if (onReply != null) SettingsRow(NoxIcons.Reply, tr("ChatReply"), onClick = run(onReply), trailing = null)
             if (message.kind == ChatMessageKind.Text) SettingsRow(NoxIcons.Copy, tr("AndroidCopyText"), onClick = run(onCopy), trailing = null)
             if (message.status == ChatMessageStatus.Failed) SettingsRow(NoxIcons.Retry, tr("ChatRetry"), onClick = run(onRetry), trailing = null)
-            if (message.kind == ChatMessageKind.File && message.attachment?.localPath != null) {
+            if (message.kind == ChatMessageKind.File && attachment?.isOnDevice == true) {
                 SettingsRow(NoxIcons.Open, tr("AndroidOpen"), onClick = run(onOpen), trailing = null)
-                SettingsRow(NoxIcons.Share, tr("AndroidShare"), onClick = run(onShare), trailing = null, tint = colors.secondary)
+                // A photo kept by NOX is encrypted: other apps get a copy, the files already outside are shared as they are.
+                if (attachment.localPath == null) SettingsRow(NoxIcons.Download, tr("MediaSaveCopy"), onClick = run(onSaveCopies), trailing = null)
+                else SettingsRow(NoxIcons.Share, tr("AndroidShare"), onClick = run(onShare), trailing = null, tint = colors.secondary)
             }
             SettingsRow(NoxIcons.Trash, tr("AndroidDeleteMessage"), onClick = run(onDelete), trailing = null, tint = colors.error, titleColor = colors.error)
         }

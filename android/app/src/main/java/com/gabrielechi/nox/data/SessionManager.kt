@@ -22,6 +22,7 @@ import com.gabrielechi.nox.core.chat.ThumbnailMaker
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.core.userFacingError
 import com.gabrielechi.nox.core.vault.IdentityKeys
+import com.gabrielechi.nox.core.vault.VaultSession
 import com.gabrielechi.nox.platform.BackgroundWork
 import com.gabrielechi.nox.platform.Notifier
 import com.gabrielechi.nox.core.NoxException
@@ -92,6 +93,9 @@ class SessionManager(
 
     val archiveDirectory: File get() = File(context.filesDir, "chats")
 
+    /** Photos and videos received, encrypted: private to the app, out of the gallery and of the backups. */
+    val mediaDirectory: File get() = File(context.filesDir, "media")
+
     init {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
@@ -121,7 +125,7 @@ class SessionManager(
         try {
             val chat = withContext(Dispatchers.IO) {
                 try {
-                    ChatSession.start(api, vault, password, archiveDirectory, storage, thumbnails)
+                    openChat(vault, password)
                 } catch (e: Exception) {
                     if (e !is ChatStoreKeyException && e !is ChatStoreFormatException) throw e
                     null
@@ -130,7 +134,7 @@ class SessionManager(
                 if (!confirmNewArchive()) throw NoxException("ChatArchiveUnavailable", Texts.t("ChatArchiveBlockedTitle"))
                 withContext(Dispatchers.IO) {
                     ChatStore.setAside(ChatSession.archiveFile(archiveDirectory, vault))
-                    ChatSession.start(api, vault, password, archiveDirectory, storage, thumbnails)
+                    openChat(vault, password)
                 }
             }
             val name = vault.session.username
@@ -147,6 +151,10 @@ class SessionManager(
             throw e
         }
     }
+
+    private fun openChat(vault: VaultSession, password: String): ChatSession = ChatSession.start(
+        api, vault, password, archiveDirectory, mediaDirectory, storage, thumbnails, settings.current.autoDownloadMedia,
+    )
 
     /** Ends the session: the archive is closed, notifications removed, background work stopped. */
     fun signOut() {
@@ -165,6 +173,11 @@ class SessionManager(
     /** The "background connection" setting changed. */
     fun backgroundConnectionChanged(enabled: Boolean) {
         if (active != null) BackgroundWork.sessionStarted(context, enabled)
+    }
+
+    /** The "automatic download" setting changed: what waits on the server is downloaded now. */
+    fun autoDownloadMediaChanged(enabled: Boolean) {
+        active?.chat?.setAutoDownloadMedia(enabled)
     }
 
     private fun watch(session: ActiveSession) {
@@ -186,6 +199,7 @@ class SessionManager(
                 session.service.events.collect { event ->
                     when (event) {
                         is ChatEvent.MessagesReceived -> notify(session, event)
+                        is ChatEvent.TamperedMediaRefused -> noticeFlow.tryEmit(Texts.t("TamperedFileDiscardedLocallyAndDeleted"))
                         is ChatEvent.MessageRejected -> noticeFlow.tryEmit(Texts.t("ChatMessageRejected", event.username))
                         // Shown in the conversation: a failed bubble with "Retry", a banner for a changed identity.
                         is ChatEvent.DeliveryFailed, is ChatEvent.IdentityChanged -> Unit

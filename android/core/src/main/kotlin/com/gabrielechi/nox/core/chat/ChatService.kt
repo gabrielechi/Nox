@@ -10,6 +10,7 @@ import com.gabrielechi.nox.core.api.SendChatMessageRequest
 import com.gabrielechi.nox.core.api.TransferDetailResponse
 import com.gabrielechi.nox.core.api.TransferSummaryResponse
 import com.gabrielechi.nox.core.crypto.Bytes
+import com.gabrielechi.nox.core.crypto.CryptoFailure
 import com.gabrielechi.nox.core.crypto.FileKeys
 import com.gabrielechi.nox.core.crypto.FileMetadata
 import com.gabrielechi.nox.core.crypto.KemPreKeyKind
@@ -30,13 +31,19 @@ import com.gabrielechi.nox.core.vault.VaultSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.time.Duration
@@ -51,7 +58,7 @@ sealed interface ChatEvent {
     /** New messages to show and notify, after a batch has been stored and confirmed. */
     class MessagesReceived(val messages: List<ChatMessage>) : ChatEvent
 
-    /** The keys of a contact changed (its messages are held), or a pending identity was resolved. */
+    /** The keys of a contact changed (its messages are held), or the user settled them: verified, accepted or removed. */
     class IdentityChanged(val username: String) : ChatEvent
 
     /** A message could not be sent; [error] tells why. */
@@ -59,6 +66,9 @@ sealed interface ChatEvent {
 
     /** A message whose header names a sender different from the one known by the server was discarded. */
     class MessageRejected(val username: String) : ChatEvent
+
+    /** A photo or video downloaded by itself was changed on the way: it was discarded, and deleted from the server. */
+    class TamperedMediaRefused(val message: ChatMessage) : ChatEvent
 }
 
 /** How the keys offered by the server for a new chat relate to the trusted contacts. */
@@ -111,6 +121,8 @@ class ChatService(
     private val api: ApiClient,
     private val vault: VaultSession,
     val store: ChatStore,
+    /** Photos and videos received, kept by NOX on this device. */
+    val media: ChatMediaStore,
     private val preKeys: PreKeyManager,
     storage: AttachmentStorage,
     private val thumbnails: ThumbnailMaker? = null,
@@ -123,6 +135,10 @@ class ChatService(
     private val bundles = HashMap<String, Pair<PreKeyBundleResponse, Instant>>()
     private val progress = ConcurrentHashMap<UUID, TransferProgress>()
     private val pendingUploads = ConcurrentHashMap<UUID, List<OutgoingFile>>()
+    private val downloadingFlow = MutableStateFlow<Set<UUID>>(emptySet())
+    private val automaticGate = Mutex()
+    private val automaticAgain = AtomicBoolean()
+    private val automaticAttempts = ConcurrentHashMap<UUID, Int>()
     private val eventFlow = MutableSharedFlow<ChatEvent>(extraBufferCapacity = 64)
 
     val events: SharedFlow<ChatEvent> = eventFlow.asSharedFlow()
@@ -130,6 +146,13 @@ class ChatService(
     val username: String get() = vault.session.username
 
     fun isSelf(name: String): Boolean = name.trim().equals(username, ignoreCase = true)
+
+    /** Messages whose files are being downloaded now, also by NOX itself. */
+    val downloading: StateFlow<Set<UUID>> = downloadingFlow.asStateFlow()
+
+    /** Photos and videos of verified contacts are downloaded as they arrive ([downloadPendingMedia]). */
+    @Volatile
+    var autoDownloadMedia: Boolean = false
 
     /** Progress of the upload or download of the attachment of [localId], while it runs. */
     fun progress(localId: UUID): TransferProgress? = progress[localId]
@@ -189,10 +212,10 @@ class ChatService(
         store.ensureConversation(name, verified || isSelf(name))
 
     fun markVerified(name: String) {
-        store.updateConversation(name) {
-            if (it.verified && it.unverifiedIdentity == null && !it.needsReverification) it
-            else it.copy(verified = true, unverifiedIdentity = null, needsReverification = false)
-        }
+        val conversation = store.find(name) ?: return
+        if (conversation.verified && conversation.unverifiedIdentity == null && !conversation.needsReverification) return
+        store.updateConversation(name) { it.copy(verified = true, unverifiedIdentity = null, needsReverification = false) }
+        eventFlow.tryEmit(ChatEvent.IdentityChanged(conversation.username))
     }
 
     fun markRead(name: String) {
@@ -214,7 +237,8 @@ class ChatService(
 
     // ------------------------------------------------------------------ sending
 
-    suspend fun sendText(name: String, text: String): ChatMessage {
+    /** [replyTo] is the message this one answers, of the same conversation. */
+    suspend fun sendText(name: String, text: String, replyTo: UUID? = null): ChatMessage {
         if (text.isBlank()) throw NoxException("ChatMessageEmpty")
         if (text.length > MAXIMUM_TEXT_LENGTH) throw NoxException("ChatMessageTooLong", MAXIMUM_TEXT_LENGTH)
         val conversation = openConversation(name, verified = false)
@@ -226,13 +250,14 @@ class ChatService(
             text = text,
             sentAtUtc = now(),
             status = ChatMessageStatus.Sending,
+            replyTo = quoteOf(conversation.username, replyTo),
         )
         store.addMessage(message)
         return deliver(message.localId)
     }
 
-    /** Sends one or more files as one attachment (one transfer, one bubble). */
-    suspend fun sendFiles(name: String, files: List<OutgoingFile>): ChatMessage {
+    /** Sends one or more files as one attachment (one transfer, one bubble). [replyTo] as in [sendText]. */
+    suspend fun sendFiles(name: String, files: List<OutgoingFile>, replyTo: UUID? = null): ChatMessage {
         if (files.isEmpty()) throw NoxException("SelectAtLeastOneFile")
         val conversation = openConversation(name, verified = false)
         val first = files.first()
@@ -246,9 +271,13 @@ class ChatService(
                 size = files.sumOf { maxOf(0L, it.length) },
                 fileCount = files.size,
                 localPath = first.reference,
+                // Photos and videos are shown by the viewer, one by one, where the user has them.
+                media = if (ChatMedia.kindOf(first.name) == null) null
+                else files.map { ChatMediaFile(safeFileName(it.name), maxOf(0L, it.length), localPath = it.reference) },
             ),
             sentAtUtc = now(),
             status = ChatMessageStatus.Sending,
+            replyTo = quoteOf(conversation.username, replyTo),
         )
         pendingUploads[message.localId] = files
         progress[message.localId] = TransferProgress(transfers.totalUploadBytes(files))
@@ -266,6 +295,19 @@ class ChatService(
         }
         return deliver(message.localId)
     }
+
+    private fun quoteOf(conversation: String, localId: UUID?): ChatQuote? =
+        localId?.let { findInConversation(conversation, it) }?.takeIf(ChatQuote::canQuote)?.let { ChatQuote.of(it, isSelf(conversation)) }
+
+    /** The message quoted by a reply, when it is on this device and shown. */
+    fun findQuoted(reply: ChatMessage): ChatMessage? = reply.replyTo?.let { findInConversation(reply.conversation, it.messageId) }
+
+    /**
+     * A quote only leads to the conversation it is in: an id that names a message of another one (nobody should know
+     * it) finds nothing.
+     */
+    private fun findInConversation(name: String, localId: UUID): ChatMessage? = store.findMessage(localId)
+        ?.takeIf { it.isVisible && it.kind != ChatMessageKind.Notice && it.conversation.equals(name, ignoreCase = true) }
 
     suspend fun retry(localId: UUID): ChatMessage? {
         val message = store.findMessage(localId) ?: return null
@@ -544,7 +586,7 @@ class ChatService(
         }
 
         val vaultChanged = consumeOneTimeKeys(keys, header)
-        val message = toMessage(body, item, name, blocked)
+        var message = toMessage(body, item, name, blocked)
         if (message == null) {
             addNotice(name, item, "ChatMessageUnreadable", received)
             return vaultChanged
@@ -554,6 +596,7 @@ class ChatService(
             store.markServerMessageSeen(item.messageId)
             return vaultChanged
         }
+        message = message.copy(replyTo = readQuote(body.reply, message))
         if (blocked) {
             setPendingIdentityQuiet(name, x25519, ed25519, mlDsa)
             identityChanges += name
@@ -770,6 +813,24 @@ class ChatService(
         }
     }
 
+    /**
+     * The quote of a received reply. When the original is on this device the extract is taken from it, not from what the
+     * sender says it was. A quote that cannot be read (another version of NOX) is left out: the message stays.
+     */
+    private fun readQuote(json: JsonElement?, message: ChatMessage): ChatQuote? {
+        val reply = try {
+            BodyJson.decodeFromJsonElement(ReplyBody.serializer(), json as? JsonObject ?: return null)
+        } catch (_: IllegalArgumentException) { // also SerializationException
+            return null
+        }
+        if (reply.id == EMPTY_GUID || reply.id == message.localId) return null
+        val self = isSelf(message.conversation)
+        val original = findInConversation(message.conversation, reply.id)
+        // "Mine" is said by the sender: for this device it is the other person.
+        return if (original != null) ChatQuote.of(original, self)
+        else ChatQuote.create(reply.id, self || !reply.mine, reply.kind, reply.text, reply.fileCount ?: 1)
+    }
+
     // ------------------------------------------------------------------ identity
 
     private fun newIdentity(name: String, x25519: ByteArray, ed25519: ByteArray, mlDsa: ByteArray) =
@@ -931,25 +992,120 @@ class ChatService(
     // ------------------------------------------------------------------ attachments
 
     /** Downloads, verifies and saves the files of an attachment; returns their references (paths or URIs). */
-    suspend fun downloadAttachment(localId: UUID): List<String> {
+    suspend fun downloadAttachment(localId: UUID): List<String> = download(localId) { message, attachment, counter ->
+        val saved = transfers.download(attachment.transferId, username, vault, counter)
+        vault.save()
+        store.updateMessage(message.localId) {
+            it.copy(status = ChatMessageStatus.Downloaded, attachment = it.attachment?.copy(localPath = saved.firstOrNull()))
+        }
+        saved
+    }
+
+    /** Downloads a photo or video message into NOX's media folder, where the viewer finds it. */
+    suspend fun downloadMedia(localId: UUID): Unit = download(localId) { message, attachment, counter ->
+        var stored = false
+        try {
+            transfers.downloadMedia(attachment.transferId, username, vault, media, message.conversation, counter) { files ->
+                // The keys of the files are only here: written before the server deletes its copy. Null when the
+                // conversation was cleared during the download: nothing refers to these files.
+                stored = store.updateMessage(message.localId) {
+                    it.copy(status = ChatMessageStatus.Downloaded, attachment = it.attachment?.copy(media = files))
+                } != null
+                stored
+            }
+            vault.save()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Once stored the files are safe on this device. The server deletes its copy after 24 hours anyway, and the
+            // vault is saved again with the next message.
+            if (!stored) throw e
+        }
+    }
+
+    private suspend fun <T> download(localId: UUID, block: suspend (ChatMessage, ChatAttachment, TransferProgress) -> T): T {
         val message = store.findMessage(localId) ?: throw NoxException("TheRequestedResourceWasNotFound")
         val attachment = message.attachment ?: throw NoxException("TheRequestedResourceWasNotFound")
-        val counter = TransferProgress(maxOf(1L, TransferProgress.ciphertextLength(attachment.size)))
-        progress[localId] = counter
+        while (true) {
+            val running = downloadingFlow.value
+            if (localId in running) throw NoxException("MediaAlreadyDownloading")
+            if (downloadingFlow.compareAndSet(running, running + localId)) break
+        }
         try {
-            val saved = transfers.download(attachment.transferId, username, vault, counter)
-            vault.save()
-            store.updateMessage(localId) {
-                it.copy(status = ChatMessageStatus.Downloaded, attachment = it.attachment?.copy(localPath = saved.firstOrNull()))
-            }
-            return saved
+            val counter = TransferProgress(maxOf(1L, TransferProgress.ciphertextLength(attachment.size)))
+            progress[localId] = counter
+            return block(message, attachment, counter)
         } catch (e: ApiException) {
             if (!e.isNotFoundOrGone) throw e
             store.updateMessage(localId) { it.copy(status = ChatMessageStatus.Expired) }
             throw NoxException("ChatFileExpired", cause = e)
         } finally {
             progress.remove(localId)
+            downloadingFlow.update { it - localId }
         }
+    }
+
+    /**
+     * With [autoDownloadMedia], downloads one at a time the photos and videos of verified contacts still on the server:
+     * those just arrived and those that came while NOX was closed. One that fails is tried again the next times, at most
+     * three; then it waits for a tap.
+     */
+    suspend fun downloadPendingMedia() {
+        automaticAgain.set(true)
+        // The run in progress sees the request before it ends.
+        while (automaticAgain.get() && automaticGate.tryLock()) {
+            try {
+                automaticAgain.set(false)
+                val tried = HashSet<UUID>()
+                while (autoDownloadMedia) {
+                    val message = nextAutomaticDownload(tried) ?: break
+                    tried += message.localId
+                    automaticAttempts.merge(message.localId, 1, Int::plus)
+                    try {
+                        downloadMedia(message.localId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Offline, expired, disk full…: the message still offers "Download", which tells why.
+                        if (e is NoxException && e.cause is CryptoFailure) {
+                            automaticAttempts[message.localId] = AUTOMATIC_ATTEMPTS
+                            eventFlow.tryEmit(ChatEvent.TamperedMediaRefused(message))
+                        }
+                    }
+                }
+            } finally {
+                automaticGate.unlock()
+            }
+        }
+    }
+
+    private fun nextAutomaticDownload(tried: Set<UUID>): ChatMessage? {
+        val time = now()
+        val running = downloadingFlow.value
+        return store.conversations().asSequence().map { it.conversation }
+            .filter { isSelf(it.username) || (it.verified && it.pendingIdentity == null) }
+            .flatMap { store.messages(it.username) }
+            .filter { message ->
+                message.direction == ChatDirection.Incoming && message.status == ChatMessageStatus.Received &&
+                    ChatMedia.isMedia(message) && message.attachment!!.expiresAtUtc?.let { it < time } != true &&
+                    message.localId !in tried && message.localId !in running &&
+                    (automaticAttempts[message.localId] ?: 0) < AUTOMATIC_ATTEMPTS && media.hasRoomFor(message.attachment.size)
+            }
+            .minByOrNull { it.orderUtc }
+    }
+
+    /** Empties a conversation on this device, with the photos and videos NOX kept for it. */
+    fun clearConversation(name: String) = forget(store.messages(name)) { store.clearConversation(name) }
+
+    /** Removes a conversation from this device, with the photos and videos NOX kept for it. */
+    fun deleteConversation(name: String) = forget(store.messages(name)) { store.deleteConversation(name) }
+
+    /** Removes a message from this device, with its photos and videos kept by NOX. */
+    fun deleteMessage(localId: UUID) = forget(listOfNotNull(store.findMessage(localId))) { store.deleteMessage(localId) }
+
+    private fun forget(messages: List<ChatMessage>, remove: () -> Unit) {
+        remove()
+        media.delete(messages.flatMap { it.attachment?.media.orEmpty() })
     }
 
     /** Marks attachments past their 24 hours as expired ("File expired"). */
@@ -973,6 +1129,7 @@ class ChatService(
         private val ATTACHMENT_LIFETIME: Duration = Duration.ofHours(24)
         private val MAXIMUM_CLOCK_SKEW: Duration = Duration.ofMinutes(5)
         private const val THUMBNAIL_TIMEOUT_MS = 15_000L
+        private const val AUTOMATIC_ATTEMPTS = 3
 
         /**
          * JSON of the body. kotlinx.serialization writes the text as UTF-8 and escapes only what JSON requires, so an
@@ -984,15 +1141,22 @@ class ChatService(
 
         internal fun bodyFor(message: ChatMessage): ChatBody {
             val attachment = message.attachment
+            val reply = message.replyTo?.let { quote ->
+                BodyJson.encodeToJsonElement(
+                    ReplyBody.serializer(),
+                    ReplyBody(quote.messageId, quote.fromMe, quote.kind, quote.text, quote.fileCount.takeIf { it > 1 }),
+                )
+            }
             return if (message.kind == ChatMessageKind.File && attachment != null) {
                 ChatBody(
                     type = "file", id = message.localId, sentAtUtc = message.sentAtUtc,
                     transferId = attachment.transferId, fileName = attachment.fileName, size = attachment.size,
                     fileCount = attachment.fileCount, thumb = attachment.thumbnail,
                     media = if (attachment.thumbnail == null) null else attachment.mediaKind,
+                    reply = reply,
                 )
             } else {
-                ChatBody(type = "text", id = message.localId, sentAtUtc = message.sentAtUtc, text = message.text)
+                ChatBody(type = "text", id = message.localId, sentAtUtc = message.sentAtUtc, text = message.text, reply = reply)
             }
         }
 
@@ -1043,4 +1207,17 @@ internal class ChatBody(
     /** JPEG preview (base64 in the JSON). */
     val thumb: BodyBytes? = null,
     val media: String? = null,
+    /** The quoted message ([ReplyBody]), read apart: one that cannot be understood does not lose the message. */
+    val reply: JsonElement? = null,
+)
+
+/** The message a reply quotes, as the sender sees it. */
+@Serializable
+internal class ReplyBody(
+    val id: BodyGuid = EMPTY_GUID,
+    /** Written by the sender of the reply. */
+    val mine: Boolean = false,
+    val kind: String? = null,
+    val text: String? = null,
+    val fileCount: Int? = null,
 )

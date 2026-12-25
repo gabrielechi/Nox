@@ -11,6 +11,7 @@ import com.gabrielechi.nox.core.chat.ChatDirection
 import com.gabrielechi.nox.core.chat.ChatMessage
 import com.gabrielechi.nox.core.chat.ChatMessageKind
 import com.gabrielechi.nox.core.chat.ChatMessageStatus
+import com.gabrielechi.nox.core.chat.ChatQuote
 import com.gabrielechi.nox.data.AppSettings
 import com.gabrielechi.nox.ui.chats.ConversationRow
 import com.gabrielechi.nox.ui.contacts.ContactRow
@@ -57,13 +58,19 @@ object Samples {
         settings = AppSettings(theme = theme, backgroundConnection = true, appLock = true),
         version = "5.6.0",
         archiveStats = "1,2 MB · 6 conversazioni · 418 messaggi",
+        mediaStats = "186,4 MB · 73 file",
         hasSavedPassword = true,
         newVersion = "5.6.3",
     )
 
-    fun thumbnail(): ByteArray {
-        val bitmap = Bitmap.createBitmap(320, 220, Bitmap.Config.ARGB_8888)
+    /** The landscape as a preview of a message, and as a photo. */
+    fun thumbnail(): ByteArray = landscape(1)
+    fun photo(): ByteArray = landscape(6)
+
+    private fun landscape(scale: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(320 * scale, 220 * scale, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        canvas.scale(scale.toFloat(), scale.toFloat())
         val sky = Paint().apply { shader = LinearGradient(0f, 0f, 0f, 220f, 0xFF1E3A8A.toInt(), 0xFFF59E0B.toInt(), Shader.TileMode.CLAMP) }
         canvas.drawRect(0f, 0f, 320f, 220f, sky)
         val sun = Paint().apply { shader = RadialGradient(220f, 150f, 60f, 0xFFFDE68A.toInt(), 0x00FDE68A, Shader.TileMode.CLAMP) }
@@ -84,6 +91,7 @@ object Samples {
         attachment: ChatAttachment? = null,
         kind: ChatMessageKind = if (attachment != null) ChatMessageKind.File else ChatMessageKind.Text,
         noticeKey: String? = null,
+        replyTo: ChatQuote? = null,
         id: UUID = UUID.nameUUIDFromBytes((text + time + direction).toByteArray()),
     ) = ChatMessage(
         localId = id,
@@ -96,6 +104,7 @@ object Samples {
         receivedAtUtc = if (direction == ChatDirection.Incoming) time else null,
         status = status,
         noticeKey = noticeKey,
+        replyTo = replyTo,
     )
 
     val unreadId: UUID = UUID.nameUUIDFromBytes("unread".toByteArray())
@@ -116,6 +125,38 @@ object Samples {
         message(ChatDirection.Incoming, null, at(0, 12, 31), attachment = ChatAttachment(fileName = "Note riunione.docx", size = 48_200, fileCount = 2)),
         message(ChatDirection.Incoming, "Perfetto, ci vediamo alle 19 al solito posto 🌙", at(0, 21, 14)),
         message(ChatDirection.Outgoing, "Arrivo! Porto io il vino", at(0, 21, 15), status = ChatMessageStatus.Failed),
+    )
+
+    /** Replies to a text, to a photo, to an own message and to one that is not on this device; the last is the one being answered. */
+    fun replies(): List<ChatMessage> {
+        val photo = message(
+            ChatDirection.Incoming, null, at(0, 18, 40), status = ChatMessageStatus.Downloaded,
+            attachment = ChatAttachment(fileName = "tramonto_lago.jpg", size = 2_480_000, thumbnail = thumbnail(), mediaKind = "image", localPath = "content://media/1"),
+        )
+        val question = message(
+            ChatDirection.Incoming,
+            "Per sabato: partiamo alle 8 dal parcheggio del municipio, pranzo al rifugio e rientro per le 18. Porti tu la corda e i moschettoni?",
+            at(0, 18, 31),
+        )
+        val answer = message(ChatDirection.Outgoing, "Sì, porto tutto io", at(0, 18, 33), replyTo = ChatQuote.of(question, self = false))
+        val gone = ChatQuote.create(UUID.randomUUID(), fromMe = true, ChatQuote.TEXT, "Chi guida?", 1)
+        return listOf(
+            question,
+            answer,
+            message(ChatDirection.Incoming, "Guido io", at(0, 18, 35), replyTo = gone),
+            message(ChatDirection.Incoming, "Perfetto, grazie!", at(0, 18, 36), replyTo = ChatQuote.of(answer, self = false)),
+            photo,
+            message(ChatDirection.Outgoing, "Che spettacolo! Dove l'hai scattata?", at(0, 18, 52), replyTo = ChatQuote.of(photo, self = false)),
+            message(ChatDirection.Incoming, "Al lago, ieri sera. Ci torniamo domenica?", at(0, 18, 55)),
+        )
+    }
+
+    /** Without its preview: what is on screen is the photo itself. */
+    fun photoMessage(): ChatMessage = replies().first { it.attachment != null }.let { it.copy(attachment = it.attachment!!.copy(thumbnail = null)) }
+
+    fun video(): ChatMessage = message(
+        ChatDirection.Incoming, null, at(0, 19, 5), status = ChatMessageStatus.Downloaded,
+        attachment = ChatAttachment(fileName = "VID_20261224_190455.mp4", size = 48_300_000, thumbnail = thumbnail(), mediaKind = "video"),
     )
 
     fun ago(minutes: Long): Instant = Instant.now() - Duration.ofMinutes(minutes)

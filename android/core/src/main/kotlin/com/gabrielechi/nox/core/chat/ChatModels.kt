@@ -62,6 +62,28 @@ data class ChatAttachment(
     val thumbnail: B64? = null,
     /** "image" or "video" when [thumbnail] is set. */
     val mediaKind: String? = null,
+    /**
+     * The single files of a photo or video message (see [ChatMedia]), once they are on this device: kept encrypted by
+     * NOX (received) or where the user has them (sent). Null for the other files and for those saved by the versions
+     * without the viewer, which have only [localPath].
+     */
+    val media: List<ChatMediaFile>? = null,
+) {
+    /** The files are on this device, in NOX's media folder or at [localPath]. */
+    val isOnDevice: Boolean get() = localPath != null || !media.isNullOrEmpty()
+}
+
+/** One file of a photo or video message on this device. */
+@Serializable
+data class ChatMediaFile(
+    val fileName: String = "",
+    val size: Long = 0,
+    /** Where the user has the file (sent from this device), a path or a content URI; null when NOX keeps it. */
+    val localPath: String? = null,
+    /** Name inside the media folder of the account, "conversation folder/file" (see [ChatMediaStore]). */
+    val storedName: String? = null,
+    /** Key of the encrypted copy. It is only here, inside the encrypted archive of the chat. */
+    val key: B64? = null,
 )
 
 @Serializable
@@ -83,6 +105,8 @@ data class ChatMessage(
     /** Key of a localized text explaining a failure or a notice. */
     val noticeKey: String? = null,
     val noticeArgument: String? = null,
+    /** The message this one answers. */
+    val replyTo: ChatQuote? = null,
 ) {
     /** Position in the conversation, always by this device's clock (creation or arrival). */
     val orderUtc: Instant

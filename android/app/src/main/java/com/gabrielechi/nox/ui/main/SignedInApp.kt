@@ -9,7 +9,11 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,11 +58,13 @@ import androidx.compose.ui.unit.dp
 import com.gabrielechi.nox.AppGraph
 import com.gabrielechi.nox.BuildConfig
 import com.gabrielechi.nox.core.chat.ChatFormat
+import com.gabrielechi.nox.core.chat.ChatMediaFile
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.core.userFacingError
 import com.gabrielechi.nox.data.ActiveSession
 import com.gabrielechi.nox.platform.Biometrics
 import com.gabrielechi.nox.platform.FileActions
+import com.gabrielechi.nox.platform.MediaStoreAttachments
 import com.gabrielechi.nox.ui.LocalNotices
 import com.gabrielechi.nox.ui.WindowLayout
 import com.gabrielechi.nox.ui.chats.ChatListScreen
@@ -98,11 +104,15 @@ import com.gabrielechi.nox.ui.settings.SettingsActions
 import com.gabrielechi.nox.ui.settings.SettingsScreen
 import com.gabrielechi.nox.ui.settings.SettingsUiState
 import com.gabrielechi.nox.ui.theme.ControlShape
+import com.gabrielechi.nox.ui.theme.NoxMotion
 import com.gabrielechi.nox.ui.theme.NoxTheme
 import com.gabrielechi.nox.ui.tr
+import com.gabrielechi.nox.ui.viewer.Gallery
+import com.gabrielechi.nox.ui.viewer.MediaViewer
 import com.gabrielechi.nox.ui.windowLayout
 import com.gabrielechi.nox.ui.windowSize
 import java.io.File
+import java.io.FileNotFoundException
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -121,6 +131,8 @@ fun SignedInApp(graph: AppGraph, session: ActiveSession, launchRequests: Mutable
     val notices = LocalNotices.current
     var tab by rememberSaveable { mutableStateOf(HomeTab.Chats) }
     var shareRequest by remember { mutableStateOf<LaunchRequest.Share?>(null) }
+    var gallery by remember { mutableStateOf<Gallery?>(null) }
+    var savingCopies by remember { mutableStateOf(false) }
 
     // First sign-in on Android 13+: ask once to show notifications.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -175,12 +187,34 @@ fun SignedInApp(graph: AppGraph, session: ActiveSession, launchRequests: Mutable
         navigator.open(Destination.Conversation(username))
     }
 
+    // The photos kept by NOX are encrypted: a copy in clear goes where the other apps can find it.
+    val saveCopies: (List<ChatMediaFile>) -> Unit = { files ->
+        savingCopies = true
+        session.chat.launch {
+            val result = runCatching { withContext(Dispatchers.IO) { files.forEach { graph.attachments.saveCopy(session.service.media, it) } } }
+            notices.show(
+                when (val error = result.exceptionOrNull()) {
+                    null -> Texts.t("MediaCopySaved", MediaStoreAttachments.SHOWN_FOLDER)
+                    is FileNotFoundException -> Texts.t("ChatFileNoLongerOnDevice")
+                    else -> Texts.t("MediaCopyFailed", userFacingError(error))
+                },
+            )
+            withContext(Dispatchers.Main) { savingCopies = false }
+        }
+    }
+
     // Requests from outside: a tapped notification opens its conversation, shared files ask where to send them.
     val request by launchRequests.collectAsState()
     LaunchedEffect(request) {
         when (val current = request) {
-            is LaunchRequest.OpenConversation -> openChat(current.username)
-            is LaunchRequest.Share -> shareRequest = current
+            is LaunchRequest.OpenConversation -> {
+                gallery = null
+                openChat(current.username)
+            }
+            is LaunchRequest.Share -> {
+                gallery = null
+                shareRequest = current
+            }
             null -> Unit
         }
         launchRequests.value = null
@@ -213,6 +247,8 @@ fun SignedInApp(graph: AppGraph, session: ActiveSession, launchRequests: Mutable
             username = destination.username,
             drafts = drafts,
             onBack = navigator::back,
+            onOpenMedia = { gallery = it },
+            onSaveCopies = saveCopies,
             newContact = navigator.newContact?.takeIf { it.username == destination.username },
             onNewContactChecked = navigator::newContactChecked,
             showBack = !twoPanes,
@@ -267,6 +303,23 @@ fun SignedInApp(graph: AppGraph, session: ActiveSession, launchRequests: Mutable
                     Avatar(state.username, shared(state.username, modifier), size = 38.dp, fingerprint = state.fingerprint, verified = state.verified && !state.isSelf)
                 }
             }
+        }
+    }
+
+    // Over everything, the list beside the conversation too.
+    AnimatedContent(
+        targetState = gallery,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = { fadeIn(NoxMotion.enter(NoxMotion.SHORT)) togetherWith fadeOut(NoxMotion.exit()) using null },
+        label = "viewer",
+    ) { shown ->
+        if (shown != null) {
+            MediaViewer(
+                session.service.media, shown,
+                onSave = { saveCopies(listOf(it.file)) },
+                onClose = { gallery = null },
+                saving = savingCopies,
+            )
         }
     }
 
@@ -398,6 +451,10 @@ private fun SettingsTab(graph: AppGraph, session: ActiveSession) {
         val store = session.store
         Texts.t("ChatArchiveStats", ChatFormat.fileSize(store.fileSize), store.conversations().size, store.messageCount)
     }
+    val mediaStats by rememberArchiveValue(session.store, null as String?) {
+        val usage = withContext(Dispatchers.IO) { session.service.media.usage() }
+        Texts.t("MediaStats", ChatFormat.fileSize(usage.bytes), usage.files)
+    }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationsAllowed = graph.notifier.canNotify
@@ -441,6 +498,7 @@ private fun SettingsTab(graph: AppGraph, session: ActiveSession) {
         settings = settings,
         version = BuildConfig.VERSION_NAME,
         archiveStats = stats,
+        mediaStats = mediaStats,
         canLock = Biometrics.canLock(context),
         hasSavedPassword = savedPassword,
         notificationsAllowed = notificationsAllowed,
@@ -453,6 +511,7 @@ private fun SettingsTab(graph: AppGraph, session: ActiveSession) {
                 graph.settings.update(change)
                 val after = graph.settings.current
                 if (before.backgroundConnection != after.backgroundConnection) graph.sessions.backgroundConnectionChanged(after.backgroundConnection)
+                if (before.autoDownloadMedia != after.autoDownloadMedia) graph.sessions.autoDownloadMediaChanged(after.autoDownloadMedia)
             }
             override fun copyFingerprint() {
                 scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("NOX", session.fingerprint))) }

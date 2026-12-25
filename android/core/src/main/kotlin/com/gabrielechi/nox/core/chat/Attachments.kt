@@ -52,6 +52,9 @@ interface AttachmentStorage {
 
     /** True while the file at [reference] still exists (the user may have deleted it). */
     fun exists(reference: String): Boolean
+
+    /** Reads the file at [reference], or fails with [java.io.IOException] when it is gone. */
+    fun open(reference: String): InputStream
 }
 
 /** Downloads saved in a folder of the file system (desktop preview, tests). */
@@ -68,6 +71,8 @@ class DirectoryAttachmentStorage(private val directory: File, override val workD
     }
 
     override fun exists(reference: String): Boolean = File(reference).isFile
+
+    override fun open(reference: String): InputStream = FileInputStream(reference)
 
     companion object {
         /** [name] if free, otherwise "name (1).ext", "name (2).ext"… */

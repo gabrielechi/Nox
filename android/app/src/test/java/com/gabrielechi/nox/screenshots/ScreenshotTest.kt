@@ -3,11 +3,18 @@ package com.gabrielechi.nox.screenshots
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onRoot
 import com.gabrielechi.nox.core.account.IdentityChoice
+import com.gabrielechi.nox.core.chat.ChatMediaFile
+import com.gabrielechi.nox.core.chat.ChatMediaItem
+import com.gabrielechi.nox.core.chat.ChatMediaStore
+import com.gabrielechi.nox.core.chat.ChatMessage
+import com.gabrielechi.nox.core.chat.DirectoryAttachmentStorage
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.data.AppSettings
 import com.gabrielechi.nox.ui.LocalLanguage
@@ -32,6 +39,7 @@ import com.gabrielechi.nox.ui.conversation.ConversationActions
 import com.gabrielechi.nox.ui.conversation.ConversationBanner
 import com.gabrielechi.nox.ui.conversation.ConversationScreen
 import com.gabrielechi.nox.ui.conversation.ConversationUiState
+import com.gabrielechi.nox.ui.conversation.ReplyTarget
 import com.gabrielechi.nox.ui.conversation.StagedFile
 import com.gabrielechi.nox.ui.icons.NoxIcons
 import com.gabrielechi.nox.ui.lock.LockScreen
@@ -44,17 +52,22 @@ import com.gabrielechi.nox.ui.theme.ThemeMode
 import com.gabrielechi.nox.ui.verify.FingerprintCheckState
 import com.gabrielechi.nox.ui.verify.VerifyKind
 import com.gabrielechi.nox.ui.verify.VerifyTarget
+import com.gabrielechi.nox.ui.viewer.Gallery
+import com.gabrielechi.nox.ui.viewer.MediaViewer
 import com.gabrielechi.nox.ui.windowLayout
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import java.util.TimeZone
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowMediaPlayer
 
 /**
  * Screenshots of every screen, dark ("Notte") and light ("Carta"), drawn by Robolectric with the real fonts and
@@ -67,6 +80,9 @@ class ScreenshotTest(private val mode: ThemeMode) {
     @get:Rule
     val compose = createComposeRule()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val suffix get() = mode.name.lowercase()
 
     @Before
@@ -75,7 +91,8 @@ class ScreenshotTest(private val mode: ThemeMode) {
         Texts.apply(Texts.ITALIAN)
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    /** [ready] says that what is read by another thread is on screen. */
+    private fun shot(name: String, ready: () -> Boolean = { true }, content: @Composable () -> Unit) {
         compose.setContent {
             val scope = rememberCoroutineScope()
             NoxTheme(mode = mode) {
@@ -84,6 +101,7 @@ class ScreenshotTest(private val mode: ThemeMode) {
                 }
             }
         }
+        compose.waitUntil(name, 10_000, ready)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("screenshots/${name}_$suffix.png")
     }
@@ -165,6 +183,42 @@ class ScreenshotTest(private val mode: ThemeMode) {
         )
     }
 
+    /** Quotes in the bubbles, and the message being answered above the composer. */
+    @Test
+    fun conversationReplies() = shot("17_conversation_replies") {
+        val messages = Samples.replies() + Samples.video()
+        ConversationScreen(
+            ConversationUiState(
+                username = "giulia",
+                title = "giulia",
+                verified = true,
+                fingerprint = "A1",
+                items = ChatItems.build(messages, null),
+                text = "Volentieri",
+                replyTo = ReplyTarget(messages[messages.size - 2]),
+            ),
+            NoConversation,
+        )
+    }
+
+    @Test
+    fun viewerPhoto() {
+        val photo = File(folder.root, "tramonto_lago.jpg").apply { writeBytes(Samples.photo()) }
+        val message = Samples.photoMessage()
+        shot("18_viewer_photo", { compose.onAllNodesWithContentDescription(photo.name).fetchSemanticsNodes().isNotEmpty() }) {
+            Viewer(photo, message, others = 6)
+        }
+    }
+
+    @Test
+    fun viewerVideo() {
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(83_000, 0) }
+        val video = File(folder.root, "VID_20261224_190455.mp4").apply { writeBytes(ByteArray(16)) }
+        shot("19_viewer_video", { compose.onAllNodesWithContentDescription(Texts.t("MediaPosition")).fetchSemanticsNodes().isNotEmpty() }) {
+            Viewer(video, Samples.video(), others = 0)
+        }
+    }
+
     @Test
     fun conversationIdentityChanged() = shot("09_conversation_identity_changed") {
         ConversationScreen(
@@ -235,6 +289,17 @@ class ScreenshotTest(private val mode: ThemeMode) {
     }
 }
 
+/** The viewer on [file] of [message], after and before [others] more. */
+@Composable
+internal fun Viewer(file: File, message: ChatMessage, others: Int) {
+    val folder = file.parentFile!!
+    val store = remember { ChatMediaStore(folder, ByteArray(32), DirectoryAttachmentStorage(folder, folder)) }
+    val attachment = message.attachment!!
+    val item = ChatMediaItem(message.copy(attachment = attachment.copy(localPath = file.path)), ChatMediaFile(file.name, attachment.size, localPath = file.path))
+    val gallery = remember { Gallery(List(others * 2 + 1) { item }, others) }
+    MediaViewer(store, gallery, onSave = {}, onClose = {})
+}
+
 /** A page of the home with its navigation, laid out for the window of the test. */
 @Composable
 internal fun Home(tab: HomeTab, page: @Composable () -> Unit) {
@@ -297,6 +362,9 @@ internal object NoConversation : ConversationActions {
     override fun onRetry(item: ChatItem.Bubble) = Unit
     override fun onDownload(item: ChatItem.Bubble) = Unit
     override fun onOpen(item: ChatItem.Bubble) = Unit
+    override fun onReply(item: ChatItem.Bubble) = Unit
+    override fun cancelReply() = Unit
+    override fun quotedMissing() = Unit
 }
 
 internal object NoSettings : SettingsActions {

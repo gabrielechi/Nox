@@ -61,8 +61,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gabrielechi.nox.core.chat.ChatQuote
 import com.gabrielechi.nox.ui.components.Avatar
 import com.gabrielechi.nox.ui.components.EmptyState
 import com.gabrielechi.nox.ui.components.IconCircleButton
@@ -93,6 +95,8 @@ data class ConversationUiState(
     val progress: Map<UUID, Float> = emptyMap(),
     val text: String = "",
     val staged: List<StagedFile> = emptyList(),
+    /** The message being answered, above the composer. */
+    val replyTo: ReplyTarget? = null,
     /** The messages are still being read from the archive: nothing is shown yet, not even "No messages". */
     val loading: Boolean = false,
     /** Someone new, not in the archive yet: only the fingerprint check can start this conversation. */
@@ -112,6 +116,10 @@ interface ConversationActions : BubbleActions {
     fun pickMedia()
     fun pickFiles()
     fun removeStaged(file: StagedFile)
+    fun cancelReply()
+
+    /** A quote was tapped, and the original is not on this device. */
+    fun quotedMissing()
     fun clear()
     fun delete()
 }
@@ -150,6 +158,7 @@ fun ConversationScreen(
     var bottomHeight by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val atBottom by remember { derivedStateOf { listState.firstVisibleItemIndex <= 1 } }
+    val trail = rememberQuoteTrail(listState)
 
     // The list stays on the message it was showing, so one added at the end would be left under the composer: whoever
     // is at the end follows it, whoever is reading further up is not moved.
@@ -191,7 +200,17 @@ fun ConversationScreen(
                     val itemModifier = Modifier.animateItem(fadeInSpec = NoxMotion.enter(), placementSpec = NoxMotion.offset, fadeOutSpec = NoxMotion.exit())
                     when (item) {
                         is ChatItem.Bubble -> Box(itemModifier.padding(bottom = if (item.last) 6.dp else 0.dp)) {
-                            MessageBubble(item, state.progress[item.message.localId], bubbleWidth, actions)
+                            val canReply = state.canWrite && state.check == null && ChatQuote.canQuote(item.message)
+                            SwipeToReply(canReply, { actions.onReply(item) }) {
+                                MessageBubble(
+                                    item, state.progress[item.message.localId], bubbleWidth, actions,
+                                    onQuote = {
+                                        val original = item.quoted
+                                        if (original != null) trail.open(state.items, item.key, original.localId.toString()) else actions.quotedMissing()
+                                    },
+                                    light = { trail.light(item.key) },
+                                )
+                            }
                         }
                         is ChatItem.Day -> Box(itemModifier) { DayRow(item) }
                         is ChatItem.Notice -> Box(itemModifier) { NoticeRow(item) }
@@ -261,6 +280,8 @@ fun ConversationScreen(
                                 scope.launch { listState.animateScrollToItem(0) }
                             },
                             modifier = Modifier.widthIn(max = CONVERSATION_WIDTH),
+                            replyTo = state.replyTo,
+                            onCancelReply = actions::cancelReply,
                         )
                         BottomSlot.VerifyToReply -> VerifyToReply(
                             text = if (state.banner == ConversationBanner.IdentityChanged) tr("AndroidIdentityChangedReply") else tr("AndroidVerifyToReply"),
@@ -272,6 +293,15 @@ fun ConversationScreen(
                     }
                 }
             }
+        }
+
+        AnimatedVisibility(
+            trail.canGoBack,
+            enter = scaleIn(NoxMotion.bouncy()) + fadeIn(),
+            exit = scaleOut() + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = with(density) { bottomHeight.toDp() } + 12.dp),
+        ) {
+            BackToReply { trail.back(state.items) }
         }
 
         AnimatedVisibility(
@@ -289,6 +319,26 @@ fun ConversationScreen(
                 modifier = Modifier.border(1.dp, colors.outline, CircleShape),
             )
         }
+    }
+}
+
+/** After a quote was followed: back to the reply that quoted it. */
+@Composable
+private fun BackToReply(onClick: () -> Unit) {
+    val colors = NoxTheme.colors
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(colors.surface)
+            .border(1.dp, colors.outline, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .height(44.dp)
+            .padding(start = 14.dp, end = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(NoxIcons.Reply, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(tr("ChatBackToReply"), style = MaterialTheme.typography.labelLarge, color = colors.onSurface, maxLines = 1)
     }
 }
 

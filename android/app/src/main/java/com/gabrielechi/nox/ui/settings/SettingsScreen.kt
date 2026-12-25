@@ -67,6 +67,8 @@ data class SettingsUiState(
     val settings: AppSettings,
     val version: String,
     val archiveStats: String? = null,
+    /** Photos and videos kept by NOX: space and number. */
+    val mediaStats: String? = null,
     val canLock: Boolean = true,
     val hasSavedPassword: Boolean = false,
     val notificationsAllowed: Boolean = true,
@@ -166,6 +168,16 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                         trailing = { TextAction(tr("ForgetPassword"), actions::forgetPassword, color = colors.error) },
                     )
                 }
+            }
+
+            SettingsGroup(tr("MediaTitle")) {
+                SettingsSwitchRow(
+                    NoxIcons.Download, tr("MediaAutoDownload"), settings.autoDownloadMedia,
+                    { value -> actions.update { it.copy(autoDownloadMedia = value) } },
+                    subtitle = tr("MediaExplanation"),
+                )
+                SettingsDivider()
+                SettingsRow(NoxIcons.Image, tr("MediaFolder"), subtitle = state.mediaStats)
             }
 
             SettingsGroup(tr("ChatArchive")) {

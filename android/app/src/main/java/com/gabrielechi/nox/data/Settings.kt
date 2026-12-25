@@ -19,6 +19,8 @@ data class AppSettings(
     val notificationPreview: Boolean = true,
     val backgroundConnection: Boolean = false,
     val appLock: Boolean = false,
+    /** Photos and videos of verified contacts are downloaded as they arrive. */
+    val autoDownloadMedia: Boolean = true,
     /** Asked once after the first sign-in (Android 13+). */
     val notificationPermissionAsked: Boolean = false,
     /** versionCode of the update the user does not want to be offered again (0: none). */
@@ -53,6 +55,7 @@ class SettingsStore(context: Context) {
             notificationPreview = getBoolean(PREVIEW, true),
             backgroundConnection = getBoolean(BACKGROUND, false),
             appLock = getBoolean(APP_LOCK, false),
+            autoDownloadMedia = getBoolean(AUTO_DOWNLOAD_MEDIA, true),
             notificationPermissionAsked = getBoolean(PERMISSION_ASKED, false),
             dismissedUpdate = getInt(DISMISSED_UPDATE, 0),
         )
@@ -68,6 +71,7 @@ class SettingsStore(context: Context) {
         putBoolean(PREVIEW, values.notificationPreview)
         putBoolean(BACKGROUND, values.backgroundConnection)
         putBoolean(APP_LOCK, values.appLock)
+        putBoolean(AUTO_DOWNLOAD_MEDIA, values.autoDownloadMedia)
         putBoolean(PERMISSION_ASKED, values.notificationPermissionAsked)
         putInt(DISMISSED_UPDATE, values.dismissedUpdate)
     }
@@ -83,6 +87,7 @@ class SettingsStore(context: Context) {
         const val PREVIEW = "notification_preview"
         const val BACKGROUND = "background_connection"
         const val APP_LOCK = "app_lock"
+        const val AUTO_DOWNLOAD_MEDIA = "auto_download_media"
         const val PERMISSION_ASKED = "notification_permission_asked"
         const val DISMISSED_UPDATE = "dismissed_update"
     }

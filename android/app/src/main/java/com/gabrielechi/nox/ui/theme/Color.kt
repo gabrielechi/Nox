@@ -56,6 +56,8 @@ data class NoxPalette(
     val outgoingMeta: Color,
     val incoming: Color,
     val onIncoming: Color,
+    /** Veil of the message quoted by a reply, over the color of the bubble. */
+    val quote: Color,
     val scrim: Color,
     val strength: List<Color>,
 )
@@ -107,6 +109,7 @@ val NoxNight = NoxPalette(
     outgoingMeta = Color(0xFFB5D8C6),
     incoming = Color(0xFF1E2630),
     onIncoming = Color(0xFFE8ECF2),
+    quote = Color.White.copy(alpha = 22 / 255f),
     scrim = Color(0xB3050709),
     strength = DesktopStrength,
 )
@@ -152,6 +155,7 @@ val NoxPaper = NoxPalette(
     outgoingMeta = Color(0xFF4F7A63),
     incoming = Color(0xFFE7E0D3),
     onIncoming = Color(0xFF2B261F),
+    quote = Color.Black.copy(alpha = 18 / 255f),
     scrim = Color(0x80211A10),
     strength = listOf(Color(0xFFD9485A), Color(0xFFD98A1E), Color(0xFFA5A22E), Color(0xFF22A85B)),
 )

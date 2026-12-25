@@ -20,8 +20,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Duration
 import java.time.Instant
@@ -74,15 +76,21 @@ class ChatSession private constructor(
         service.failInterruptedSends()
         service.expireOldAttachments()
 
+        scope.launch { withContext(Dispatchers.IO) { service.media.deleteLeftovers() } }
         scope.launch {
             realtime.signals.collect { signal ->
                 when (signal) {
                     is RealtimeSignal.MessageReceived -> launch { receive() }
-                    is RealtimeSignal.TransferReceived -> launch { receiveTransfers() }
+                    is RealtimeSignal.TransferReceived -> launch {
+                        receiveTransfers()
+                        downloadPendingMedia()
+                    }
                     is RealtimeSignal.PreKeysLow -> launch { safely { service.refreshPreKeys() } }
                 }
             }
         }
+        // Someone just verified: their photos and videos were waiting.
+        scope.launch { service.events.filterIsInstance<ChatEvent.IdentityChanged>().collect { downloadPendingMedia() } }
         scope.launch {
             realtime.connected.drop(1).collect { connected ->
                 if (!connected) return@collect
@@ -119,7 +127,21 @@ class ChatSession private constructor(
     }
 
     /** Fetches pending messages and the files received with "Send files"; renews the sign-in once on 401. */
-    suspend fun receive(): Int = receiveTransfers() + receiveMessages()
+    suspend fun receive(): Int = (receiveTransfers() + receiveMessages()).also { downloadPendingMedia() }
+
+    /**
+     * Photos and videos of verified contacts not downloaded yet, when the setting is on. Not awaited by the receiving of
+     * messages: a long video must not hold the texts that follow.
+     */
+    fun downloadPendingMedia() {
+        scope.launch { safely { service.downloadPendingMedia() } }
+    }
+
+    /** The setting changed: what waits on the server is downloaded now. */
+    fun setAutoDownloadMedia(enabled: Boolean) {
+        service.autoDownloadMedia = enabled
+        downloadPendingMedia()
+    }
 
     /** Files of the inbox shown in the chat (also with a server without chat). */
     suspend fun receiveTransfers(): Int {
@@ -260,7 +282,8 @@ class ChatSession private constructor(
             ChatStore.defaultFile(directory, vault.session.serverUrl, vault.session.username)
 
         /**
-         * Opens the archive of this account (creating it on first use) and starts the session. The store key is
+         * Opens the archive of this account (creating it on first use) and starts the session. Its photos and videos are
+         * kept under [mediaDirectory], and downloaded as they arrive with [autoDownloadMedia]. The store key is
          * derived from the Argon2id vault key kept by [vault]. Throws [ChatStoreKeyException] or
          * [ChatStoreFormatException] when the archive belongs to another account (see [ChatStore.setAside]).
          */
@@ -269,12 +292,15 @@ class ChatSession private constructor(
             vault: VaultSession,
             password: String,
             archiveDirectory: File,
+            mediaDirectory: File,
             storage: AttachmentStorage,
             thumbnails: ThumbnailMaker? = null,
+            autoDownloadMedia: Boolean = false,
             preKeys: PreKeyManager = PreKeyManager(),
         ): ChatSession {
             val payloadKey = vault.payloadKey
             val storeKey = ChatStore.deriveStoreKey(payloadKey)
+            val folderKey = ChatMediaStore.deriveFolderKey(payloadKey)
             Bytes.wipe(payloadKey)
             val store = try {
                 val file = archiveFile(archiveDirectory, vault)
@@ -283,7 +309,10 @@ class ChatSession private constructor(
             } finally {
                 Bytes.wipe(storeKey)
             }
-            val service = ChatService(api, vault, store, preKeys, storage, thumbnails)
+            val media = ChatMediaStore(ChatMediaStore.defaultDirectory(mediaDirectory, vault.session.serverUrl, vault.session.username), folderKey, storage)
+            Bytes.wipe(folderKey)
+            val service = ChatService(api, vault, store, media, preKeys, storage, thumbnails)
+            service.autoDownloadMedia = autoDownloadMedia
             return ChatSession(api, vault, password, service).also { it.begin() }
         }
     }

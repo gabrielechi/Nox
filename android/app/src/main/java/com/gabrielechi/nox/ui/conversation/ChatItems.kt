@@ -6,6 +6,7 @@ import com.gabrielechi.nox.core.chat.ChatDirection
 import com.gabrielechi.nox.core.chat.ChatFormat
 import com.gabrielechi.nox.core.chat.ChatMessage
 import com.gabrielechi.nox.core.chat.ChatMessageKind
+import com.gabrielechi.nox.core.chat.ChatQuote
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
@@ -35,6 +36,10 @@ sealed interface ChatItem {
         /** Last of the group: it gets the small corner and the extra space below. */
         val last: Boolean,
         val time: String,
+        /** What the message answers: from the original when it is on this device, else as the reply tells it. */
+        val quote: ChatQuote? = null,
+        /** The original of [quote], when it is in this conversation. */
+        val quoted: ChatMessage? = null,
     ) : ChatItem {
         override val key get() = message.localId.toString()
         val outgoing get() = message.direction == ChatDirection.Outgoing
@@ -58,15 +63,19 @@ object ChatItems {
 
     /**
      * Builds the rows from the messages in archive order (oldest first): day separators, the "new messages" marker
-     * before the first unread one ([firstUnread]) and the grouping of consecutive bubbles.
+     * before the first unread one ([firstUnread]), the grouping of consecutive bubbles and the messages they quote
+     * ([self]: conversation with oneself).
      */
     fun build(
         messages: List<ChatMessage>,
         firstUnread: UUID?,
+        self: Boolean = false,
         today: LocalDate = LocalDate.now(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<ChatItem> {
         val visible = messages.filter { it.isVisible }
+        val quotable = if (visible.none { it.replyTo != null }) emptyMap()
+        else visible.filter { it.kind != ChatMessageKind.Notice }.associateBy { it.localId }
         val rows = ArrayList<ChatItem>(visible.size + 8)
         var lastDay: LocalDate? = null
         var unreadCount = 0
@@ -87,11 +96,14 @@ object ChatItems {
             }
             val previous = visible.getOrNull(index - 1)
             val next = visible.getOrNull(index + 1)
+            val quoted = message.replyTo?.let { quotable[it.messageId] }
             rows += ChatItem.Bubble(
                 message = message,
                 first = !joined(previous, message, zone) || message.localId == firstUnread,
                 last = !joined(message, next, zone) || next?.localId == firstUnread,
                 time = ChatFormat.time(message.shownAtUtc, zone),
+                quote = if (quoted != null) ChatQuote.of(quoted, self) else message.replyTo,
+                quoted = quoted,
             )
         }
         return rows.asReversed().toList()

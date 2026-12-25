@@ -17,6 +17,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -55,6 +57,7 @@ import com.gabrielechi.nox.core.chat.ChatAttachment
 import com.gabrielechi.nox.core.chat.ChatFormat
 import com.gabrielechi.nox.core.chat.ChatMessageKind
 import com.gabrielechi.nox.core.chat.ChatMessageStatus
+import com.gabrielechi.nox.core.chat.ChatQuote
 import com.gabrielechi.nox.core.i18n.Texts
 import com.gabrielechi.nox.platform.AndroidThumbnails
 import com.gabrielechi.nox.ui.components.Chip
@@ -71,11 +74,25 @@ interface BubbleActions {
     fun onRetry(item: ChatItem.Bubble)
     fun onDownload(item: ChatItem.Bubble)
     fun onOpen(item: ChatItem.Bubble)
+
+    /** Answers a message that both sides have ([ChatQuote.canQuote]). */
+    fun onReply(item: ChatItem.Bubble)
 }
 
-/** A message: mint bubble on the right for the user, grey on the left for the other person, as on the desktop. */
+/**
+ * A message: mint bubble on the right for the user, grey on the left for the other person, as on the desktop.
+ * [onQuote] leads to the message it answers; [light], from 0 to 1, lights it up when a quote led here.
+ */
 @Composable
-fun MessageBubble(item: ChatItem.Bubble, progress: Float?, maxWidth: Dp, actions: BubbleActions, modifier: Modifier = Modifier) {
+fun MessageBubble(
+    item: ChatItem.Bubble,
+    progress: Float?,
+    maxWidth: Dp,
+    actions: BubbleActions,
+    modifier: Modifier = Modifier,
+    onQuote: () -> Unit = {},
+    light: () -> Float = { 0f },
+) {
     val colors = NoxTheme.colors
     val outgoing = item.outgoing
     val message = item.message
@@ -83,6 +100,7 @@ fun MessageBubble(item: ChatItem.Bubble, progress: Float?, maxWidth: Dp, actions
     val content = if (outgoing) colors.onOutgoing else colors.onIncoming
     val meta = if (outgoing) colors.outgoingMeta else colors.onSurfaceVariant
     val failed = message.status == ChatMessageStatus.Failed
+    val quote = item.quote
 
     Column(
         modifier
@@ -95,14 +113,29 @@ fun MessageBubble(item: ChatItem.Bubble, progress: Float?, maxWidth: Dp, actions
                 .widthIn(max = maxWidth)
                 .clip(shape)
                 .background(if (outgoing) colors.outgoing else colors.incoming)
+                .drawWithContent {
+                    drawContent()
+                    val alpha = light() * LIGHT
+                    if (alpha > 0f) drawRect(colors.primary, alpha = alpha)
+                }
                 .combinedClickable(
                     onClick = { if (message.kind == ChatMessageKind.File) actions.onOpen(item) },
                     onLongClick = { actions.onLongPress(item) },
                 ),
         ) {
-            when (message.kind) {
-                ChatMessageKind.File -> AttachmentContent(item, progress, content, meta, actions)
-                else -> TextContent(message.text.orEmpty(), item, content, meta)
+            val file = message.kind == ChatMessageKind.File
+            // As wide as the wider of the quote and the message.
+            Column(if (file) Modifier.width(ATTACHMENT_WIDTH) else if (quote != null) Modifier.width(IntrinsicSize.Max) else Modifier) {
+                if (quote != null) {
+                    QuoteBlock(
+                        item, quote, content, meta,
+                        onClick = onQuote,
+                        onLongClick = { actions.onLongPress(item) },
+                        modifier = Modifier.fillMaxWidth().padding(start = 5.dp, end = 5.dp, top = 5.dp),
+                    )
+                }
+                if (file) AttachmentContent(item, progress, content, meta, actions)
+                else TextContent(message.text.orEmpty(), item, content, meta, if (quote != null) Modifier.fillMaxWidth() else Modifier)
             }
         }
         AnimatedVisibility(failed) {
@@ -124,9 +157,14 @@ fun MessageBubble(item: ChatItem.Bubble, progress: Float?, maxWidth: Dp, actions
     }
 }
 
+/** How strongly a message is lit up at first. */
+private const val LIGHT = 0.28f
+
+private val ATTACHMENT_WIDTH = 264.dp
+
 /** Text with the time on its last line when it fits, otherwise on a line of its own. */
 @Composable
-private fun TextContent(text: String, item: ChatItem.Bubble, content: Color, meta: Color) {
+private fun TextContent(text: String, item: ChatItem.Bubble, content: Color, meta: Color, modifier: Modifier = Modifier) {
     val layout = remember { mutableStateOf<TextLayoutResult?>(null) }
     Layout(
         content = {
@@ -138,7 +176,7 @@ private fun TextContent(text: String, item: ChatItem.Bubble, content: Color, met
             )
             Meta(item, meta)
         },
-        modifier = Modifier.padding(start = 14.dp, end = 12.dp, top = 9.dp, bottom = 7.dp),
+        modifier = modifier.padding(start = 14.dp, end = 12.dp, top = 9.dp, bottom = 7.dp),
     ) { measurables, constraints ->
         val gap = 8.dp.roundToPx()
         val textPlaceable = measurables[0].measure(constraints.copy(minWidth = 0))
@@ -152,16 +190,17 @@ private fun TextContent(text: String, item: ChatItem.Bubble, content: Color, met
         }
         val singleLine = (result?.lineCount ?: 1) <= 1
         val inline = lastLineWidth + gap + metaPlaceable.width <= constraints.maxWidth
-        val width: Int
+        val needed: Int
         val height: Int
         if (inline) {
-            width = if (singleLine) textPlaceable.width + gap + metaPlaceable.width else maxOf(textPlaceable.width, lastLineWidth + gap + metaPlaceable.width)
+            needed = if (singleLine) textPlaceable.width + gap + metaPlaceable.width else maxOf(textPlaceable.width, lastLineWidth + gap + metaPlaceable.width)
             height = maxOf(textPlaceable.height, metaPlaceable.height)
         } else {
-            width = maxOf(textPlaceable.width, metaPlaceable.width)
+            needed = maxOf(textPlaceable.width, metaPlaceable.width)
             height = textPlaceable.height + metaPlaceable.height
         }
-        layout(width.coerceAtMost(constraints.maxWidth), height) {
+        val width = needed.coerceIn(constraints.minWidth, constraints.maxWidth)
+        layout(width, height) {
             textPlaceable.place(0, 0)
             metaPlaceable.place(width - metaPlaceable.width, height - metaPlaceable.height)
         }
@@ -207,7 +246,7 @@ fun fileIcon(fileName: String): ImageVector = when (ChatFormat.fileIconKey(fileN
 private fun AttachmentContent(item: ChatItem.Bubble, progress: Float?, content: Color, meta: Color, actions: BubbleActions) {
     val attachment = item.message.attachment ?: ChatAttachment()
     val preview = remember(attachment.thumbnail) { AndroidThumbnails.decode(attachment.thumbnail) }
-    Column(Modifier.width(264.dp)) {
+    Column {
         if (preview != null) {
             MediaPreview(preview, video = attachment.mediaKind == "video", progress = progress)
         }
@@ -229,7 +268,7 @@ private fun MediaPreview(bitmap: Bitmap, video: Boolean, progress: Float?) {
                     val animated by animateFloatAsState(progress, NoxMotion.gentle(), label = "media-progress")
                     CircularProgressIndicator(progress = { animated }, color = Color.White, trackColor = Color.White.copy(alpha = 0.25f), strokeWidth = 3.dp, strokeCap = StrokeCap.Round, modifier = Modifier.size(44.dp))
                 } else {
-                    Icon(NoxIcons.Video, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Icon(NoxIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                 }
             }
         }

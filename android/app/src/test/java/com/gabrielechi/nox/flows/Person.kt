@@ -4,11 +4,9 @@ import com.gabrielechi.nox.core.account.AccountService
 import com.gabrielechi.nox.core.account.IdentityChoice
 import com.gabrielechi.nox.core.api.ApiClient
 import com.gabrielechi.nox.core.chat.ChatService
-import com.gabrielechi.nox.core.chat.ChatStore
-import com.gabrielechi.nox.core.chat.DirectoryAttachmentStorage
 import com.gabrielechi.nox.core.fake.FakeNoxServer
+import com.gabrielechi.nox.core.fake.openChat
 import com.gabrielechi.nox.core.vault.IdentityKeys
-import com.gabrielechi.nox.core.vault.PreKeyManager
 import com.gabrielechi.nox.core.vault.VaultSession
 import java.io.File
 
@@ -40,8 +38,7 @@ class Person private constructor(val name: String, private val vault: VaultSessi
         suspend fun signIn(server: FakeNoxServer, name: String, directory: File): Person {
             val api = ApiClient()
             val vault = AccountService(api).signIn(server.url, name, PASSWORD) { IdentityChoice.Cancel }.vault
-            val store = ChatStore.open(ChatStore.defaultFile(directory, server.url, name), ChatStore.deriveStoreKey(vault.payloadKey))
-            return Person(name, vault, ChatService(api, vault, store, PreKeyManager(), DirectoryAttachmentStorage(File(directory, "downloads"), File(directory, "work"))))
+            return Person(name, vault, openChat(api, vault, directory, server.url, name))
         }
     }
 }
