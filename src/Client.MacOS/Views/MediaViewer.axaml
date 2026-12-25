@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Client.MacOS.Views.MediaViewer"
+             Focusable="True" FocusAdorner="{x:Null}" KeyboardNavigation.TabNavigation="Cycle"
+             AutomationProperties.Name="{DynamicResource NoxText.MediaTitle}">
+    <!-- Always dark, in both themes: photos and videos are looked at on a dark ground. -->
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="ViewerText" Color="#F2F5F4"/>
+        <SolidColorBrush x:Key="ViewerMuted" Color="#A9B4B8"/>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Button">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Button.arrow">
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Margin" Value="12,0"/>
+            <Setter Property="Background" Value="#80000000"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#33FFFFFF"/>
+        </Style>
+        <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#4DFFFFFF"/>
+        </Style>
+        <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Path.icon, Button:pointerover Path.icon, Button:disabled Path.icon">
+            <Setter Property="Stroke" Value="{StaticResource ViewerText}"/>
+        </Style>
+        <Style Selector="Path.icon">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- The first 34 px are the title bar, with the buttons of the window. -->
+    <Grid Background="#F70A0D11" RowDefinitions="Auto,*,Auto">
+        <!-- Name, author and time; save a copy, close -->
+        <Grid Margin="20,34,12,10" ColumnDefinitions="*,Auto,Auto,Auto">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                <TextBlock x:Name="NameText" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource ViewerText}"/>
+                <TextBlock x:Name="DetailsText" Margin="0,2,0,0" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{StaticResource ViewerMuted}"/>
+            </StackPanel>
+            <TextBlock x:Name="CounterText" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0" FontSize="13" Foreground="{StaticResource ViewerMuted}"/>
+            <Button x:Name="SaveCopyButton" Grid.Column="2" Click="SaveCopy_Click"
+                    ToolTip.Tip="{DynamicResource NoxText.MediaSaveCopy}" AutomationProperties.Name="{DynamicResource NoxText.MediaSaveCopy}">
+                <Viewbox Width="21" Height="21"><Path Classes="icon" Data="{StaticResource NoxIconDownload}"/></Viewbox>
+            </Button>
+            <Button x:Name="CloseButton" Grid.Column="3" Margin="4,0,0,0" Click="Close_Click"
+                    ToolTip.Tip="{DynamicResource NoxText.Close}" AutomationProperties.Name="{DynamicResource NoxText.Close}">
+                <Viewbox Width="21" Height="21"><Path Classes="icon" Data="{StaticResource NoxIconClose}"/></Viewbox>
+            </Button>
+        </Grid>
+
+        <!-- The photo or the video -->
+        <Panel x:Name="Stage" Grid.Row="1" Background="Transparent" ClipToBounds="True">
+            <Image x:Name="Photo" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="50%,50%"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <!-- The player is a view of macOS, always above the controls of NOX: it leaves room for the arrows. -->
+            <Decorator x:Name="VideoHost" Margin="72,0,72,16"/>
+            <StackPanel x:Name="MessagePanel" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Margin="80,0" IsVisible="False">
+                <Viewbox x:Name="MessageIcon" Width="44" Height="44" Margin="0,0,0,16">
+                    <Path x:Name="MessageIconPath" Classes="icon" StrokeThickness="1.4" Data="{StaticResource NoxIconFile}"/>
+                </Viewbox>
+                <TextBlock x:Name="MessageText" FontSize="14" LineHeight="21" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource ViewerMuted}"/>
+            </StackPanel>
+        </Panel>
+
+        <Button x:Name="PreviousButton" Grid.Row="1" Classes="arrow" HorizontalAlignment="Left" Click="Previous_Click"
+                ToolTip.Tip="{DynamicResource NoxText.MediaPrevious}" AutomationProperties.Name="{DynamicResource NoxText.MediaPrevious}">
+            <Viewbox Width="24" Height="24"><Path Classes="icon" Data="M15,5 L8,12 L15,19"/></Viewbox>
+        </Button>
+        <Button x:Name="NextButton" Grid.Row="1" Classes="arrow" HorizontalAlignment="Right" Click="Next_Click"
+                ToolTip.Tip="{DynamicResource NoxText.MediaNext}" AutomationProperties.Name="{DynamicResource NoxText.MediaNext}">
+            <Viewbox Width="24" Height="24"><Path Classes="icon" Data="M9,5 L16,12 L9,19"/></Viewbox>
+        </Button>
+
+        <!-- After saving a copy: under the picture, where the player does not cover it -->
+        <Border x:Name="StatusPanel" Grid.Row="2" HorizontalAlignment="Center" Margin="80,8,80,14" Padding="14,8" CornerRadius="10"
+                Background="#1B2128" IsVisible="False">
+            <TextBlock x:Name="StatusText" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource ViewerText}" AutomationProperties.LiveSetting="Polite"/>
+        </Border>
+    </Grid>
+</UserControl>

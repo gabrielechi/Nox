@@ -92,7 +92,7 @@ internal static class ChatThumbnailMaker
             return null;
         using (source)
         {
-            bool swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+            bool swapped = PhotoOrientation.SwapsSides(origin);
             foreach ((int side, int quality) in new[] { (ChatThumbnails.MaximumSide, 78), (ChatThumbnails.MaximumSide, 62), (240, 55), (180, 50) })
             {
                 float scale = Math.Min(1f, (float)side / Math.Max(source.Width, source.Height));
@@ -103,7 +103,7 @@ internal static class ChatThumbnailMaker
                 using var surface = SKSurface.Create(new SKImageInfo(targetWidth, targetHeight, SKColorType.Rgba8888, SKAlphaType.Premul));
                 SKCanvas canvas = surface.Canvas;
                 canvas.Clear(Background);
-                canvas.SetMatrix(Orientation(origin, w, h));
+                canvas.SetMatrix(PhotoOrientation.Upright(origin, w, h));
                 using (var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true })
                     canvas.DrawBitmap(source, new SKRect(0, 0, w, h), paint);
                 canvas.Flush();
@@ -116,17 +116,4 @@ internal static class ChatThumbnailMaker
             return null;
         }
     }
-
-    /// <summary>Matrix that turns the stored pixels (drawn in a <paramref name="w"/>×<paramref name="h"/> box) upright.</summary>
-    private static SKMatrix Orientation(SKEncodedOrigin origin, float w, float h) => origin switch
-    {
-        SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, w, 0, 1, 0, 0, 0, 1),
-        SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, w, 0, -1, h, 0, 0, 1),
-        SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, h, 0, 0, 1),
-        SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
-        SKEncodedOrigin.RightTop => new SKMatrix(0, -1, h, 1, 0, 0, 0, 0, 1),
-        SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, h, -1, 0, w, 0, 0, 1),
-        SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, w, 0, 0, 1),
-        _ => SKMatrix.Identity
-    };
 }

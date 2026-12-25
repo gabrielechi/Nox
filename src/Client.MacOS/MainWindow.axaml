@@ -612,6 +612,29 @@
 
                         <Border Classes="card" Padding="22" Margin="0,0,12,30">
                             <StackPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Viewbox Width="20" Height="20" Margin="0,0,12,0">
+                                        <Path Classes="icon" Data="{StaticResource NoxIconImage}" Stroke="{DynamicResource NoxAccentInkBrush}"/>
+                                    </Viewbox>
+                                    <TextBlock x:Name="MediaFolderStats" DockPanel.Dock="Right" Classes="muted" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBlock Classes="section" Text="{DynamicResource NoxText.MediaTitle}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <CheckBox x:Name="AutoDownloadMediaCheckBox" Content="{DynamicResource NoxText.MediaAutoDownload}"
+                                          HorizontalAlignment="Left" IsCheckedChanged="AutoDownloadMedia_Changed"/>
+                                <Grid Margin="0,10,0,0">
+                                    <TextBox x:Name="MediaFolderPathBox" Padding="14,0,52,0" IsReadOnly="True" AutomationProperties.Name="{DynamicResource NoxText.MediaFolder}"/>
+                                    <Button x:Name="OpenMediaFolderButton" Classes="iconButton" HorizontalAlignment="Right"
+                                            Width="34" Height="34" Margin="0,0,4,0" ToolTip.Tip="{DynamicResource NoxText.ChatOpenFolder}"
+                                            AutomationProperties.Name="{DynamicResource NoxText.ChatOpenFolder}" Click="OpenMediaFolderButton_Click">
+                                        <Viewbox Width="18" Height="18"><Path Classes="icon" Data="{StaticResource NoxIconFolder}"/></Viewbox>
+                                    </Button>
+                                </Grid>
+                                <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" Text="{DynamicResource NoxText.MediaExplanation}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="card" Padding="22" Margin="0,0,12,30">
+                            <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                     <Viewbox Width="20" Height="20" Margin="0,0,12,0">
                                         <Path Classes="icon" Data="{StaticResource NoxIconFolder}" Stroke="{DynamicResource NoxAccentInkBrush}"/>
@@ -815,7 +838,7 @@
                                                                 <TextBlock Text="{Binding ProgressText}" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center"/>
                                                             </StackPanel>
                                                             <Button Tag="open" Content="{DynamicResource NoxText.ChatOpen}" MinHeight="32" Height="32" FontSize="13" IsVisible="{Binding IsSaved}"/>
-                                                            <Button Tag="folder" Content="{DynamicResource NoxText.ChatShowInFolderMac}" MinHeight="32" Height="32" FontSize="13" IsVisible="{Binding IsSaved}"/>
+                                                            <Button Tag="folder" Content="{DynamicResource NoxText.ChatShowInFolderMac}" MinHeight="32" Height="32" FontSize="13" IsVisible="{Binding HasFolder}"/>
                                                             <TextBlock Text="{DynamicResource NoxText.ChatFileExpired}" FontSize="12" Opacity="0.75" VerticalAlignment="Center"
                                                                        IsVisible="{Binding IsExpired}"/>
                                                         </StackPanel>
@@ -950,5 +973,8 @@
                 </Grid>
             </Panel>
         </Grid>
+
+        <!-- Photos and videos of the chat, over everything -->
+        <views:MediaViewer x:Name="MediaViewer" Grid.RowSpan="2" IsVisible="False"/>
     </Grid>
 </Window>

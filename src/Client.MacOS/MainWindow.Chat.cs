@@ -64,6 +64,7 @@ public partial class MainWindow
         ChatMessagesList.SizeChanged += (_, e) => ChatMessagesList.Tag = Math.Clamp(Math.Min(e.NewSize.Width - 48, 980) * 0.72, 240, 640);
         ChatMessagesList.Tag = 520.0;
         ChatMessagesList.LayoutUpdated += ChatMessagesList_LayoutUpdated;
+        InitializeMedia();
         ComposerTextBox.AddHandler(KeyDownEvent, ComposerTextBox_KeyDown, RoutingStrategies.Tunnel);
         ComposerTextBox.TextChanged += (_, _) => UpdateSendButton();
         ChatPage.AddHandler(DragDrop.DragEnterEvent, ChatPage_DragOver);
@@ -86,7 +87,8 @@ public partial class MainWindow
         try
         {
             ChatThumbnails.Provider ??= Services.ChatThumbnailMaker.Create;
-            _chatSession = ChatSession.Start(_apiClient, _vaultSession, password, _preKeyBootstrapService, ChatBaseDirectoryOverride);
+            _chatSession = ChatSession.Start(_apiClient, _vaultSession, password, _preKeyBootstrapService, ChatBaseDirectoryOverride,
+                LoadSettingsSafely().AutoDownloadMedia);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ChatStoreKeyException or ChatStoreFormatException)
         {
@@ -115,6 +117,8 @@ public partial class MainWindow
         service.MessageAdded += OnChatMessageAdded;
         service.MessageUpdated += OnChatMessageUpdated;
         service.MessagesReceived += NotifyIncoming;
+        service.DownloadStateChanged += OnDownloadStateChanged;
+        service.TamperedMediaRefused += (_, _) => _ = ShowDataTamperingWarningAsync(removedFromServer: true);
         service.IdentityChanged += conversation => { if (IsOpen(conversation.Username)) UpdateConversationHeader(); QueueConversationListRefresh(); };
         service.DeliveryFailed += OnDeliveryFailed;
         service.MessageRejected += sender => ComposerStatusFor(Texts.T("ChatMessageRejected", sender));
@@ -142,6 +146,7 @@ public partial class MainWindow
     {
         ChatSession? session = _chatSession;
         _chatSession = null;
+        MediaViewer.Close();
         _openConversation = null;
         _chatUnavailable = null;
         _blockedChatArchive = null;
@@ -302,6 +307,7 @@ public partial class MainWindow
         _openConversation = conversation.Username;
         if (switching)
         {
+            MediaViewer.Close();
             ComposerTextBox.Text = string.Empty;
             SetComposerStatus(string.Empty, null);
             _replyingTo = null;
@@ -353,6 +359,7 @@ public partial class MainWindow
     private void CloseConversation()
     {
         EndFingerprintCheck(verified: false);
+        MediaViewer.Close();
         _openConversation = null;
         CancelReply();
         _bubbles.Clear();
@@ -501,6 +508,7 @@ public partial class MainWindow
         _bubbles.Clear();
         foreach (ChatBubble bubble in ChatTimeline.Build(messages))
             _bubbles.Add(bubble);
+        ShowDownloadsInProgress();
         _messagesAwaitPosition = true;
         _messagesPositionAttempts = 0;
         _reading = null;
@@ -707,14 +715,16 @@ public partial class MainWindow
             case "retry":
                 await _chatSession.Service.RetryAsync(bubble.LocalId);
                 break;
-            case "download":
-            case "preview" when bubble.CanDownload:
-                await DownloadAttachmentAsync(bubble);
+            case "download" or "preview" when bubble.IsMedia && bubble.CanDownload:
+                await DownloadMediaAsync(bubble);
                 break;
-            case "preview" when bubble.IsSaved && bubble.LocalPath is { } preview && File.Exists(preview):
-                OpenWithSystem(preview);
+            case "open" or "preview" when bubble.IsMedia && !bubble.IsExpired && !bubble.IsTransferring:
+                OpenMedia(bubble);
                 break;
             case "preview":
+                break;
+            case "download":
+                await DownloadAttachmentAsync(bubble);
                 break;
             case "open" when bubble.LocalPath is { } path && File.Exists(path):
                 OpenWithSystem(path);
@@ -904,7 +914,7 @@ public partial class MainWindow
         if (_chatSession is null || _openConversation is null) return;
         string username = _openConversation;
         if (!await ConfirmActionAsync(this, Texts.T("ChatClearConfirm", username), Texts.T("ChatClear"), Texts.T("ChatClear"))) return;
-        _chatSession?.Store.ClearConversation(username);
+        _chatSession?.Service.ClearConversation(username);
         OpenConversation(username);
     }
 
@@ -913,7 +923,7 @@ public partial class MainWindow
         if (_chatSession is null || _openConversation is null) return;
         string username = _openConversation;
         if (!await ConfirmActionAsync(this, Texts.T("ChatDeleteConfirm", username), Texts.T("ChatDelete"), Texts.T("ChatDelete"))) return;
-        _chatSession?.Store.DeleteConversation(username);
+        _chatSession?.Service.DeleteConversation(username);
         CloseConversation();
         SelectPage(0);
         RefreshConversationList();

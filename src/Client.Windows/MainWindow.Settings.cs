@@ -8,7 +8,7 @@ using System.Windows.Media;
 
 namespace Client.Windows;
 
-/// <summary>Settings page: chat archive (path, open folder, export, import), notifications, background.</summary>
+/// <summary>Settings page: chat archive (path, open folder, export, import), notifications, background; photos and videos in MainWindow.Media.cs.</summary>
 public partial class MainWindow
 {
     private bool _loadingSettings;
@@ -24,6 +24,7 @@ public partial class MainWindow
             ShowPreviewCheckBox.IsEnabled = NotificationSoundCheckBox.IsEnabled = settings.ShowNotifications;
             NotificationSoundCheckBox.IsChecked = settings.NotificationSound;
             KeepRunningCheckBox.IsChecked = settings.KeepRunningInBackground;
+            UpdateMediaCard(settings);
         }
         finally
         {

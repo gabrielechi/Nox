@@ -61,6 +61,7 @@ public partial class MainWindow
         if (!App.IsExiting && _chatSession is not null && LoadSettingsSafely().KeepRunningInBackground)
         {
             e.Cancel = true;
+            MediaViewer.Close(); // no video goes on playing in the background
             Hide();
             return;
         }
@@ -72,6 +73,7 @@ public partial class MainWindow
 
     protected override void OnClosed(EventArgs e)
     {
+        MediaViewer.Close();
         _ = StopChatAsync();
         base.OnClosed(e);
     }
@@ -83,7 +85,10 @@ public partial class MainWindow
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         if (conversation is not null && _chatSession is not null)
+        {
+            MediaViewer.Close();
             OpenConversation(conversation);
+        }
     }
 
     private ClientAppSettings LoadSettingsSafely()

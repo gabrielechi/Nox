@@ -67,6 +67,7 @@ public partial class MainWindow
         }
         ChatMessagesList.ItemsSource = _bubbles;
         ChatMessagesList.LayoutUpdated += ChatMessagesList_LayoutUpdated;
+        InitializeMedia();
         _chatProgressTimer.Tick += (_, _) => UpdateTransferProgress();
         _highlightTimer.Tick += (_, _) => EndHighlight();
         Activated += (_, _) => MarkOpenConversationRead();
@@ -83,7 +84,8 @@ public partial class MainWindow
         try
         {
             ChatThumbnails.Provider ??= Services.ChatThumbnailMaker.Create;
-            _chatSession = ChatSession.Start(_apiClient, _vaultSession, password, _preKeyBootstrapService, ChatBaseDirectoryOverride);
+            _chatSession = ChatSession.Start(_apiClient, _vaultSession, password, _preKeyBootstrapService, ChatBaseDirectoryOverride,
+                LoadSettingsSafely().AutoDownloadMedia);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ChatStoreKeyException or ChatStoreFormatException)
         {
@@ -112,6 +114,8 @@ public partial class MainWindow
         service.MessageAdded += OnChatMessageAdded;
         service.MessageUpdated += OnChatMessageUpdated;
         service.MessagesReceived += NotifyIncoming;
+        service.DownloadStateChanged += OnDownloadStateChanged;
+        service.TamperedMediaRefused += (_, _) => ShowDataTamperingWarning(removedFromServer: true);
         service.IdentityChanged += conversation => { if (IsOpen(conversation.Username)) UpdateConversationHeader(); QueueConversationListRefresh(); };
         service.DeliveryFailed += OnDeliveryFailed;
         service.MessageRejected += sender => ComposerStatusFor(Texts.T("ChatMessageRejected", sender));
@@ -139,6 +143,7 @@ public partial class MainWindow
     {
         ChatSession? session = _chatSession;
         _chatSession = null;
+        MediaViewer.Close();
         _openConversation = null;
         _chatUnavailable = null;
         _blockedChatArchive = null;
@@ -284,6 +289,7 @@ public partial class MainWindow
         _openConversation = conversation.Username;
         if (switching)
         {
+            MediaViewer.Close();
             ComposerTextBox.Text = string.Empty;
             ComposerStatus.Text = string.Empty;
             _replyingTo = null;
@@ -344,6 +350,7 @@ public partial class MainWindow
     private void CloseConversation()
     {
         EndFingerprintCheck(verified: false);
+        MediaViewer.Close();
         _openConversation = null;
         CancelReply();
         _bubbles.Clear();
@@ -497,6 +504,7 @@ public partial class MainWindow
         _bubbles.Clear();
         foreach (ChatBubble bubble in ChatTimeline.Build(messages))
             _bubbles.Add(bubble);
+        ShowDownloadsInProgress();
         _messagesAwaitPosition = true;
         _messagesPositionAttempts = 0;
         ChatMessagesList.Opacity = 0;
@@ -700,15 +708,16 @@ public partial class MainWindow
             case "retry":
                 await _chatSession.Service.RetryAsync(bubble.LocalId);
                 break;
-            case "download":
-            case "preview" when bubble.CanDownload:
-                await DownloadAttachmentAsync(bubble);
+            case "download" or "preview" when bubble.IsMedia && bubble.CanDownload:
+                await DownloadMediaAsync(bubble);
                 break;
-            case "preview" when bubble.IsSaved && bubble.LocalPath is { } preview && File.Exists(preview):
-                try { Process.Start(new ProcessStartInfo(preview) { UseShellExecute = true }); }
-                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { ComposerStatusFor(GetUserFacingError(ex)); }
+            case "open" or "preview" when bubble.IsMedia && !bubble.IsExpired && !bubble.IsTransferring:
+                OpenMedia(bubble);
                 break;
             case "preview":
+                break;
+            case "download":
+                await DownloadAttachmentAsync(bubble);
                 break;
             case "open" when bubble.LocalPath is { } path && File.Exists(path):
                 try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
@@ -890,7 +899,7 @@ public partial class MainWindow
     {
         if (_chatSession is null || _openConversation is null) return;
         if (!ConfirmAction(this, Texts.T("ChatClearConfirm", _openConversation), Texts.T("ChatClear"), Texts.T("ChatClear"))) return;
-        _chatSession.Store.ClearConversation(_openConversation);
+        _chatSession.Service.ClearConversation(_openConversation);
         OpenConversation(_openConversation);
     }
 
@@ -898,7 +907,7 @@ public partial class MainWindow
     {
         if (_chatSession is null || _openConversation is null) return;
         if (!ConfirmAction(this, Texts.T("ChatDeleteConfirm", _openConversation), Texts.T("ChatDelete"), Texts.T("ChatDelete"))) return;
-        _chatSession.Store.DeleteConversation(_openConversation);
+        _chatSession.Service.DeleteConversation(_openConversation);
         CloseConversation();
         ShowHome();
         RefreshConversationList();

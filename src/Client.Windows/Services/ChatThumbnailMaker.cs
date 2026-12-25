@@ -29,8 +29,7 @@ internal static class ChatThumbnailMaker
                 if (source is not null)
                     result = Encode(source);
             }
-            catch (Exception ex) when (ex is IOException or NotSupportedException or FileFormatException or COMException
-                                           or InvalidOperationException or ArgumentException or UnauthorizedAccessException or OverflowException)
+            catch (Exception ex) when (PhotoDecoder.IsUnreadable(ex))
             {
                 result = null;
             }
@@ -41,51 +40,11 @@ internal static class ChatThumbnailMaker
         return thread.Join(TimeSpan.FromSeconds(12)) ? result : null;
     }
 
-    private static BitmapSource? DecodeImage(string path)
+    /// <summary>Twice the size of the preview: the final resize smooths it.</summary>
+    private static BitmapSource DecodeImage(string path)
     {
-        Rotation rotation = Rotation.Rotate0;
-        bool flip = false;
-        int width, height;
-        using (var stream = File.OpenRead(path))
-        {
-            BitmapFrame frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile,
-                BitmapCacheOption.None).Frames[0];
-            width = frame.PixelWidth;
-            height = frame.PixelHeight;
-            try
-            {
-                if (frame.Metadata is BitmapMetadata metadata && metadata.GetQuery("System.Photo.Orientation") is ushort orientation)
-                    (rotation, flip) = orientation switch
-                    {
-                        2 => (Rotation.Rotate0, true),
-                        3 => (Rotation.Rotate180, false),
-                        4 => (Rotation.Rotate180, true),
-                        5 => (Rotation.Rotate90, true),
-                        6 => (Rotation.Rotate90, false),
-                        7 => (Rotation.Rotate270, true),
-                        8 => (Rotation.Rotate270, false),
-                        _ => (Rotation.Rotate0, false)
-                    };
-            }
-            catch (NotSupportedException) { } // formats without metadata
-        }
-
-        // Decoded already small (fast for big photos): twice the preview, the final resize smooths it.
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.UriSource = new Uri(path);
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.CreateOptions = BitmapCreateOptions.IgnoreColorProfile | BitmapCreateOptions.IgnoreImageCache;
-        image.Rotation = rotation;
-        if (width >= height) image.DecodePixelWidth = Math.Min(width, ChatThumbnails.MaximumSide * 2);
-        else image.DecodePixelHeight = Math.Min(height, ChatThumbnails.MaximumSide * 2);
-        image.EndInit();
-        image.Freeze();
-        if (!flip)
-            return image;
-        var mirrored = new TransformedBitmap(image, new ScaleTransform(-1, 1));
-        mirrored.Freeze();
-        return mirrored;
+        using FileStream stream = File.OpenRead(path);
+        return PhotoDecoder.Decode(stream, ChatThumbnails.MaximumSide * 2);
     }
 
     private static byte[]? Encode(BitmapSource source)
