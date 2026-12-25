@@ -214,7 +214,7 @@
         <!-- ================= DASHBOARD ================= -->
         <Grid x:Name="MainShell" Grid.RowSpan="2" IsVisible="False" ColumnDefinitions="240,*">
             <!-- Sidebar surface, also under the title bar -->
-            <Border Background="{DynamicResource NoxSidebarBrush}" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,1,0"/>
+            <Border Background="{DynamicResource NoxSidebarBrush}"/>
 
             <!-- Sidebar: brand, navigation, account -->
             <Grid Margin="0,34,0,0" RowDefinitions="Auto,*,Auto,Auto">
@@ -367,6 +367,9 @@
             <!-- Graph paper as on noxft.it under the pages; the title bar above stays plain. -->
             <views:GraphPaper x:Name="HomeGraphPaper" Grid.Column="1" Margin="0,34,0,0" OriginY="34"/>
 
+            <!-- Title bar over the pages: one block with the sidebar. -->
+            <Border Grid.Column="1" Height="34" VerticalAlignment="Top" IsHitTestVisible="False" Background="{DynamicResource NoxSidebarBrush}"/>
+
             <!-- Pages -->
             <Panel Grid.Column="1" Margin="36,58,36,32">
 
@@ -485,8 +488,9 @@
                 </Grid>
 
                 <!-- ===== SETTINGS ===== -->
-                <ScrollViewer x:Name="SettingsPage" IsVisible="False" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0" Padding="0,0,12,0">
-                    <Grid MaxWidth="980">
+                <!-- Reaches up to the title bar, so that the cards scroll away under its edge. -->
+                <ScrollViewer x:Name="SettingsPage" IsVisible="False" HorizontalScrollBarVisibility="Disabled" Margin="0,-24,-12,0" Padding="0,0,12,0">
+                    <Grid MaxWidth="980" Margin="0,24,0,0">
                     <StackPanel>
                         <TextBlock Classes="title" Text="{DynamicResource NoxText.Settings}" Margin="0,0,0,24"/>
 
@@ -972,6 +976,10 @@
                     </Border>
                 </Grid>
             </Panel>
+
+            <!-- The pages look carved out of the block made by the sidebar and the title bar. -->
+            <views:CarvedEdge Grid.Column="1" Margin="0,34,0,0" Surface="{DynamicResource NoxSidebarBrush}" Edge="{DynamicResource NoxCarvedEdgeBrush}"
+                              Shadow="{DynamicResource NoxCarvedShadowBrush}"/>
         </Grid>
 
         <!-- Photos and videos of the chat, over everything -->

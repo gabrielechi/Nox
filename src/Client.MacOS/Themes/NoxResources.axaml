@@ -11,6 +11,9 @@
             <BoxShadows x:Key="NoxRetroShadow">9 -9 0 2 #000000, 6 -6 0 2 #000000, 3 -3 0 2 #000000, 9 -9 0 0 #4ADE9A, 6 -6 0 0 #4ADE9A, 3 -3 0 0 #4ADE9A</BoxShadows>
             <SolidColorBrush x:Key="NoxWindowBrush" Color="#0E1116"/>
             <SolidColorBrush x:Key="NoxSidebarBrush" Color="#12171D"/>
+            <!-- Edge of the pages, carved out of the block of the sidebar and the title bar, and the shadow it casts on them. -->
+            <SolidColorBrush x:Key="NoxCarvedEdgeBrush" Color="#4F5D70"/>
+            <SolidColorBrush x:Key="NoxCarvedShadowBrush" Color="#99000000"/>
             <SolidColorBrush x:Key="NoxCardBrush" Color="#151A21"/>
             <SolidColorBrush x:Key="NoxCardHoverBrush" Color="#1A2028"/>
             <SolidColorBrush x:Key="NoxRaisedBrush" Color="#1E2630"/>
@@ -53,6 +56,8 @@
             <BoxShadows x:Key="NoxRetroShadow">9 -9 0 2 #141414, 6 -6 0 2 #141414, 3 -3 0 2 #141414, 9 -9 0 0 #4ADE9A, 6 -6 0 0 #4ADE9A, 3 -3 0 0 #4ADE9A</BoxShadows>
             <SolidColorBrush x:Key="NoxWindowBrush" Color="#F2EDE3"/>
             <SolidColorBrush x:Key="NoxSidebarBrush" Color="#EAE3D7"/>
+            <SolidColorBrush x:Key="NoxCarvedEdgeBrush" Color="#A3957D"/>
+            <SolidColorBrush x:Key="NoxCarvedShadowBrush" Color="#4D2B261F"/>
             <SolidColorBrush x:Key="NoxCardBrush" Color="#F8F5EE"/>
             <SolidColorBrush x:Key="NoxCardHoverBrush" Color="#EFE9DE"/>
             <SolidColorBrush x:Key="NoxRaisedBrush" Color="#E7E0D3"/>

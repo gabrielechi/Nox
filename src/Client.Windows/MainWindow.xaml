@@ -62,20 +62,19 @@
                     </Setter>
                     <Style.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="Background" Value="{DynamicResource NoxRaisedBrush}"/>
+                            <Setter Property="Background" Value="{DynamicResource NoxTitleBarHoverBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter Property="Background" Value="{DynamicResource NoxRaisedHoverBrush}"/>
+                            <Setter Property="Background" Value="{DynamicResource NoxTitleBarHoverBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource NoxTextBrush}"/>
                         </Trigger>
                     </Style.Triggers>
                 </Style>
             </Grid.Resources>
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <!-- Continues the sidebar surface under the caption while the dashboard is shown. -->
-            <Border Width="240" HorizontalAlignment="Left"
-                    Background="{DynamicResource NoxSidebarBrush}" BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,1,0"
+            <!-- While the dashboard is shown the caption is one block with the sidebar. -->
+            <Border Grid.ColumnSpan="4" Background="{DynamicResource NoxSidebarBrush}"
                     Visibility="{Binding Visibility, ElementName=MainShell}"/>
             <Button x:Name="MinimizeWindowButton" Grid.Column="1" Style="{StaticResource CaptionAction}"
                     AutomationProperties.Name="{DynamicResource NoxText.Minimize}" Click="MinimizeWindow_Click">
@@ -335,10 +334,9 @@
             </Grid.ColumnDefinitions>
 
             <!-- Sidebar surface -->
-            <Border Grid.Column="0" Background="{DynamicResource NoxSidebarBrush}"
-                    BorderBrush="{DynamicResource NoxBorderBrush}" BorderThickness="0,0,1,0"/>
+            <Border Grid.Column="0" Background="{DynamicResource NoxSidebarBrush}"/>
 
-            <!-- Graph paper as on noxft.it under every page; it continues the strip with the ruler in the caption bar. -->
+            <!-- Graph paper as on noxft.it under every page; the caption bar above stays plain. -->
             <views:GraphPaper x:Name="HomeGraphPaper" Grid.Column="1" OriginY="34"/>
 
             <!-- Navigation + pages. The tab strip is drawn inside the sidebar column,
@@ -639,10 +637,11 @@
                             <TextBlock Text="{DynamicResource NoxText.Settings}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </TabItem.Header>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0" Padding="0,0,12,0">
+                    <!-- Reaches up to the caption bar, so that the cards scroll away under its edge. -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,-24,-12,0" Padding="0,0,12,0">
                         <!-- Grows with the window up to the conversation width, centred like the chat. -->
                         <Grid MaxWidth="{StaticResource NoxConversationMaxWidth}">
-                        <StackPanel>
+                        <StackPanel Margin="0,24,0,0">
                             <TextBlock Text="{DynamicResource NoxText.Settings}" Style="{StaticResource NoxTitleText}" Margin="0,0,0,24"/>
 
                             <!-- Appearance: dark or light theme -->
@@ -1491,6 +1490,10 @@
                     </Grid>
                 </TabItem>
             </TabControl>
+
+            <!-- The pages look carved out of the block made by the sidebar and the title bar. -->
+            <views:CarvedEdge Grid.Column="1" Surface="{DynamicResource NoxSidebarBrush}" Edge="{DynamicResource NoxCarvedEdgeBrush}"
+                              Shadow="{DynamicResource NoxCarvedShadowBrush}"/>
 
             <!-- Brand, top of the sidebar -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Top" Margin="24,14,16,0" IsHitTestVisible="False">

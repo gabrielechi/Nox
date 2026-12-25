@@ -24,6 +24,11 @@ namespace Client.Windows.Themes
         [
             ("NoxWindowBrush", "#0E1116", "#F2EDE3"),
             ("NoxSidebarBrush", "#12171D", "#EAE3D7"),
+            // Edge of the pages, carved out of the block of the sidebar and the title bar, and the shadow it casts on them.
+            ("NoxCarvedEdgeBrush", "#4F5D70", "#A3957D"),
+            ("NoxCarvedShadowBrush", "#99000000", "#4D2B261F"),
+            // Window button under the pointer.
+            ("NoxTitleBarHoverBrush", "#252E3A", "#D8CEBD"),
             ("NoxCardBrush", "#151A21", "#F8F5EE"),
             ("NoxCardHoverBrush", "#1A2028", "#EFE9DE"),
             ("NoxRaisedBrush", "#1E2630", "#E7E0D3"),

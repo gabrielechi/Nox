@@ -66,6 +66,9 @@
     <SolidColorBrush x:Key="NoxQuoteBrush" Color="#16FFFFFF"/>
     <SolidColorBrush x:Key="NoxQuoteHoverBrush" Color="#28FFFFFF"/>
     <SolidColorBrush x:Key="NoxInputBackgroundBrush" Color="#111827"/>
+    <SolidColorBrush x:Key="NoxCarvedEdgeBrush" Color="#4F5D70"/>
+    <SolidColorBrush x:Key="NoxCarvedShadowBrush" Color="#99000000"/>
+    <SolidColorBrush x:Key="NoxTitleBarHoverBrush" Color="#252E3A"/>
     <LinearGradientBrush x:Key="NoxAuthBackdropBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#14211C"/>
         <GradientStop Color="#0E1116" Offset=".7"/>
